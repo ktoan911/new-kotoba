@@ -61,6 +61,8 @@
   --grade-good-fg: #ffffff;
   --grade-easy-bg: #1e7a46;
   --grade-easy-fg: #ffffff;
+  /* Amber is too light to stand out on white by itself (1.8:1), so its button gets this edge. */
+  --grade-hard-border: #a06d00;
 
   /* Genkō yōshi squares */
   --color-grid-line: #e5b3aa;
@@ -117,7 +119,8 @@
   --content-max: 960px;
 }
 
-/* Dark palette. Keep this block and the media-query block below identical. */
+/* Dark palette. Keep this block and the media-query block below identical.
+   Grade fills: the light-theme red, indigo and green fade into #0f131c, so dark uses light tints with ink labels. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #0f131c;
@@ -142,6 +145,13 @@
   --color-info-border: #3a5490;
   --color-warning-bg: #2e2412;
   --color-warning-border: #a37a2c;
+  --grade-again-bg: #f0705b;
+  --grade-again-fg: var(--ink);
+  --grade-hard-border: #f2b632;
+  --grade-good-bg: #9db3ec;
+  --grade-good-fg: var(--ink);
+  --grade-easy-bg: #5cc28a;
+  --grade-easy-fg: var(--ink);
   --color-grid-line: #5b2f2a;
   --color-grid-guide: rgba(240, 112, 91, 0.3);
   --color-grid-bg: #141925;
@@ -178,6 +188,13 @@
     --color-info-border: #3a5490;
     --color-warning-bg: #2e2412;
     --color-warning-border: #a37a2c;
+    --grade-again-bg: #f0705b;
+    --grade-again-fg: var(--ink);
+    --grade-hard-border: #f2b632;
+    --grade-good-bg: #9db3ec;
+    --grade-good-fg: var(--ink);
+    --grade-easy-bg: #5cc28a;
+    --grade-easy-fg: var(--ink);
     --color-grid-line: #5b2f2a;
     --color-grid-guide: rgba(240, 112, 91, 0.3);
     --color-grid-bg: #141925;

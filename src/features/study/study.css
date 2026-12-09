@@ -1,0 +1,651 @@
+/* "Học hôm nay". Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.study-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ---------- Header: title, three counts, streak and goal, undo ---------- */
+
+.study-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.study-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.study-undo {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0 var(--space-3);
+}
+
+.study-counts {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Label first for screen readers ("Mới 10"), number on top visually. */
+.study-count {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  min-width: 3rem;
+}
+
+.study-count-num {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.study-count-label {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.study-count-new .study-count-num {
+  color: var(--color-link);
+}
+
+.study-count-learning .study-count-num {
+  color: var(--color-accent);
+}
+
+.study-count-review .study-count-num {
+  color: var(--grade-easy-bg);
+}
+
+.study-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  text-align: right;
+}
+
+/* ---------- Options: decks, study mode, direction ---------- */
+
+.study-options {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.study-options > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.study-options-title {
+  font-weight: 600;
+}
+
+.study-options-summary {
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.study-options-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.study-decks {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.study-decks > legend {
+  padding: 0 var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.study-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+}
+
+.study-check > input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.study-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.study-field > label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.study-field > select {
+  min-height: var(--touch-min);
+  width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+/* ---------- The card ---------- */
+
+.study-card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  text-align: center;
+}
+
+.study-card.is-tappable {
+  cursor: pointer;
+}
+
+/* The flip: the card turns edge-on and back while the answer appears (one of the two animations). */
+.study-card.is-flipped {
+  animation: card-flip 0.32s ease-in-out;
+}
+
+@keyframes card-flip {
+  0% {
+    transform: perspective(1200px) rotateY(0);
+  }
+  50% {
+    transform: perspective(1200px) rotateY(90deg);
+  }
+  100% {
+    transform: perspective(1200px) rotateY(0);
+  }
+}
+
+.card-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.card-label {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.card-label-new {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.card-label-leech {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.card-label-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  font-size: var(--fs-sm);
+}
+
+.card-prompt {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.card-meaning-lg {
+  margin: 0;
+  padding: var(--space-4) 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.card-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-grid-line);
+}
+
+/* Focused by script when revealed, so screen readers read it; it is not a control. */
+.card-back:focus {
+  outline: none;
+}
+
+.card-back p {
+  margin: 0;
+}
+
+.card-reading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--fs-xl);
+}
+
+.card-pitch {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.card-hanviet {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.card-meaning {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.card-pos,
+.card-muted {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.card-image {
+  max-width: min(100%, 16rem);
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.card-examples {
+  align-self: stretch;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.card-examples > li {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-grid-line);
+  background: var(--color-surface-sunken);
+}
+
+.card-examples > li + li {
+  margin-top: var(--space-2);
+}
+
+.card-examples b {
+  color: var(--color-accent);
+}
+
+.card-mnemonic {
+  align-self: stretch;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.card-mnemonic > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-mnemonic > p {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Kanji as chips; not clickable in phase 1 (the kanji page comes in phase 2). */
+.kanji-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kanji-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--color-grid-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-grid-bg);
+  font-family: var(--font-ja-display);
+  font-size: var(--fs-lg);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* ---------- Type mode ---------- */
+
+.type-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  text-align: left;
+}
+
+.type-answer-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.type-answer-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.type-answer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--fs-lg);
+}
+
+.type-answer-input[data-result='right'] {
+  border-color: var(--grade-easy-bg);
+}
+
+.type-answer-input[data-result='wrong'] {
+  border-color: var(--color-danger);
+}
+
+.type-answer-kana {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-lg);
+}
+
+.type-answer-result {
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.type-answer-result.is-right {
+  color: var(--grade-easy-bg);
+}
+
+/* ---------- Show answer / grade bar: kept in thumb reach above the bottom tab bar ---------- */
+
+.study-controls {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  padding: var(--space-3) 0;
+  background: var(--color-bg);
+}
+
+.study-show {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: var(--fs-lg);
+}
+
+.grade-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.grade-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.75rem;
+  padding: var(--space-1);
+  border: 2px solid var(--grade-edge);
+  border-radius: var(--radius-md);
+  background: var(--grade-fill);
+  color: var(--grade-text);
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.grade-again {
+  --grade-fill: var(--grade-again-bg);
+  --grade-text: var(--grade-again-fg);
+  --grade-edge: var(--grade-again-bg);
+}
+
+.grade-hard {
+  --grade-fill: var(--grade-hard-bg);
+  --grade-text: var(--grade-hard-fg);
+  --grade-edge: var(--grade-hard-border);
+}
+
+.grade-good {
+  --grade-fill: var(--grade-good-bg);
+  --grade-text: var(--grade-good-fg);
+  --grade-edge: var(--grade-good-bg);
+}
+
+.grade-easy {
+  --grade-fill: var(--grade-easy-bg);
+  --grade-text: var(--grade-easy-fg);
+  --grade-edge: var(--grade-easy-bg);
+}
+
+.grade-label {
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.grade-interval {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The answer typed suggests this grade: a ring in the text colour and a "Gợi ý" tab above. */
+.grade-btn[data-suggested='true'] {
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px var(--color-text);
+}
+
+.grade-suggested {
+  position: absolute;
+  top: -0.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ---------- Done: the 済 hanko ---------- */
+
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+  text-align: center;
+}
+
+.hanko {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 7.5rem;
+  height: 7.5rem;
+  border: 0.375rem solid var(--color-stamp);
+  border-radius: 22%;
+  color: var(--color-stamp);
+  transform: rotate(-8deg);
+  animation: hanko-stamp 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.hanko-char {
+  font-family: var(--font-ja-display);
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.hanko-streak {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+@keyframes hanko-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.8) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+.done-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.done-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* ---------- Wider screens ---------- */
+
+@media (min-width: 768px) {
+  .study-head {
+    grid-template-columns: auto 1fr auto auto;
+  }
+
+  .study-title {
+    font-size: var(--fs-xl);
+  }
+
+  .study-counts {
+    justify-content: center;
+  }
+
+  .study-undo {
+    grid-column: 4;
+  }
+
+  .study-options-body {
+    grid-template-columns: 2fr 1fr 1fr;
+    align-items: start;
+  }
+
+  .study-decks {
+    grid-column: auto;
+  }
+
+  .study-card {
+    padding: var(--space-6);
+  }
+
+  .study-controls {
+    bottom: 0;
+  }
+
+  .card-meaning-lg {
+    font-size: var(--fs-2xl);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-card.is-flipped,
+  .hanko {
+    animation: none;
+  }
+}

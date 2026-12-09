@@ -16,6 +16,34 @@ function declarations(selector: string): string[] {
     .filter(Boolean)
 }
 
+/** Custom properties of a rule, with `var(--x)` resolved against `fallback` (the light theme). */
+function vars(selector: string, fallback: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = { ...fallback }
+  for (const decl of declarations(selector)) {
+    const m = /(--[\w-]+):\s*(.+)$/s.exec(decl)
+    if (m) out[m[1]] = m[2].trim()
+  }
+  const resolve = (v: string): string => {
+    const ref = /^var\((--[\w-]+)\)$/.exec(v)
+    return ref ? resolve(out[ref[1]]) : v
+  }
+  for (const k of Object.keys(out)) out[k] = resolve(out[k])
+  return out
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
 describe('tokens.css', () => {
   it('theme tối chọn tay và theme tối theo hệ thống dùng cùng một bảng màu', () => {
     const manual = declarations(":root[data-theme='dark']")
@@ -26,5 +54,19 @@ describe('tokens.css', () => {
 
   it('dùng đúng màu nhận diện §9', () => {
     for (const color of ['#17181c', '#1d2f57', '#cf3b26', '#0f131c']) expect(css).toContain(color)
+  })
+
+  it('bốn nút chấm: chữ đạt AA trên nền nút, và nút có viền nhìn thấy trên nền trang ở cả hai theme', () => {
+    const light = vars(':root')
+    const dark = vars(":root[data-theme='dark']", light)
+    for (const [theme, t] of [['light', light], ['dark', dark]] as const) {
+      for (const g of ['again', 'hard', 'good', 'easy']) {
+        const bg = t[`--grade-${g}-bg`]
+        const edge = g === 'hard' ? t['--grade-hard-border'] : bg
+        expect(contrast(t[`--grade-${g}-fg`], bg), `${theme} ${g} chữ`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(edge, t['--color-bg']), `${theme} ${g} viền`).toBeGreaterThanOrEqual(3)
+        expect(contrast(edge, t['--color-surface']), `${theme} ${g} viền trên thẻ`).toBeGreaterThanOrEqual(3)
+      }
+    }
   })
 })
