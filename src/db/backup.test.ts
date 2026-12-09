@@ -66,7 +66,8 @@ describe('backup round trip', () => {
       if (t === 'meta') continue
       expect(byKey(after[t])).toEqual(byKey(before[t]))
     }
-    expect(byKey(after.meta)).toEqual(byKey(before.meta.filter((m) => (m as { key: string }).key !== 'lastBackupAt')))
+    const noStamp = (rows: unknown[]) => byKey(rows.filter((m) => (m as { key: string }).key !== 'lastBackupAt'))
+    expect(noStamp(after.meta)).toEqual(noStamp(before.meta))
     expect(after.reviewLogs).toHaveLength(1)
     expect(after.kanjiNotes).toHaveLength(1)
   })
@@ -79,6 +80,21 @@ describe('backup round trip', () => {
     await restoreBackup(d, file)
     expect(await d.decks.get('extra')).toBeUndefined()
     expect(await d.decks.count()).toBe(2)
+  })
+
+  it('restoring a later backup sets lastBackupAt to its exportedAt', async () => {
+    const d = fresh()
+    await seed(d)
+    await exportBackup(d, NOW - 3 * DAY)
+    const second = await exportBackup(d, NOW - 2 * DAY)
+    expect(second.meta.find((m) => m.key === 'lastBackupAt')?.value).toBe(NOW - 3 * DAY)
+    await exportBackup(d, NOW) // a newer backup exists in the DB, but we restore the older file
+    await restoreBackup(d, validateBackup(JSON.parse(JSON.stringify(second))))
+    expect((await d.meta.get('lastBackupAt'))?.value).toBe(second.exportedAt)
+    expect(needsBackupReminder(second.exportedAt, true, second.exportedAt + 1000)).toBe(false)
+    const empty = fresh()
+    await restoreBackup(empty, await exportBackup(fresh(), NOW))
+    expect((await empty.meta.get('lastBackupAt'))?.value).toBe(NOW)
   })
 
   it('clears the undo stack on restore and wipe', async () => {
@@ -130,6 +146,13 @@ describe('validateBackup', () => {
     void cards
     expect(() => validateBackup(rest)).toThrow('File sao lưu thiếu dữ liệu: cards')
     expect(() => validateBackup({ ...f, notes: {} })).toThrow('File sao lưu thiếu dữ liệu: notes')
+  })
+
+  it('rejects a missing or non-finite exportedAt', async () => {
+    const f = await good()
+    expect(() => validateBackup({ ...f, exportedAt: 'x' })).toThrow('File sao lưu thiếu dữ liệu: exportedAt')
+    expect(() => validateBackup({ ...f, exportedAt: undefined })).toThrow('File sao lưu thiếu dữ liệu: exportedAt')
+    expect(() => validateBackup({ ...f, exportedAt: Infinity })).toThrow('File sao lưu thiếu dữ liệu: exportedAt')
   })
 
   it('rejects a newer schema version', async () => {

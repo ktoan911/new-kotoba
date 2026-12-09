@@ -67,6 +67,9 @@ export function validateBackup(raw: unknown): BackupFile {
   const f = data as Record<string, unknown>
   if (f.app !== 'kotoba' || f.kind !== 'backup' || typeof f.schemaVersion !== 'number') throw new Error(NOT_BACKUP)
   if (f.schemaVersion > SCHEMA_VERSION) throw new Error('File sao lưu từ phiên bản mới hơn, hãy cập nhật app')
+  if (typeof f.exportedAt !== 'number' || !Number.isFinite(f.exportedAt)) {
+    throw new Error('File sao lưu thiếu dữ liệu: exportedAt')
+  }
   for (const table of TABLE_NAMES) {
     const rows = f[table]
     const ok =
@@ -94,6 +97,10 @@ export async function restoreBackup(d: KotobaDB, file: BackupFile): Promise<void
     await d.kanjiNotes.bulkAdd(file.kanjiNotes)
     await d.confusionPairs.bulkAdd(file.confusionPairs)
     await d.meta.bulkAdd(file.meta)
+    // The file holds the stamp of the backup before it (or none); restoring it counts as being backed up as of its own export.
+    const stamp = file.meta.find((m) => m.key === 'lastBackupAt')?.value
+    const previous = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : 0
+    await d.meta.put({ key: 'lastBackupAt', value: Math.max(previous, file.exportedAt) })
   })
   clearUndo()
 }
