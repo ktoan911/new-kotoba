@@ -75,10 +75,10 @@ export function useStudySession(): StudySession {
   const [typed, setTyped] = useState<{ text: string; correct: boolean }>()
   const busy = useRef(false)
   const loadSeq = useRef(0)
-  // The turn that may be graded now. It is set when a load is applied and cleared (0) the moment a
-  // grade or undo starts, so a handler still holding the previous card (its re-render has not been
-  // committed yet, or its reload was superseded) can never grade that card again.
-  const gradableTurn = useRef(0)
+  // The turn that may be graded or undone now. It is set when a load is applied and cleared (0) the
+  // moment a grade or undo starts, so a handler from before that (its re-render has not been committed
+  // yet, or its reload was superseded) can neither grade the old card again nor undo a second entry.
+  const currentTurn = useRef(0)
   const turnSeq = useRef(0)
   const [forgottenIds, setForgottenIds] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -94,7 +94,7 @@ export function useStudySession(): StudySession {
     })
     if (seq !== loadSeq.current) return // a newer load started meanwhile
     const turn = ++turnSeq.current
-    gradableTurn.current = turn
+    currentTurn.current = turn
     const card = queue[0]
     let previews = NO_PREVIEWS
     if (card) {
@@ -137,13 +137,14 @@ export function useStudySession(): StudySession {
     return () => clearInterval(id)
   }, [done, backgroundReload])
 
-  // Grading and undo run one at a time and end with a reload; presses meanwhile are dropped. A grade
-  // passes `turn` and is also dropped when that showing of the card is no longer the gradable one.
+  // Grading and undo run one at a time and end with a reload; presses meanwhile are dropped. Both pass
+  // the `turn` they were rendered with (the done screen has one too) and are also dropped when it is no
+  // longer the current one, so a second press before the reload commits does nothing.
   const exclusive = useCallback(
-    async (work: () => Promise<void>, failure: string, turn?: number) => {
-      if (busy.current || (turn !== undefined && turn !== gradableTurn.current)) return
+    async (work: () => Promise<void>, failure: string, turn: number | undefined) => {
+      if (busy.current || turn !== currentTurn.current) return
       busy.current = true
-      gradableTurn.current = 0
+      currentTurn.current = 0
       try {
         await work()
       } catch {
@@ -185,8 +186,8 @@ export function useStudySession(): StudySession {
     () =>
       exclusive(async () => {
         await undoGrade(getDb())
-      }, 'Không hoàn tác được. Hãy thử lại.'),
-    [exclusive],
+      }, 'Không hoàn tác được. Hãy thử lại.', turn),
+    [exclusive, turn],
   )
 
   const flip = useCallback(() => setFlipped(true), [])
