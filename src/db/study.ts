@@ -72,12 +72,13 @@ export async function grade(
     const note = await d.notes.get(card.noteId)
     if (!note) throw new Error('Không tìm thấy từ của thẻ này.')
     const noteCards = await d.cards.where('noteId').equals(card.noteId).toArray()
-    const newNote =
-      noteCards.every((c) => c.fsrs.state === 0) &&
-      (await d.reviewLogs.where('cardId').anyOf(noteCards.map((c) => c.id)).count()) === 0
+    // Same rule as buildQueue's new group: every card of the note is still New (logs are ignored).
+    const newNote = noteCards.every((c) => c.fsrs.state === 0)
 
     const { card: fsrs, log: fsrsLog } = createScheduler(settings).next(card.fsrs, now, rating)
-    const leech = settings.leechAutoSuspend && fsrs.lapses >= LEECH_SUSPEND_LAPSES
+    // Suspend only on the lapse that reaches the threshold, so a manually unsuspended leech stays active.
+    const leech =
+      settings.leechAutoSuspend && fsrs.lapses > card.fsrs.lapses && fsrs.lapses >= LEECH_SUSPEND_LAPSES
     await d.cards.put({ ...card, fsrs, suspended: card.suspended || leech })
 
     const log: ReviewLog = {

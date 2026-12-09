@@ -117,16 +117,39 @@ describe('loadQueue + grade', () => {
     d.close()
   })
 
-  it('does not mark newNote for a word whose cards are New again but already have logs', async () => {
+  it('marks newNote on the first srs grade even when a practice log exists', async () => {
     const d = fresh()
     await d.decks.add(deck('d1', 'Bài 1'))
     const [a] = await addWords(d, 'd1', ['あ'])
     const recognize = await cardOf(d, a.id)
+    await d.reviewLogs.add({
+      id: 'practice-1',
+      cardId: recognize.id,
+      rating: 3,
+      reviewedAt: NOW - 60 * SEC,
+      durationMs: 1000,
+      mode: 'practice',
+      fsrsLog: { rating: 3, state: 0, due: NOW, stability: 0, difficulty: 0, scheduled_days: 0, learning_steps: 0, review: NOW },
+      deckId: 'd1',
+    })
     await grade(d, recognize.id, 3, { now: NOW, durationMs: 1000 })
-    await resetProgress(d, [a.id], NOW + DAY)
-    await grade(d, recognize.id, 3, { now: NOW + DAY, durationMs: 1000 })
+    const log = await d.reviewLogs.where('mode').equals('srs').first()
+    expect(log?.newNote).toBe(true)
+    d.close()
+  })
+
+  it('marks newNote again for a word whose progress was reset', async () => {
+    const d = fresh()
+    await d.decks.add(deck('d1', 'Bài 1'))
+    const [a] = await addWords(d, 'd1', ['あ'])
+    const recognize = await cardOf(d, a.id)
+    const recall = await cardOf(d, a.id, 'recall')
+    await grade(d, recognize.id, 3, { now: NOW, durationMs: 1000 })
+    await grade(d, recall.id, 3, { now: NOW + DAY, durationMs: 1000 })
+    await resetProgress(d, [a.id], NOW + 2 * DAY)
+    await grade(d, recognize.id, 3, { now: NOW + 2 * DAY, durationMs: 1000 })
     const logs = await d.reviewLogs.orderBy('reviewedAt').toArray()
-    expect(logs.map((l) => l.newNote)).toEqual([true, false])
+    expect(logs.map((l) => l.newNote)).toEqual([true, false, true])
     d.close()
   })
 
@@ -213,6 +236,23 @@ describe('loadQueue + grade', () => {
     expect(graded?.suspended).toBe(true)
     expect(await undo(d)).toBe(true)
     expect((await d.cards.get(card.id))?.suspended).toBe(false)
+    d.close()
+  })
+
+  it('does not re-suspend an unsuspended leech on a grade that adds no lapse', async () => {
+    const d = fresh()
+    await saveSettings(d, { leechAutoSuspend: true })
+    await d.decks.add(deck('d1', 'Bài 1'))
+    const [a] = await addWords(d, 'd1', ['あ'])
+    const card = await cardOf(d, a.id)
+    await d.cards.update(card.id, {
+      suspended: false,
+      fsrs: { ...card.fsrs, state: 2, reps: 20, lapses: 9, stability: 5, difficulty: 6, due: NOW - DAY, last_review: NOW - 6 * DAY },
+    })
+    await grade(d, card.id, 3, { now: NOW, durationMs: 1000 })
+    const graded = await d.cards.get(card.id)
+    expect(graded?.fsrs.lapses).toBe(9)
+    expect(graded?.suspended).toBe(false)
     d.close()
   })
 
