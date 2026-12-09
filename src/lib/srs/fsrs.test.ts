@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../db/settings'
 import { nextDayStart } from './day'
-import { createScheduler, fromFsrsCard, toFsrsCard } from './fsrs'
+import { createScheduler, fromFsrsCard, parseSteps, toFsrsCard } from './fsrs'
 
 const now = new Date('2026-12-09T10:00:00+07:00').getTime()
 const s = createScheduler(DEFAULT_SETTINGS)
@@ -30,5 +30,21 @@ describe('scheduler', () => {
     expect(fromFsrsCard(toFsrsCard(fresh))).toEqual(fresh)
     const reviewed = s.next(fresh, now, 3).card
     expect(fromFsrsCard(toFsrsCard(reviewed))).toEqual(reviewed)
+  })
+})
+
+describe('parseSteps', () => {
+  it('accepts valid steps and trims', () => {
+    expect(parseSteps(['1m', '10m'])).toEqual(['1m', '10m'])
+    expect(parseSteps([' 1m '])).toEqual(['1m'])
+  })
+  it.each([[['10']], [['abc']], [['5min']], [['']], [[]], [['0m']]])('rejects %j', (v) => {
+    expect(parseSteps(v)).toBeNull()
+  })
+  it('createScheduler falls back to defaults on invalid steps', () => {
+    const sch = createScheduler({ ...DEFAULT_SETTINGS, learningSteps: ['abc'] })
+    const { card } = sch.next(sch.newCard(now), now, 1)
+    expect(card.due - now).toBeGreaterThanOrEqual(55_000)
+    expect(card.due - now).toBeLessThanOrEqual(65_000)
   })
 })

@@ -5,10 +5,28 @@ import {
   type Grade,
   type ReviewLog as FsrsLog,
   type State,
+  type StepUnit,
 } from 'ts-fsrs'
 import type { Settings, StoredFsrsCard, StoredFsrsLog } from '../../db/types'
 
 export type Rating = 1 | 2 | 3 | 4
+
+export const DEFAULT_LEARNING_STEPS: StepUnit[] = ['1m', '10m']
+export const DEFAULT_RELEARNING_STEPS: StepUnit[] = ['10m']
+
+const STEP_RE = /^\d+(\.\d+)?[mhd]$/
+
+/** Validates step strings; null when empty or any entry is invalid. */
+export function parseSteps(steps: string[]): StepUnit[] | null {
+  if (steps.length === 0) return null
+  const out: StepUnit[] = []
+  for (const raw of steps) {
+    const t = raw.trim()
+    if (!STEP_RE.test(t) || !(parseFloat(t) > 0)) return null
+    out.push(t as StepUnit)
+  }
+  return out
+}
 
 export interface Scheduler {
   newCard(now: number): StoredFsrsCard
@@ -66,8 +84,8 @@ export function createScheduler(
     request_retention: s.desiredRetention,
     maximum_interval: s.maximumInterval,
     enable_fuzz: s.enableFuzz,
-    learning_steps: s.learningSteps as never,
-    relearning_steps: s.relearningSteps as never,
+    learning_steps: parseSteps(s.learningSteps) ?? DEFAULT_LEARNING_STEPS,
+    relearning_steps: parseSteps(s.relearningSteps) ?? DEFAULT_RELEARNING_STEPS,
   })
   return {
     newCard: (now) => fromFsrsCard(createEmptyCard(new Date(now))),
