@@ -1,0 +1,145 @@
+import type { KotobaDB } from './db'
+import { getMeta, getSettings, setMeta } from './settings'
+import type { Card, Note, ReviewLog } from './types'
+import { newId } from '../lib/ids'
+import { dayKey, dayStart, nextDayStart } from '../lib/srs/day'
+import { createScheduler, type Rating } from '../lib/srs/fsrs'
+import { buildQueue, type CardDirection, type QueueResult } from '../lib/srs/queue'
+
+/** Study session data layer: queue loading, grading, sibling bury, undo (TK §7.3–7.6). */
+
+const LEECH_SUSPEND_LAPSES = 8
+
+interface UndoEntry {
+  db: KotobaDB
+  cardBefore: Card
+  siblingsBefore: { id: string; buriedUntil?: number }[]
+  logId: string
+}
+
+/** In-memory undo stack; lost on page reload (TK §7.5). Entries all belong to one db. */
+let undoStack: UndoEntry[] = []
+
+const extraNewKey = (now: number, dayStartsAt: number) => `extraNew:${dayKey(now, dayStartsAt)}`
+
+const isLearning = (c: Card) => c.fsrs.state === 1 || c.fsrs.state === 3
+
+export async function loadQueue(
+  d: KotobaDB,
+  opts: { deckIds: string[]; direction: CardDirection; now?: number },
+): Promise<QueueResult & { notes: Map<string, Note> }> {
+  const now = opts.now ?? Date.now()
+  const settings = await getSettings(d)
+  return d.transaction('r', d.cards, d.notes, d.decks, d.reviewLogs, d.meta, async () => {
+    const [cards, noteList, decks, logsToday, extraNew] = await Promise.all([
+      d.cards.toArray(),
+      d.notes.toArray(),
+      d.decks.toArray(),
+      d.reviewLogs
+        .where('reviewedAt')
+        .between(dayStart(now, settings.dayStartsAt), nextDayStart(now, settings.dayStartsAt), true, false)
+        .filter((l) => l.mode === 'srs')
+        .toArray(),
+      getMeta<number>(d, extraNewKey(now, settings.dayStartsAt)),
+    ])
+    const notes = new Map(noteList.map((n) => [n.id, n]))
+    const result = buildQueue({
+      cards,
+      notes,
+      decks,
+      logsToday,
+      settings,
+      extraNew: extraNew ?? 0,
+      now,
+      deckIds: opts.deckIds,
+      direction: opts.direction,
+    })
+    return { ...result, notes }
+  })
+}
+
+export async function grade(
+  d: KotobaDB,
+  cardId: string,
+  rating: Rating,
+  opts: { now?: number; durationMs: number; typedAnswer?: string },
+): Promise<void> {
+  const now = opts.now ?? Date.now()
+  const entry = await d.transaction('rw', d.cards, d.notes, d.reviewLogs, d.meta, async () => {
+    const settings = await getSettings(d)
+    const card = await d.cards.get(cardId)
+    if (!card) throw new Error('Không tìm thấy thẻ cần chấm.')
+    const note = await d.notes.get(card.noteId)
+    if (!note) throw new Error('Không tìm thấy từ của thẻ này.')
+    const noteCards = await d.cards.where('noteId').equals(card.noteId).toArray()
+    const newNote =
+      noteCards.every((c) => c.fsrs.state === 0) &&
+      (await d.reviewLogs.where('cardId').anyOf(noteCards.map((c) => c.id)).count()) === 0
+
+    const { card: fsrs, log: fsrsLog } = createScheduler(settings).next(card.fsrs, now, rating)
+    const leech = settings.leechAutoSuspend && fsrs.lapses >= LEECH_SUSPEND_LAPSES
+    await d.cards.put({ ...card, fsrs, suspended: card.suspended || leech })
+
+    const log: ReviewLog = {
+      id: newId(),
+      cardId,
+      rating,
+      reviewedAt: now,
+      durationMs: opts.durationMs,
+      mode: 'srs',
+      fsrsLog,
+      newNote,
+      deckId: note.deckId,
+    }
+    if (opts.typedAnswer !== undefined) log.typedAnswer = opts.typedAnswer
+    await d.reviewLogs.add(log)
+
+    // Bury the note's other cards until tomorrow, except ones mid-way through their learning steps.
+    const buryUntil = nextDayStart(now, settings.dayStartsAt)
+    const siblingsBefore: UndoEntry['siblingsBefore'] = []
+    for (const c of noteCards) {
+      if (c.id === cardId || isLearning(c) || (c.buriedUntil ?? 0) >= buryUntil) continue
+      siblingsBefore.push({ id: c.id, buriedUntil: c.buriedUntil })
+      await d.cards.update(c.id, { buriedUntil: buryUntil })
+    }
+    return { db: d, cardBefore: card, siblingsBefore, logId: log.id }
+  })
+  if (undoStack.some((e) => e.db !== d)) undoStack = []
+  undoStack.push(entry)
+}
+
+/** Reverts the latest grading on `d`; false when there is nothing to undo for this db. */
+export async function undo(d: KotobaDB): Promise<boolean> {
+  const entry = undoStack.at(-1)
+  if (!entry || entry.db !== d) return false
+  undoStack.pop()
+  try {
+    await d.transaction('rw', d.cards, d.reviewLogs, async () => {
+      // Notes deleted since the grading stay deleted.
+      if (await d.cards.get(entry.cardBefore.id)) await d.cards.put(entry.cardBefore)
+      for (const s of entry.siblingsBefore) await d.cards.update(s.id, { buriedUntil: s.buriedUntil })
+      await d.reviewLogs.delete(entry.logId)
+    })
+  } catch (e) {
+    undoStack.push(entry)
+    throw e
+  }
+  return true
+}
+
+export function undoDepth(): number {
+  return undoStack.length
+}
+
+export function clearUndo(): void {
+  undoStack = []
+}
+
+/** Raises today's new-word limits by `n` ("+5 từ mới hôm nay"), stored as `extraNew:<dayKey>`. */
+export async function addExtraNew(d: KotobaDB, n: number, now = Date.now()): Promise<void> {
+  const { dayStartsAt } = await getSettings(d)
+  const key = extraNewKey(now, dayStartsAt)
+  await d.transaction('rw', d.meta, async () => {
+    await setMeta(d, key, ((await getMeta<number>(d, key)) ?? 0) + n)
+  })
+}
