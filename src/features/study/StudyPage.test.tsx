@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
@@ -160,6 +160,21 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
     await user.click(await screen.findByRole('button', { name: /^Dễ/ }))
     await waitFor(() => expect(count('Mới')).toBe('9'))
     expect((await logs())[0].rating).toBe(4)
+  })
+
+  it('hai lần bấm nút chấm liền nhau chỉ chấm một lần', async () => {
+    const user = userEvent.setup()
+    const first = frontWord()
+    await user.keyboard(' ')
+    const good = await screen.findByRole('button', { name: /^Nhớ/ })
+    fireEvent.click(good)
+    fireEvent.click(good)
+    fireEvent.keyDown(document.body, { key: '3' })
+
+    await waitFor(() => expect(count('Mới')).toBe('9'))
+    expect(frontWord()).not.toBe(first)
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(await logs()).toHaveLength(1)
   })
 
   it('bỏ qua phím tắt khi đang có hộp thoại mở', async () => {

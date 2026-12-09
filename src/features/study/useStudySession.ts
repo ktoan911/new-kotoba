@@ -45,6 +45,8 @@ interface Loaded {
   canUndo: boolean
   /** When the card appeared, for `durationMs`. */
   shownAt: number
+  /** Identifies this showing of the card; a grade carrying an older turn is dropped. */
+  turn: number
 }
 
 const NO_COUNTS: QueueCounts = { new: 0, learning: 0, review: 0 }
@@ -73,6 +75,11 @@ export function useStudySession(): StudySession {
   const [typed, setTyped] = useState<{ text: string; correct: boolean }>()
   const busy = useRef(false)
   const loadSeq = useRef(0)
+  // The turn that may be graded now. It is set when a load is applied and cleared (0) the moment a
+  // grade or undo starts, so a handler still holding the previous card (its re-render has not been
+  // committed yet, or its reload was superseded) can never grade that card again.
+  const gradableTurn = useRef(0)
+  const turnSeq = useRef(0)
   const [forgottenIds, setForgottenIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const reload = useCallback(async () => {
@@ -86,6 +93,8 @@ export function useStudySession(): StudySession {
       now,
     })
     if (seq !== loadSeq.current) return // a newer load started meanwhile
+    const turn = ++turnSeq.current
+    gradableTurn.current = turn
     const card = queue[0]
     let previews = NO_PREVIEWS
     if (card) {
@@ -105,6 +114,7 @@ export function useStudySession(): StudySession {
       previews,
       canUndo: undoDepth() > 0,
       shownAt: now,
+      turn,
     })
     setFlipped(false)
     setTyped(undefined)
@@ -127,24 +137,33 @@ export function useStudySession(): StudySession {
     return () => clearInterval(id)
   }, [done, backgroundReload])
 
-  // Grading and undo wait for the queue to reload; extra presses meanwhile are dropped, so one
-  // card can never be graded twice.
-  const exclusive = useCallback(async (work: () => Promise<void>, failure: string) => {
-    if (busy.current) return
-    busy.current = true
-    try {
-      await work()
-      await reload()
-    } catch {
-      toast.show({ message: failure })
-    } finally {
-      busy.current = false
-    }
-  }, [reload])
+  // Grading and undo run one at a time and end with a reload; presses meanwhile are dropped. A grade
+  // passes `turn` and is also dropped when that showing of the card is no longer the gradable one.
+  const exclusive = useCallback(
+    async (work: () => Promise<void>, failure: string, turn?: number) => {
+      if (busy.current || (turn !== undefined && turn !== gradableTurn.current)) return
+      busy.current = true
+      gradableTurn.current = 0
+      try {
+        await work()
+      } catch {
+        toast.show({ message: failure })
+      }
+      try {
+        await reload() // also after a failure, so the card gets a fresh turn and can be graded again
+      } catch {
+        toast.show({ message: 'Không tải được thẻ cần học. Hãy tải lại trang.' })
+      } finally {
+        busy.current = false
+      }
+    },
+    [reload],
+  )
 
   const card = loaded?.card
   const note = loaded?.note
   const shownAt = loaded?.shownAt ?? 0
+  const turn = loaded?.turn
   const typedText = typed?.text
 
   const rate = useCallback(
@@ -158,8 +177,8 @@ export function useStudySession(): StudySession {
           typedAnswer: typedText,
         })
         if (r === 1) setForgottenIds((ids) => new Set(ids).add(card.id))
-      }, 'Không lưu được lượt chấm. Hãy thử lại.'),
-    [exclusive, card, shownAt, typedText],
+      }, 'Không lưu được lượt chấm. Hãy thử lại.', turn),
+    [exclusive, card, shownAt, turn, typedText],
   )
 
   const undo = useCallback(
