@@ -54,6 +54,15 @@ registerValidator({
 const EDGE_SEPS = /^[,_\-\s、]+|[,_\-\s、]+$/g;
 const LEAD_SEPS = /^[,_\-\s、]+/;
 
+/**
+ * Tách token đầu (từ hoặc cách đọc) tới dấu ngăn đầu tiên trong `, 、 _` và khoảng trắng
+ * (§4: các phần ngăn bằng dấu phẩy, dấu cách hoặc `_`); phần sau đã bỏ dấu ngăn bám đầu.
+ */
+function splitToken(s: string): [string, string] {
+  const b = /[,、_\s]/.exec(s);
+  return b ? [s.slice(0, b.index), s.slice(b.index).replace(LEAD_SEPS, '')] : [s, ''];
+}
+
 type LineKind = 'skip' | 'reading' | 'note' | 'kanji' | 'other';
 
 function classify(line: string): LineKind {
@@ -141,19 +150,9 @@ function cleanMeaning(s: string): string {
 
 function lineItem(line: string, index: number): ImportItem {
   const item = newItem(index, line, 'word');
-  let word: string;
-  let rest: string;
-  const sep = /[,、\t]/.exec(line);
-  if (sep) {
-    word = cleanText(line.slice(0, sep.index));
-    rest = cleanText(line.slice(sep.index + 1));
-  } else {
-    const c = cleanText(line);
-    const sp = c.indexOf(' ');
-    word = sp < 0 ? c : c.slice(0, sp);
-    rest = sp < 0 ? '' : c.slice(sp + 1);
-  }
-  if (!isJapanese(word)) {
+  const [word, afterWord] = splitToken(cleanText(line));
+  let rest = afterWord;
+  if (!isJapanese(word) || /\p{Script=Latin}/u.test(word)) {
     item.warnings.push(warn(item, 'unparseable', 'không tách được từ tiếng Nhật ở dòng này, hãy sửa tay'));
     return recomputeStatus(item);
   }
@@ -162,13 +161,10 @@ function lineItem(line: string, index: number): ImportItem {
   if (isKanaString(word)) {
     item.reading = word;
   } else {
-    const chars = [...rest];
-    let k = 0;
-    while (k < chars.length && (isKanaChar(chars[k] ?? '') || chars[k] === '.')) k++;
-    const head = chars.slice(0, k).join('');
-    if ([...head].some(isKanaChar)) {
+    const [head, after] = splitToken(rest);
+    if (isKanaString(head, { allowDot: true }) && [...head].some(isKanaChar)) {
       item.reading = head;
-      rest = rest.slice(head.length).replace(LEAD_SEPS, '');
+      rest = after;
     }
   }
   if (item.reading.includes('.')) {

@@ -155,6 +155,44 @@ describe('parseFreeText — word lines', () => {
     expect(x.meaning).toBe('trường học');
   });
 
+  it('ends the word at the first space even when the meaning has a comma', () => {
+    const x = only('学校 がっこう trường học, ngôi trường');
+    expect(x.word).toBe('学校');
+    expect(x.reading).toBe('がっこう');
+    expect(x.meaning).toBe('trường học, ngôi trường');
+    expect(x.status).toBe('ok');
+  });
+
+  it('splits word, reading and Hán Việt by spaces with a comma in the meaning', () => {
+    const x = only('守衛 しゅせい THỦ VỆ bảo vệ, canh gác');
+    expect(x.word).toBe('守衛');
+    expect(x.reading).toBe('しゅせい');
+    expect(x.hanviet).toBe('THỦ VỆ');
+    expect(x.meaning).toBe('bảo vệ, canh gác');
+    expect(x.status).toBe('ok');
+  });
+
+  it('accepts _ as the word and reading separator', () => {
+    const x = only('粗末_そまつ_thô sơ');
+    expect(x.word).toBe('粗末');
+    expect(x.reading).toBe('そまつ');
+    expect(x.meaning).toBe('thô sơ');
+    expect(x.status).toBe('ok');
+  });
+
+  it('takes the reading only when the whole next token is kana', () => {
+    const x = only('猫,ねこmèo con');
+    expect(x.reading).toBe('');
+    expect(x.meaning).toBe('ねこmèo con');
+  });
+
+  it('flags a word containing Latin letters as unparseable', () => {
+    const x = only('abc猫,ねこ mèo');
+    expect(x.status).toBe('error');
+    expect(codes(x)).toContain('unparseable');
+    expect(x.word).toBe('');
+  });
+
   it('accepts 、 and tab as the word separator', () => {
     expect(only('学校、がっこう trường học').word).toBe('学校');
     expect(only('学校\tがっこう\ttrường học').meaning).toBe('trường học');
