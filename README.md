@@ -28,5 +28,6 @@ bin/e2e                # build + Playwright (Docker)
 - Tự tạm ẩn thẻ hay quên (`leechAutoSuspend`): chỉ khi lượt chấm làm tăng `lapses` và `lapses` mới ≥ 8 (theo §5 "khi đến 8 lần"), nên thẻ người học đã bỏ tạm ẩn không bị ẩn lại ở các lượt sau.
 - Ngăn hoàn tác chỉ nằm trong bộ nhớ và thuộc một DB: chấm trên DB khác thì xóa ngăn cũ; `undo(d)` trả `false` nếu bản ghi trên cùng không thuộc `d`. Hoàn tác lượt chấm của thẻ đã bị xóa (cùng note) không tạo lại thẻ. Khôi phục sao lưu cần gọi `clearUndo()`.
 - Note khối cách đọc: `updateNote` cập nhật lại `KanjiNote.readings`; xóa note không xóa `KanjiNote` (vì còn từ khóa/câu chuyện của chữ). `ensureCardsForEnabledKinds` bỏ qua note khối cách đọc.
+- Nhập JSON/CSV: chuẩn hóa NFKC chỉ cho phần không phải kana/kanji (katakana nửa độ rộng đổi sang toàn độ rộng, kana/kanji giữ nguyên); Hán Việt nhập vào không hợp lệ (không viết hoa, thiếu nguyên âm, có số, hoặc từ không có chữ Hán) vẫn giữ và gắn cảnh báo; từ có chữ Hán mà thiếu cách đọc gắn cảnh báo `missing-reading`; `jlpt` không hợp lệ bị bỏ kèm cảnh báo; CSV cần cột `word`/`kanji` trong dòng tiêu đề; file JSON rỗng báo lỗi; mỗi bản ghi là một mục riêng (gộp trùng thuộc `plan`).
 
 ## Tiêu chí hoàn thành
