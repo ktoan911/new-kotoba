@@ -33,6 +33,18 @@ describe('deck tree helpers', () => {
     expect(subtreeIds(tree, ['bai5'])).toEqual(new Set())
   })
 
+  it('subtreeIds skips a root that sits under an archived deck', () => {
+    const tree = [n3, deck('bai5', 'Bài 5', 'n3', { archived: true }), bai6, deck('bai5a', 'Phần A', 'bai5')]
+    expect(subtreeIds(tree, ['bai5a'])).toEqual(new Set())
+    expect(subtreeIds(tree, ['bai5a', 'bai6'])).toEqual(new Set(['bai6']))
+  })
+
+  it('subtreeIds with includeArchived keeps archived decks and everything under them', () => {
+    const tree = [n3, deck('bai5', 'Bài 5', 'n3', { archived: true }), bai6, deck('bai5a', 'Phần A', 'bai5')]
+    expect(subtreeIds(tree, ['n3'], { includeArchived: true })).toEqual(new Set(['n3', 'bai5', 'bai6', 'bai5a']))
+    expect(subtreeIds(tree, ['bai5a'], { includeArchived: true })).toEqual(new Set(['bai5a']))
+  })
+
   it('ancestorIds goes from parent up to the root', () => {
     const tree = [...decks, deck('bai5a', 'Phần A', 'bai5')]
     expect(ancestorIds(tree, 'bai5a')).toEqual(['bai5', 'n3'])

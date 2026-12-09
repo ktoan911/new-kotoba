@@ -132,6 +132,29 @@ describe('normalizeJson', () => {
     expect(r.status).toBe('warning');
     expect(r.warnings[0]?.code).toBe('missing-reading');
   });
+
+  it('reads a kanjiReadings record as a readings block, without a meaning', () => {
+    const r = normalizeRecord({ kind: 'kanjiReadings', word: '抱', readings: ['かか.える', ' だ.く ', ''] }, 2);
+    expect(r).toMatchObject({
+      kind: 'kanjiReadings',
+      word: '抱',
+      readings: ['かか.える', 'だ.く'],
+      reading: 'かかえる、だく',
+      readingDotted: 'かか.える、だ.く',
+      meaning: '',
+      status: 'ok',
+      warnings: [],
+    });
+    const plain = normalizeRecord({ kind: 'kanjiReadings', word: '日', readings: ['にち', 'ひ'], tags: 'N5' }, 3);
+    expect(plain).toMatchObject({ reading: 'にち、ひ', readings: ['にち', 'ひ'], tags: ['N5'], status: 'ok' });
+    expect(plain.readingDotted).toBeUndefined();
+  });
+
+  it('flags a kanjiReadings record without a single kanji as an error', () => {
+    const r = normalizeRecord({ kind: 'kanjiReadings', word: '', readings: ['だ.く'] }, 1);
+    expect(r.status).toBe('error');
+    expect(r.warnings.map((w) => w.code)).toEqual(['block-no-kanji']);
+  });
 });
 
 describe('recomputeStatus', () => {

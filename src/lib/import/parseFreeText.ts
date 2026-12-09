@@ -9,37 +9,6 @@ const warn = (it: ImportItem, code: string, message: string): ImportWarning => (
   message: `${itemLabel(it)}: ${message}`,
 });
 
-/** Các cách đọc sẽ được ghi, cùng luật với `addNote`: `readingDotted ?? reading` tách theo `、`. */
-function savedReadings(it: ImportItem): string[] {
-  return (it.readingDotted ?? it.reading)
-    .split('、')
-    .map((r) => r.trim())
-    .filter((r) => r !== '');
-}
-
-// Đăng ký một lần khi nạp module (sổ đăng ký là toàn cục).
-registerValidator({
-  codes: ['block-no-kanji', 'block-missing-readings'],
-  errorCodes: ['block-no-kanji'],
-  run: (it) => {
-    if (it.kind !== 'kanjiReadings') return [];
-    const out: ImportWarning[] = [];
-    const word = it.word.trim();
-    if (!hasKanji(word)) {
-      out.push(warn(it, 'block-no-kanji', 'khối cách đọc chưa có chữ Hán, hãy gõ chữ vào ô Từ'));
-    } else if ([...word].length !== 1) {
-      out.push(warn(it, 'block-no-kanji', 'khối cách đọc chỉ gắn với đúng một chữ Hán'));
-    }
-    const n = savedReadings(it).length;
-    if (it.expectedCount !== undefined && n < it.expectedCount) {
-      out.push(
-        warn(it, 'block-missing-readings', `ghi chú nói ${it.expectedCount} cách đọc nhưng chỉ có ${n}`),
-      );
-    }
-    return out;
-  },
-});
-
 // Dòng không đọc được: giữ đến khi người dùng nhập từ hoặc nghĩa.
 registerValidator({
   codes: ['unparseable'],

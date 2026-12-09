@@ -151,7 +151,28 @@ export function normalizeRecord(raw: Record<string, unknown>, index: number): Im
   if (jlpt !== undefined) item.jlpt = jlpt;
   if (str(f.mnemonic) !== '') item.mnemonic = str(f.mnemonic);
   if (str(f.deck) !== '') item.deck = str(f.deck);
+  if (str(raw.kind) === 'kanjiReadings') asReadingsBlock(item, raw.readings);
   return recomputeStatus(item);
+}
+
+/**
+ * Bản ghi `{"kind": "kanjiReadings", "word": "抱", "readings": ["かか.える", "だ.く"]}` (file xuất của app)
+ * thành mục khối cách đọc, giống khối trong văn bản tự do; thiếu `readings` thì lấy từ `reading` tách theo `、`.
+ */
+function asReadingsBlock(item: ImportItem, rawReadings: unknown): void {
+  const list = Array.isArray(rawReadings)
+    ? rawReadings.map(str)
+    : rawReadings === undefined
+      ? (item.readingDotted ?? item.reading).split('、')
+      : str(rawReadings).split(/[,、]/);
+  const readings = list.map((r) => cleanText(r)).filter((r) => r !== '');
+  const dotted = readings.join('、');
+  item.kind = 'kanjiReadings';
+  item.readings = readings;
+  item.reading = dotted.replace(/\./g, '');
+  item.meaning = '';
+  delete item.readingDotted;
+  if (dotted.includes('.')) item.readingDotted = dotted;
 }
 
 export function normalizeJson(text: string): ParseResult {

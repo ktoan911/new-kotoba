@@ -2,9 +2,17 @@ import type { Deck } from '../db/types'
 
 const SEP = ' › '
 
-/** Ids of the given decks and all their descendants, skipping archived decks and everything under them. */
-export function subtreeIds(decks: Deck[], rootIds: string[]): Set<string> {
+/**
+ * Ids of the given decks and all their descendants, skipping archived decks and everything under them
+ * (a root under an archived deck included). `includeArchived` keeps them all, e.g. to delete a whole tree.
+ */
+export function subtreeIds(
+  decks: Deck[],
+  rootIds: string[],
+  opts: { includeArchived?: boolean } = {},
+): Set<string> {
   const byId = new Map(decks.map((d) => [d.id, d]))
+  const skip = (d: Deck) => !opts.includeArchived && d.archived
   const children = new Map<string, Deck[]>()
   for (const d of decks) {
     if (d.parentId === undefined) continue
@@ -13,10 +21,13 @@ export function subtreeIds(decks: Deck[], rootIds: string[]): Set<string> {
     else children.set(d.parentId, [d])
   }
   const out = new Set<string>()
-  const stack = rootIds.map((id) => byId.get(id)).filter((d): d is Deck => d !== undefined)
+  const stack = rootIds
+    .map((id) => byId.get(id))
+    .filter((d): d is Deck => d !== undefined)
+    .filter((d) => !ancestorIds(decks, d.id).some((a) => skip(byId.get(a)!)))
   while (stack.length > 0) {
     const d = stack.pop()!
-    if (d.archived || out.has(d.id)) continue
+    if (skip(d) || out.has(d.id)) continue
     out.add(d.id)
     stack.push(...(children.get(d.id) ?? []))
   }

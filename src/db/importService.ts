@@ -1,8 +1,8 @@
 import type { KotobaDB } from './db'
+import { createDeck } from './decks'
 import { addNote, moveNotes, updateNote, type NoteInput } from './notes'
-import type { Deck, Note } from './types'
+import type { Note } from './types'
 import { findDeckByPath, splitPath } from '../lib/decks'
-import { newId } from '../lib/ids'
 import { normalizeJson } from '../lib/import/normalizeJson'
 import {
   planImport,
@@ -17,14 +17,6 @@ import sampleN5 from '../../public/samples/sample-n5.json?raw'
 /** Writes an import plan (TK §8.5) in one transaction: any failure leaves the database untouched. */
 
 const SAMPLE_N5_DECK = 'Mẫu N5'
-
-/** Inserts a deck row. Task 10 replaces this with `createDeck`. */
-async function createDeckRow(d: KotobaDB, name: string, parentId: string | undefined, now: number): Promise<string> {
-  const deck: Deck = { id: newId(), name, archived: false, createdAt: now }
-  if (parentId !== undefined) deck.parentId = parentId
-  await d.decks.add(deck)
-  return deck.id
-}
 
 /** Turns deck refs into ids, creating each missing (parent, name) deck once and reusing existing ones. */
 async function deckResolver(d: KotobaDB, now: number) {
@@ -46,7 +38,7 @@ async function deckResolver(d: KotobaDB, now: number) {
     for (const name of splitPath(ref.newDeckName)) {
       let id = byParentAndName.get(key(name, parentId))
       if (id === undefined) {
-        id = await createDeckRow(d, name, parentId, now)
+        id = (await createDeck(d, { name, parentId }, now)).id
         byParentAndName.set(key(name, parentId), id)
         ids.add(id)
       }

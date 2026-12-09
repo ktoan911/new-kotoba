@@ -81,7 +81,7 @@ const w = (item: ImportItem, code: string, message: string): ImportWarning => ({
   message: `${itemLabel(item)}: ${message}`,
 });
 
-// Khối cách đọc thiếu chữ Hán do `block-no-kanji` (parseFreeText) báo.
+// Khối cách đọc thiếu chữ Hán do `block-no-kanji` báo.
 registerValidator({
   codes: ['missing-word'],
   errorCodes: ['missing-word'],
@@ -138,6 +138,35 @@ registerValidator({
     it.word.trim() === '' && it.meaning.trim() === ''
       ? it.warnings.filter((x) => x.code === 'invalid-record')
       : [],
+});
+
+/** Các cách đọc sẽ được ghi, cùng luật với `addNote`: `readingDotted ?? reading` tách theo `、`. */
+function savedReadings(it: ImportItem): string[] {
+  return (it.readingDotted ?? it.reading)
+    .split('、')
+    .map((r) => r.trim())
+    .filter((r) => r !== '');
+}
+
+// Khối cách đọc (văn bản tự do hoặc bản ghi JSON `kind: "kanjiReadings"`).
+registerValidator({
+  codes: ['block-no-kanji', 'block-missing-readings'],
+  errorCodes: ['block-no-kanji'],
+  run: (it) => {
+    if (it.kind !== 'kanjiReadings') return [];
+    const out: ImportWarning[] = [];
+    const word = it.word.trim();
+    if (!hasKanji(word)) {
+      out.push(w(it, 'block-no-kanji', 'khối cách đọc chưa có chữ Hán, hãy gõ chữ vào ô Từ'));
+    } else if ([...word].length !== 1) {
+      out.push(w(it, 'block-no-kanji', 'khối cách đọc chỉ gắn với đúng một chữ Hán'));
+    }
+    const n = savedReadings(it).length;
+    if (it.expectedCount !== undefined && n < it.expectedCount) {
+      out.push(w(it, 'block-missing-readings', `ghi chú nói ${it.expectedCount} cách đọc nhưng chỉ có ${n}`));
+    }
+    return out;
+  },
 });
 
 /**
