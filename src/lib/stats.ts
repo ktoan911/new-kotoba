@@ -5,6 +5,9 @@ import type { Card, Note, ReviewLog } from '../db/types'
 
 export type NoteStatus = 'new' | 'learning' | 'young' | 'mature' | 'suspended'
 
+/** `fsrs.lapses` from which a card is a leech, "Hay quên" (TK §7.6). */
+export const LEECH_LAPSES = 6
+
 const DAY_MS = 86_400_000
 const MATURE_DAYS = 21
 

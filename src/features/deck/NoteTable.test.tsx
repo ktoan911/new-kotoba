@@ -160,6 +160,45 @@ describe('NoteTable — tìm, lọc, sắp xếp', () => {
   })
 })
 
+describe('NoteTable — chọn và Hay quên', () => {
+  it('the whole 44 px check cell is the tap target: clicking its label toggles the row', async () => {
+    const user = userEvent.setup()
+    await seedThree()
+    renderTable()
+    await screen.findByText('勉強')
+    const box = screen.getByRole('checkbox', { name: 'Chọn 勉強' })
+    const label = box.closest('label')!
+    expect(label).toHaveClass('note-check-hit')
+    await user.click(label)
+    expect(box).toBeChecked()
+    expect(screen.getByText('Đã chọn 1 từ')).toBeInTheDocument()
+    await user.click(label)
+    expect(box).not.toBeChecked()
+
+    const all = screen.getByRole('checkbox', { name: 'Chọn tất cả' })
+    await user.click(all.closest('label')!)
+    expect(screen.getByText('Đã chọn 3 từ')).toBeInTheDocument()
+  })
+
+  it('a note with a card forgotten 6 times shows "Hay quên" with a "Viết mẹo nhớ" link, and can be filtered', async () => {
+    const user = userEvent.setup()
+    await seedThree()
+    const water = await noteByWord('水')
+    const [card] = await d.cards.where('noteId').equals(water!.id).toArray()
+    await d.cards.update(card.id, { fsrs: { ...card.fsrs, state: 2, lapses: 6, scheduled_days: 3 } })
+    renderTable()
+    await screen.findByText('勉強')
+
+    const row = (w: string) => bodyRows().find((r) => r.querySelector('[data-col="word"]')?.textContent === w)!
+    await waitFor(() => expect(within(row('水')).getByText('Hay quên')).toBeInTheDocument())
+    expect(within(row('水')).getByRole('link', { name: 'Viết mẹo nhớ' })).toHaveAttribute('href', `/notes/${water!.id}?focus=mnemonic`)
+    expect(within(row('勉強')).queryByText('Hay quên')).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'Hay quên')
+    await waitFor(() => expect(words()).toEqual(['水']))
+  })
+})
+
 describe('NoteTable — thao tác hàng loạt', () => {
   it('deletes the selected notes and "Hoàn tác" brings them back', async () => {
     const user = userEvent.setup()

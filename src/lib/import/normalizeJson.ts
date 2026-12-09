@@ -1,5 +1,4 @@
-import { isKanaString } from '../kana/detect';
-import { normalizeKanaAnswer } from '../kana/normalize';
+import { normalizeReadingField } from './reading';
 import { recomputeStatus } from './types';
 import type { ImportItem, ImportWarning, ParseResult } from './types';
 
@@ -72,8 +71,6 @@ function parseTags(v: unknown): string[] {
   return out;
 }
 
-const ROMAJI = /^[A-Za-z][A-Za-z\s'.-]*$/;
-
 export function normalizeRecord(raw: Record<string, unknown>, index: number): ImportItem {
   const f: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) {
@@ -89,20 +86,8 @@ export function normalizeRecord(raw: Record<string, unknown>, index: number): Im
   const word = str(f.word);
   const meaning = str(f.meaning);
 
-  // Cách đọc: romaji → hiragana, dấu chấm tách ra readingDotted.
-  let reading = str(f.reading);
-  let readingDotted: string | undefined;
-  if (reading !== '' && ROMAJI.test(reading)) {
-    reading = reading
-      .split('.')
-      .map((part) => normalizeKanaAnswer(part))
-      .join('.');
-  }
-  if (reading === '' && word !== '' && isKanaString(word)) reading = word;
-  if (isKanaString(reading, { allowDot: true }) && reading.includes('.')) {
-    readingDotted = reading;
-    reading = reading.replace(/\./g, '');
-  }
+  // Cách đọc: romaji → hiragana, từ chỉ có kana đọc là chính nó, dấu chấm tách ra readingDotted.
+  const { reading, readingDotted } = normalizeReadingField(word, str(f.reading));
 
   const hanviet = str(f.hanviet);
 

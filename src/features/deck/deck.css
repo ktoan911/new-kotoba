@@ -410,10 +410,22 @@ textarea.input {
   align-self: stretch;
 }
 
-.note-check > input {
+/* The label fills the cell (≥ 44 px), so tapping anywhere in it toggles the checkbox. */
+.note-check-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+
+.note-check-hit > input {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;
+  cursor: pointer;
 }
 
 .note-cell[data-col='word'] {
@@ -442,6 +454,37 @@ textarea.input {
 
 .note-cell[data-col='status'] {
   grid-area: status;
+}
+
+/* "Hay quên" (TK §7.6): the marker and a 44 px "Viết mẹo nhớ" link share the status cell; on phones the
+   cell moves to a third line of the row. */
+.note-row[data-leech] {
+  grid-template-areas:
+    'check word reading reading reading'
+    'check meaning meaning next lapses'
+    'check status status status status';
+}
+
+.note-row[data-leech] .note-cell[data-col='status'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 var(--space-2);
+  white-space: normal;
+}
+
+.status-leech {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.note-mnemonic-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 
 .note-cell[data-col='next'],
@@ -547,11 +590,12 @@ textarea.input {
 
 @media (min-width: 1024px) {
   .note-row,
+  .note-row[data-leech],
   .note-row.note-head {
     display: grid;
     grid-template-columns:
       var(--touch-min) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr)
-      6.5rem 6.5rem 5.5rem;
+      7.5rem 6.5rem 5.5rem;
     grid-template-areas: none;
     gap: 0 var(--space-2);
   }

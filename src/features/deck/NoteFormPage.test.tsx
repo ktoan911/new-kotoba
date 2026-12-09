@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
+import { applyImportPlan, loadPlanContext } from '../../db/importService'
+import { normalizeJson } from '../../lib/import/normalizeJson'
+import { planImport } from '../../lib/import/plan'
 import { newId } from '../../lib/ids'
 import Toaster from '../../ui/Toast'
 import { toast } from '../../ui/toast-store'
@@ -89,6 +92,51 @@ describe('NoteFormPage — thêm từ', () => {
     })
     expect(await d.cards.where('noteId').equals(note.id).count()).toBe(2)
     expect(screen.getByText('Đã thêm từ 食べる')).toBeInTheDocument()
+  })
+
+  it('a kana-only word saved with an empty reading reads as itself', async () => {
+    const user = userEvent.setup()
+    renderAt('/notes/new?deck=a')
+    await screen.findByLabelText('Tập')
+    await user.type(screen.getByLabelText('Từ'), 'ありがとう')
+    await user.type(screen.getByLabelText('Nghĩa'), 'cảm ơn')
+    await user.click(save())
+    await screen.findByText('Trang /decks/a')
+    const [note] = await d.notes.toArray()
+    expect(note).toMatchObject({ word: 'ありがとう', reading: 'ありがとう' })
+  })
+
+  it('a romaji reading is saved as hiragana', async () => {
+    const user = userEvent.setup()
+    renderAt('/notes/new?deck=a')
+    await screen.findByLabelText('Tập')
+    await user.type(screen.getByLabelText('Từ'), '勉強')
+    await user.type(screen.getByLabelText(/^Cách đọc/), 'benkyou')
+    await user.type(screen.getByLabelText('Nghĩa'), 'học tập')
+    await user.click(save())
+    await screen.findByText('Trang /decks/a')
+    const [note] = await d.notes.toArray()
+    expect(note).toMatchObject({ word: '勉強', reading: 'べんきょう' })
+    expect(note.readingDotted).toBeUndefined()
+  })
+
+  it('re-importing words made in the form updates them instead of adding duplicates', async () => {
+    const user = userEvent.setup()
+    renderAt('/notes/new?deck=a')
+    await screen.findByLabelText('Tập')
+    await user.type(screen.getByLabelText('Từ'), 'ありがとう')
+    await user.type(screen.getByLabelText('Nghĩa'), 'cảm ơn')
+    await user.click(save())
+    await screen.findByText('Trang /decks/a')
+    const [saved] = await d.notes.toArray()
+    expect(saved.reading).toBe('ありがとう')
+
+    const items = normalizeJson(JSON.stringify([{ word: 'ありがとう', meaning: 'cảm ơn (lịch sự)' }])).items
+    const plan = planImport(items, { ...(await loadPlanContext(d)), target: { deckId: 'a' }, sameDeck: 'update', otherDeck: 'keep' })
+    await applyImportPlan(d, plan)
+    const notes = await d.notes.toArray()
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatchObject({ id: saved.id, meaning: 'cảm ơn (lịch sự)' })
   })
 
   it('adds and removes example rows', async () => {

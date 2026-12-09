@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
 import type { Card, Note } from '../../db/types'
+import { LEECH_LAPSES } from '../../lib/stats'
 import CharGrid from '../../ui/CharGrid'
 
-/** `fsrs.lapses` from which a card is a leech, "Hay quên" (TK §7.6). */
-const LEECH_LAPSES = 6
 
 interface CardFrontProps {
   card: Card

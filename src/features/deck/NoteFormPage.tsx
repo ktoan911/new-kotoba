@@ -6,6 +6,7 @@ import type { Card, CardKind, Note, ReviewLog } from '../../db/types'
 import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
 import { resizeImageToDataUrl } from '../../lib/image'
 import { READINGS_MEANING_PREFIX } from '../../lib/import/plan'
+import { normalizeReadingField } from '../../lib/import/reading'
 import { noteStatus } from '../../lib/stats'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
@@ -102,14 +103,26 @@ function parsePitch(s: string): number[] | undefined | null {
 }
 
 /**
- * Reading fields. A dotted reading is kept as `readingDotted` and stored without dots in `reading` (§4 rule 6);
- * no dots clears `readingDotted`, since it would otherwise win over `reading`. A readings block also rewrites
- * its meaning, which is always "Cách đọc: " + the readings (as import writes it).
+ * Reading fields. A word follows import's rules (`normalizeReadingField`: romaji → hiragana, a kana-only word
+ * reads as itself, dotted kana → `readingDotted`), so the form and import agree on the `word + reading` key.
+ * A readings block keeps its dotted list in `readingDotted` and rewrites its meaning, which is always
+ * "Cách đọc: " + the readings (as import writes it). No dots clears `readingDotted`, which would otherwise win.
  */
-function readingFields(text: string, block: boolean): Pick<NoteInput, 'reading' | 'readingDotted'> & { meaning?: string } {
-  const dotted = block ? blockReadings(text).join('、') : text.trim()
-  const fields = { reading: undotted(dotted), readingDotted: dotted.includes('.') ? dotted : undefined }
-  return block ? { ...fields, meaning: READINGS_MEANING_PREFIX + dotted } : fields
+function readingFields(
+  word: string,
+  text: string,
+  block: boolean,
+): Pick<NoteInput, 'reading' | 'readingDotted'> & { meaning?: string } {
+  if (!block) {
+    const { reading, readingDotted } = normalizeReadingField(word, text.trim())
+    return { reading, readingDotted }
+  }
+  const dotted = blockReadings(text).join('、')
+  return {
+    reading: undotted(dotted),
+    readingDotted: dotted.includes('.') ? dotted : undefined,
+    meaning: READINGS_MEANING_PREFIX + dotted,
+  }
 }
 
 function validate(f: FormState, block: boolean): Errors {
@@ -128,7 +141,7 @@ function toInput(f: FormState, block: boolean): NoteInput {
   return {
     word: f.word.trim(),
     meaning: f.meaning.trim(),
-    ...readingFields(f.reading, block),
+    ...readingFields(f.word.trim(), f.reading, block),
     hanviet: optional(f.hanviet),
     pos: optional(f.pos),
     jlpt: f.jlpt || undefined,
@@ -364,7 +377,9 @@ function NoteForm({ note, readingsBlock, decks, initialDeckId, focusMnemonic }: 
               onChange={(e) => set({ reading: e.target.value })}
             />
             <p id={fieldId('reading-hint')} className="field-hint">
-              Dấu chấm đánh dấu chỗ bắt đầu okurigana, ví dụ た.べる.
+              {readingsBlock
+                ? 'Dấu chấm đánh dấu chỗ bắt đầu okurigana, ví dụ かか.える.'
+                : 'Gõ kana hoặc romaji (tự đổi sang hiragana); từ chỉ có kana thì để trống. Dấu chấm đánh dấu okurigana, ví dụ た.べる.'}
             </p>
             {fieldError('reading')}
           </div>

@@ -1,7 +1,8 @@
 import type { Note } from '../../db/types'
 import type { NoteStatus } from '../../lib/stats'
 
-export type StatusFilter = NoteStatus | 'all'
+/** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). */
+export type StatusFilter = NoteStatus | 'all' | 'leech'
 export type JlptFilter = NonNullable<Note['jlpt']> | 'all' | 'none'
 
 export interface Filters {
@@ -59,6 +60,7 @@ export default function NoteFilters({ query, onQuery, filters, onFilters, tags }
               {STATUS_LABELS[s]}
             </option>
           ))}
+          <option value="leech">Hay quên</option>
         </select>
       </label>
       <label className="field note-filter">
