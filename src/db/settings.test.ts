@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { createDb } from './db'
+import { DEFAULT_SETTINGS, getMeta, getSettings, saveSettings, setMeta } from './settings'
+import { newId } from '../lib/ids'
+
+const fresh = () => createDb(`t-${newId()}`)
+
+describe('settings', () => {
+  it('returns defaults on an empty db', async () => {
+    const d = fresh()
+    const s = await getSettings(d)
+    expect(s).toEqual(DEFAULT_SETTINGS)
+    expect(s.newPerDay).toBe(10)
+    expect(s.desiredRetention).toBe(0.9)
+    expect(s.learningSteps).toEqual(['1m', '10m'])
+    expect(s.relearningSteps).toEqual(['10m'])
+    expect(s.maxReviewsPerDay).toBe(200)
+    expect(s.maximumInterval).toBe(3650)
+    expect(s.dayStartsAt).toBe(4)
+    expect(s.enableFuzz).toBe(true)
+    expect(s.enabledKinds).toEqual(['recognize', 'recall'])
+    d.close()
+  })
+
+  it('saves a patch and keeps other defaults', async () => {
+    const d = fresh()
+    const saved = await saveSettings(d, { newPerDay: 20 })
+    expect(saved.newPerDay).toBe(20)
+    const s = await getSettings(d)
+    expect(s.newPerDay).toBe(20)
+    expect(s.maxReviewsPerDay).toBe(200)
+    d.close()
+  })
+
+  it('fills missing fields of a partial stored record', async () => {
+    const d = fresh()
+    await d.meta.put({ key: 'settings', value: { newPerDay: 5 } })
+    const s = await getSettings(d)
+    expect(s).toEqual({ ...DEFAULT_SETTINGS, newPerDay: 5 })
+    d.close()
+  })
+
+  it('does not share mutable defaults between calls', async () => {
+    const d = fresh()
+    const s = await getSettings(d)
+    s.learningSteps.push('1h')
+    expect((await getSettings(d)).learningSteps).toEqual(['1m', '10m'])
+    d.close()
+  })
+
+  it('getMeta/setMeta round-trip', async () => {
+    const d = fresh()
+    expect(await getMeta<number>(d, 'lastBackupAt')).toBeUndefined()
+    await setMeta(d, 'lastBackupAt', 123)
+    expect(await getMeta<number>(d, 'lastBackupAt')).toBe(123)
+    d.close()
+  })
+})

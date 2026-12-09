@@ -1,0 +1,47 @@
+import type { KotobaDB } from './db'
+import type { Settings } from './types'
+
+export const DEFAULT_SETTINGS: Settings = {
+  newPerDay: 10,
+  maxReviewsPerDay: 200,
+  desiredRetention: 0.9,
+  learningSteps: ['1m', '10m'],
+  relearningSteps: ['10m'],
+  dayStartsAt: 4,
+  enabledKinds: ['recognize', 'recall'],
+  reminderTime: '20:00',
+  autoPlayAudio: false,
+  showHanviet: true,
+  furiganaMode: 'auto',
+  minDailyGoal: 5,
+  streakFreezesPerWeek: 1,
+  theme: 'auto',
+  maximumInterval: 3650,
+  enableFuzz: true,
+  speechRate: 1,
+  leechAutoSuspend: false,
+  studyMode: 'flip',
+  cardDirection: 'mixed',
+  selectedDeckIds: [],
+  notificationsEnabled: false,
+}
+
+export async function getMeta<T>(d: KotobaDB, key: string): Promise<T | undefined> {
+  const row = await d.meta.get(key)
+  return row?.value as T | undefined
+}
+
+export async function setMeta(d: KotobaDB, key: string, value: unknown): Promise<void> {
+  await d.meta.put({ key, value })
+}
+
+export async function getSettings(d: KotobaDB): Promise<Settings> {
+  const stored = await getMeta<Partial<Settings>>(d, 'settings')
+  return structuredClone({ ...DEFAULT_SETTINGS, ...stored })
+}
+
+export async function saveSettings(d: KotobaDB, patch: Partial<Settings>): Promise<Settings> {
+  const next = { ...(await getSettings(d)), ...patch }
+  await setMeta(d, 'settings', next)
+  return next
+}
