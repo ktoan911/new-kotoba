@@ -1,0 +1,191 @@
+/*
+ * Design tokens (requirements §9). Every screen uses only these variables.
+ * Light theme on :root; dark theme when <html data-theme="dark">, or when the OS prefers dark
+ * and data-theme is not "light" (Settings → Giao diện: auto leaves data-theme unset).
+ * Text colours are chosen for WCAG AA (≥ 4.5:1) against the backgrounds they sit on.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --ink: #17181c;
+  --indigo: #1d2f57;
+  --vermilion: #cf3b26;
+
+  /* Surfaces and text */
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f8f7f4;
+  --color-text: var(--ink);
+  --color-text-muted: #55585f;
+  --color-border: #d9d7d0;
+  --color-border-strong: #a9a69d;
+
+  /* Accent: vermilion. --color-accent is for text/lines, --color-accent-bg for fills. */
+  --color-accent: var(--vermilion);
+  --color-accent-bg: var(--vermilion);
+  --color-on-accent: #ffffff;
+
+  /* Primary actions: indigo */
+  --color-primary-bg: var(--indigo);
+  --color-primary-bg-hover: #2a4176;
+  --color-on-primary: #ffffff;
+
+  --color-danger: #b42318;
+  --color-danger-bg: #b42318;
+  --color-on-danger: #ffffff;
+
+  --color-link: #24427f;
+  --color-focus: var(--vermilion);
+
+  /* Navigation bar (indigo in both themes) */
+  --color-nav-bg: var(--indigo);
+  --color-nav-text: #ffffff;
+  --color-nav-text-muted: #c5cde0;
+  --color-nav-active: #ff8f7a;
+  --color-nav-focus: #ffffff;
+
+  /* Banners */
+  --color-info-bg: #eaeef7;
+  --color-info-border: #9aaad0;
+  --color-warning-bg: #fdf1dc;
+  --color-warning-border: #d9a441;
+
+  /* Four grade buttons: red, amber, indigo, green */
+  --grade-again-bg: #b8321f;
+  --grade-again-fg: #ffffff;
+  --grade-hard-bg: #f2b632;
+  --grade-hard-fg: var(--ink);
+  --grade-good-bg: #2f4b8a;
+  --grade-good-fg: #ffffff;
+  --grade-easy-bg: #1e7a46;
+  --grade-easy-fg: #ffffff;
+
+  /* Genkō yōshi squares */
+  --color-grid-line: #e5b3aa;
+  --color-grid-guide: rgba(207, 59, 38, 0.3);
+  --color-grid-bg: #fffdfa;
+  /* Faint cross through the middle of a square (vertical + horizontal 1 px lines). */
+  --grid-guides:
+    linear-gradient(to right, transparent 50%, var(--color-grid-guide) 50%, var(--color-grid-guide) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom, transparent 50%, var(--color-grid-guide) 50%, var(--color-grid-guide) calc(50% + 1px), transparent calc(50% + 1px));
+
+  /* Hanko stamp */
+  --color-stamp: var(--vermilion);
+
+  /* Toast */
+  --color-toast-bg: var(--ink);
+  --color-toast-text: #ffffff;
+  --color-toast-action: #ff9f8c;
+
+  --shadow-raised: 0 2px 10px rgba(23, 24, 28, 0.12);
+  --color-backdrop: rgba(15, 19, 28, 0.55);
+
+  /* Typography: every family falls back to system fonts, so offline use works without Google Fonts. */
+  --font-ui: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-ja-display: 'Klee One', 'YuKyokasho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP',
+    'Noto Serif JP', serif;
+  --font-ja: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic', Meiryo,
+    'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+
+  /* Sizes: nothing below 13 px; body text 16–17 px. */
+  --fs-xs: 0.8125rem; /* 13 px, the floor */
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-body: 1.0625rem; /* 17 px */
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --lh-body: 1.6;
+
+  /* Spacing, shape, layout */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --touch-min: 44px;
+  --focus-width: 3px; /* ring colour is --color-focus, overridable per region */
+  --nav-height: 64px;
+  --content-max: 960px;
+}
+
+/* Dark palette. Keep this block and the media-query block below identical. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0f131c;
+  --color-surface: #171c28;
+  --color-surface-sunken: #131824;
+  --color-text: #ecebe6;
+  --color-text-muted: #a9aeb9;
+  --color-border: #2d3547;
+  --color-border-strong: #4a5468;
+  --color-accent: #f0705b;
+  --color-accent-bg: var(--vermilion);
+  --color-on-accent: #ffffff;
+  --color-primary-bg: #3a5490;
+  --color-primary-bg-hover: #4863a3;
+  --color-on-primary: #ffffff;
+  --color-danger: #f27b6d;
+  --color-danger-bg: #b42318;
+  --color-on-danger: #ffffff;
+  --color-link: #a9bdf0;
+  --color-focus: #ff8f7a;
+  --color-info-bg: #18233b;
+  --color-info-border: #3a5490;
+  --color-warning-bg: #2e2412;
+  --color-warning-border: #a37a2c;
+  --color-grid-line: #5b2f2a;
+  --color-grid-guide: rgba(240, 112, 91, 0.3);
+  --color-grid-bg: #141925;
+  --color-stamp: #e2513b;
+  --color-toast-bg: #ecebe6;
+  --color-toast-text: var(--ink);
+  --color-toast-action: #a8321f;
+  --shadow-raised: 0 2px 12px rgba(0, 0, 0, 0.5);
+  --color-backdrop: rgba(0, 0, 0, 0.65);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --color-bg: #0f131c;
+    --color-surface: #171c28;
+    --color-surface-sunken: #131824;
+    --color-text: #ecebe6;
+    --color-text-muted: #a9aeb9;
+    --color-border: #2d3547;
+    --color-border-strong: #4a5468;
+    --color-accent: #f0705b;
+    --color-accent-bg: var(--vermilion);
+    --color-on-accent: #ffffff;
+    --color-primary-bg: #3a5490;
+    --color-primary-bg-hover: #4863a3;
+    --color-on-primary: #ffffff;
+    --color-danger: #f27b6d;
+    --color-danger-bg: #b42318;
+    --color-on-danger: #ffffff;
+    --color-link: #a9bdf0;
+    --color-focus: #ff8f7a;
+    --color-info-bg: #18233b;
+    --color-info-border: #3a5490;
+    --color-warning-bg: #2e2412;
+    --color-warning-border: #a37a2c;
+    --color-grid-line: #5b2f2a;
+    --color-grid-guide: rgba(240, 112, 91, 0.3);
+    --color-grid-bg: #141925;
+    --color-stamp: #e2513b;
+    --color-toast-bg: #ecebe6;
+    --color-toast-text: var(--ink);
+    --color-toast-action: #a8321f;
+    --shadow-raised: 0 2px 12px rgba(0, 0, 0, 0.5);
+    --color-backdrop: rgba(0, 0, 0, 0.65);
+  }
+}
