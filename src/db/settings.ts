@@ -35,9 +35,13 @@ export async function setMeta(d: KotobaDB, key: string, value: unknown): Promise
   await d.meta.put({ key, value })
 }
 
-export async function getSettings(d: KotobaDB): Promise<Settings> {
-  const stored = await getMeta<Partial<Settings>>(d, 'settings')
+/** Settings from the stored `meta['settings']` value, defaults filling missing fields (a fresh copy). */
+export function withDefaults(stored: Partial<Settings> | undefined): Settings {
   return structuredClone({ ...DEFAULT_SETTINGS, ...stored })
+}
+
+export async function getSettings(d: KotobaDB): Promise<Settings> {
+  return withDefaults(await getMeta<Partial<Settings>>(d, 'settings'))
 }
 
 export async function saveSettings(d: KotobaDB, patch: Partial<Settings>): Promise<Settings> {

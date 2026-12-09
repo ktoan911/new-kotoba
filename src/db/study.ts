@@ -1,6 +1,6 @@
 import type { KotobaDB } from './db'
 import { getMeta, getSettings, setMeta } from './settings'
-import type { Card, Note, ReviewLog } from './types'
+import type { Card, Note, ReviewLog, Settings } from './types'
 import { newId } from '../lib/ids'
 import { dayKey, dayStart, nextDayStart } from '../lib/srs/day'
 import { createScheduler, type Rating } from '../lib/srs/fsrs'
@@ -24,12 +24,16 @@ const extraNewKey = (now: number, dayStartsAt: number) => `extraNew:${dayKey(now
 
 const isLearning = (c: Card) => c.fsrs.state === 1 || c.fsrs.state === 3
 
+/**
+ * `settings` may be passed in when the caller already read them. A live query must do so: Dexie does
+ * not observe the reads of this function's transaction if it first awaits `getSettings` here.
+ */
 export async function loadQueue(
   d: KotobaDB,
-  opts: { deckIds: string[]; direction: CardDirection; now?: number },
+  opts: { deckIds: string[]; direction: CardDirection; now?: number; settings?: Settings },
 ): Promise<QueueResult & { notes: Map<string, Note> }> {
   const now = opts.now ?? Date.now()
-  const settings = await getSettings(d)
+  const settings = opts.settings ?? (await getSettings(d))
   return d.transaction('r', d.cards, d.notes, d.decks, d.reviewLogs, d.meta, async () => {
     const [cards, noteList, decks, logsToday, extraNew] = await Promise.all([
       d.cards.toArray(),
