@@ -47,6 +47,12 @@ async function study(d: KotobaDB, noteId: string) {
   for (const c of await cardsOf(d, noteId)) await grade(d, c.id, 3, { now: NOW, durationMs: 1000 })
 }
 
+/** Makes a card a review card due now. */
+const dueNow = (c: Card) => {
+  c.fsrs.state = 2
+  c.fsrs.due = NOW
+}
+
 describe('createDeck', () => {
   it('creates a deck with the given fields, trimmed name, not archived', async () => {
     const d = fresh()
@@ -175,12 +181,47 @@ describe('mergeDecks', () => {
     d.close()
   })
 
-  it('refuses to merge a deck into itself or into its own subtree', async () => {
+  it('refuses to merge a deck into itself', async () => {
     const d = fresh()
-    const { bai5, phanA } = await seed(d)
+    const { bai5 } = await seed(d)
     await expect(mergeDecks(d, bai5.id, bai5.id)).rejects.toThrow('Không thể gộp một tập vào chính nó.')
-    await expect(mergeDecks(d, bai5.id, phanA.id)).rejects.toThrow('Không thể gộp một tập vào tập con của nó.')
     expect(await d.decks.get(bai5.id)).toBeDefined()
+    d.close()
+  })
+
+  it('merges Bài 5 into its child Phần A: Phần A takes its place and gets its notes and other children', async () => {
+    const d = fresh()
+    const { n3, bai5, phanA, bai6, notes } = await seed(d)
+    const phanB = await createDeck(d, { name: 'Phần B', parentId: bai5.id }, NOW)
+    await study(d, notes.a.id)
+    const cardsBefore = await cardsOf(d, notes.a.id)
+    await saveSettings(d, { selectedDeckIds: [bai5.id] })
+
+    await mergeDecks(d, bai5.id, phanA.id)
+
+    expect(await d.decks.get(bai5.id)).toBeUndefined()
+    expect((await d.decks.get(phanA.id))!.parentId).toBe(n3.id)
+    expect((await d.decks.get(phanB.id))!.parentId).toBe(phanA.id)
+    expect((await d.decks.get(bai6.id))!.parentId).toBe(n3.id)
+    for (const n of [notes.a, notes.b, notes.c]) expect((await d.notes.get(n.id))!.deckId).toBe(phanA.id)
+    expect(await cardsOf(d, notes.a.id)).toEqual(cardsBefore)
+    expect(await d.notes.count()).toBe(5)
+    expect((await getSettings(d)).selectedDeckIds).toEqual([])
+    const paths = (await listDecksWithCounts(d, NOW)).map((x) => x.path).sort()
+    expect(paths).toEqual(['N3', 'N3 › Bài 6', 'N3 › Phần A', 'N3 › Phần A › Phần B', 'N4'])
+    d.close()
+  })
+
+  it('merging a root deck into its child makes the child a root', async () => {
+    const d = fresh()
+    const { n3, bai5, bai6, notes } = await seed(d)
+
+    await mergeDecks(d, n3.id, bai5.id)
+
+    expect(await d.decks.get(n3.id)).toBeUndefined()
+    expect(await d.decks.get(bai5.id)).not.toHaveProperty('parentId')
+    expect((await d.decks.get(bai6.id))!.parentId).toBe(bai5.id)
+    expect((await d.notes.get(notes.e.id))!.deckId).toBe(bai6.id)
     d.close()
   })
 })
@@ -224,6 +265,39 @@ describe('listDecksWithCounts', () => {
     expect(byId.get(bai6.id)!.dueCount).toBe(0)
     expect(byId.get(n4.id)!.dueCount).toBe(1)
     expect(byId.get(n3.id)!.dueCount).toBe(4)
+    d.close()
+  })
+
+  it('leaves archived children out of a parent, like "Học"; an archived deck counts its own subtree', async () => {
+    const d = fresh()
+    const { n3, bai5, phanA, bai6, notes } = await seed(d)
+    const phanA1 = await createDeck(d, { name: 'Phần A1', parentId: phanA.id }, NOW)
+    await addNote(d, phanA1.id, word('きた'), NOW)
+    await d.decks.update(phanA.id, { archived: true })
+    for (const n of [notes.a, notes.c]) {
+      await d.cards.where('noteId').equals(n.id).modify(dueNow)
+    }
+
+    const byId = new Map((await listDecksWithCounts(d, NOW)).map((x) => [x.id, x]))
+    expect(byId.get(n3.id)).toMatchObject({ noteCount: 3, dueCount: 2 })
+    expect(byId.get(bai5.id)).toMatchObject({ noteCount: 2, dueCount: 2 })
+    expect(byId.get(bai6.id)).toMatchObject({ noteCount: 1, dueCount: 0 })
+    expect(byId.get(phanA.id)).toMatchObject({ noteCount: 2, dueCount: 1 })
+    expect(byId.get(phanA1.id)).toMatchObject({ noteCount: 1, dueCount: 0 })
+    d.close()
+  })
+
+  it('does not count cards of a disabled kind; kanjiReadings cards always count', async () => {
+    const d = fresh()
+    const { bai5, phanA, notes } = await seed(d)
+    for (const n of [notes.a, notes.c]) {
+      await d.cards.where('noteId').equals(n.id).modify(dueNow)
+    }
+    await saveSettings(d, { enabledKinds: ['recognize'] })
+
+    const byId = new Map((await listDecksWithCounts(d, NOW)).map((x) => [x.id, x]))
+    expect(byId.get(bai5.id)!.dueCount).toBe(2)
+    expect(byId.get(phanA.id)!.dueCount).toBe(1)
     d.close()
   })
 })

@@ -1,7 +1,7 @@
 import type { KotobaDB } from './db'
 import { deleteNotes, moveNotes } from './notes'
 import { getSettings, saveSettings } from './settings'
-import type { Deck } from './types'
+import type { CardKind, Deck } from './types'
 import { ancestorIds, deckPath, subtreeIds } from '../lib/decks'
 import { newId } from '../lib/ids'
 import { nextDayStart } from '../lib/srs/day'
@@ -88,18 +88,29 @@ export async function updateDeck(
   })
 }
 
-/** Moves the source's notes and child decks into the target, then deletes the source. */
+/**
+ * Moves the source's notes and child decks into the target, then deletes the source. The target may sit in
+ * the source's subtree: it then moves up to the source's parent (or the root) first.
+ */
 export async function mergeDecks(d: KotobaDB, sourceId: string, targetId: string): Promise<void> {
   if (sourceId === targetId) throw new Error('Không thể gộp một tập vào chính nó.')
   await d.transaction('rw', [d.decks, d.notes, d.meta], async () => {
-    await mustGet(d, sourceId, 'Không tìm thấy tập cần gộp.')
+    const source = await mustGet(d, sourceId, 'Không tìm thấy tập cần gộp.')
     await mustGet(d, targetId, 'Không tìm thấy tập đích.')
     const decks = await d.decks.toArray()
+    // Merging into a descendant: the target first takes the source's place in the tree.
     if (ancestorIds(decks, targetId).includes(sourceId)) {
-      throw new Error('Không thể gộp một tập vào tập con của nó.')
+      await d.decks.where('id').equals(targetId).modify((t) => {
+        if (source.parentId === undefined) delete t.parentId
+        else t.parentId = source.parentId
+      })
     }
     await moveNotes(d, await d.notes.where('deckId').equals(sourceId).primaryKeys(), targetId)
-    await d.decks.where('parentId').equals(sourceId).modify({ parentId: targetId })
+    await d.decks
+      .where('parentId')
+      .equals(sourceId)
+      .filter((c) => c.id !== targetId)
+      .modify({ parentId: targetId })
     await d.decks.delete(sourceId)
     await unselect(d, new Set([sourceId]))
   })
@@ -132,12 +143,15 @@ export async function deleteDeck(
 }
 
 /**
- * Every deck (archived ones too) with its path and the counts of its whole subtree. Due = cards not suspended,
- * not buried, in review or learning (not New), with `due` before the next study-day start.
+ * Every deck (archived ones too) with its path and the counts of its subtree, the same decks "Học" studies:
+ * archived descendants are left out. An archived deck (or one under an archived deck) counts its own subtree,
+ * archived decks included. Due = cards not suspended, not buried, of an enabled kind (or `kanjiReadings`),
+ * in review or learning (not New), with `due` before the next study-day start.
  */
 export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promise<DeckWithCounts[]> {
   return d.transaction('r', [d.decks, d.notes, d.cards, d.meta], async () => {
-    const { dayStartsAt } = await getSettings(d)
+    const { dayStartsAt, enabledKinds } = await getSettings(d)
+    const kinds = new Set<CardKind>([...enabledKinds, 'kanjiReadings'])
     const dayEnd = nextDayStart(now, dayStartsAt)
     const decks = await d.decks.toArray()
 
@@ -150,7 +164,7 @@ export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promis
     const due = new Map<string, number>()
     await d.cards.each((c) => {
       const buried = c.buriedUntil !== undefined && c.buriedUntil > now
-      if (c.suspended || buried || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) return
+      if (c.suspended || buried || !kinds.has(c.kind) || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) return
       const deckId = deckOfNote.get(c.noteId)
       if (deckId !== undefined) due.set(deckId, (due.get(deckId) ?? 0) + 1)
     })
@@ -160,8 +174,11 @@ export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promis
       for (const id of ids) total += counts.get(id) ?? 0
       return total
     }
+    const byId = new Map(decks.map((x) => [x.id, x]))
+    const archived = (deck: Deck) =>
+      deck.archived || ancestorIds(decks, deck.id).some((a) => byId.get(a)!.archived)
     return decks.map((deck) => {
-      const tree = subtreeIds(decks, [deck.id], { includeArchived: true })
+      const tree = subtreeIds(decks, [deck.id], { includeArchived: archived(deck) })
       return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(notes, tree), dueCount: sum(due, tree) }
     })
   })
