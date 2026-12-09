@@ -71,6 +71,50 @@ describe('Dialog', () => {
     expect(opener).toHaveFocus()
   })
 
+  it('bấm ra nền không đóng, focus vẫn trong hộp thoại và Esc vẫn đóng', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(<Harness onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: 'Mở' }))
+    const dialog = screen.getByRole('dialog')
+    await user.click(dialog.parentElement as HTMLElement)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('focus rơi ra ngoài thì Esc vẫn đóng và Shift+Tab đưa focus về trong hộp thoại', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(<Harness onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: 'Mở' }))
+    const dialog = screen.getByRole('dialog')
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.activeElement).toBe(document.body)
+
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toHaveFocus()
+
+    ;(document.activeElement as HTMLElement).blur()
+    await user.tab()
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+    ;(document.activeElement as HTMLElement).blur()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('trang phía sau bị inert khi hộp thoại mở và hết inert khi đóng', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Mở' }))
+    expect(container).toHaveAttribute('inert')
+    expect(screen.getByRole('dialog').closest('[inert]')).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(container).not.toHaveAttribute('inert')
+  })
+
   it('nút Đóng gọi onClose', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
