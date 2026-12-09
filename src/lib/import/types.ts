@@ -81,10 +81,12 @@ const w = (item: ImportItem, code: string, message: string): ImportWarning => ({
   message: `${itemLabel(item)}: ${message}`,
 });
 
+// Khối cách đọc thiếu chữ Hán do `block-no-kanji` (parseFreeText) báo.
 registerValidator({
   codes: ['missing-word'],
   errorCodes: ['missing-word'],
-  run: (it) => (it.word.trim() === '' ? [w(it, 'missing-word', 'thiếu từ')] : []),
+  run: (it) =>
+    it.kind === 'word' && it.word.trim() === '' ? [w(it, 'missing-word', 'thiếu từ')] : [],
 });
 
 registerValidator({
