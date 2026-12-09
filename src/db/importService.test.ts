@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDb, type KotobaDB } from './db'
-import { applyImportPlan, importSampleN5 } from './importService'
+import { applyImportPlan, importSampleN5, loadPlanContext } from './importService'
+import { updateNote } from './notes'
 import { grade } from './study'
 import { newId } from '../lib/ids'
 import { normalizeJson } from '../lib/import/normalizeJson'
@@ -21,13 +22,7 @@ const SAMPLES: Record<string, string> = {
 const sample = (name: string) => SAMPLES[name]!
 
 async function planFor(d: KotobaDB, items: ImportItem[], target: ImportTarget): Promise<ImportPlan> {
-  return planImport(items, {
-    target,
-    decks: await d.decks.toArray(),
-    notes: await d.notes.toArray(),
-    sameDeck: 'update',
-    otherDeck: 'keep',
-  })
+  return planImport(items, { ...(await loadPlanContext(d)), target, sameDeck: 'update', otherDeck: 'keep' })
 }
 
 async function counts(d: KotobaDB) {
@@ -89,9 +84,8 @@ describe('applyImportPlan', () => {
     const { deckIds } = await applyImportPlan(d, await planFor(d, parsed.items, { newDeck: { name: 'Cũ' } }))
     const graded = await gradeWord(d, '勉強')
     const p = planImport(parsed.items.slice(0, 1), {
+      ...(await loadPlanContext(d)),
       target: { newDeck: { name: 'Mới' } },
-      decks: await d.decks.toArray(),
-      notes: await d.notes.toArray(),
       sameDeck: 'update',
       otherDeck: 'move',
     })
@@ -185,7 +179,7 @@ describe('applyImportPlan', () => {
     d.close()
   })
 
-  it('a readings block update merges in the new readings and keeps the card', async () => {
+  it('a readings block update replaces the readings list and keeps the card', async () => {
     const d = fresh()
     const first = parseFreeText('抱\nだ.く').items
     const { deckIds } = await applyImportPlan(d, await planFor(d, first, { newDeck: { name: 'Hán tự' } }))
@@ -197,12 +191,51 @@ describe('applyImportPlan', () => {
     })
     const n = (await d.notes.toArray())[0]!
     expect(n).toMatchObject({
-      reading: 'だく、かかえる、ほう',
-      readingDotted: 'だ.く、かか.える、ほう',
-      meaning: 'Cách đọc: だ.く、かか.える、ほう',
+      reading: 'かかえる、だく、ほう',
+      readingDotted: 'かか.える、だ.く、ほう',
+      meaning: 'Cách đọc: かか.える、だ.く、ほう',
     })
-    expect((await d.kanjiNotes.get('抱'))!.readings).toEqual(['だ.く', 'かか.える', 'ほう'])
+    expect((await d.kanjiNotes.get('抱'))!.readings).toEqual(['かか.える', 'だ.く', 'ほう'])
     expect(await d.cards.toArray()).toEqual([card])
+
+    // Replacing (not merging) lets a reimport remove a wrong reading.
+    await applyImportPlan(d, await planFor(d, parseFreeText('抱\nかか.える').items, { deckId: deckIds[0]! }))
+    expect((await d.notes.toArray())[0]).toMatchObject({ reading: 'かかえる', readingDotted: 'かか.える' })
+    expect((await d.kanjiNotes.get('抱'))!.readings).toEqual(['かか.える'])
+
+    // A list without dots clears the old dotted spelling.
+    await applyImportPlan(d, await planFor(d, parseFreeText('抱\nほう').items, { deckId: deckIds[0]! }))
+    const plain = (await d.notes.toArray())[0]!
+    expect(plain.readingDotted).toBeUndefined()
+    expect(plain).toMatchObject({ reading: 'ほう', meaning: 'Cách đọc: ほう' })
+    expect((await d.kanjiNotes.get('抱'))!.readings).toEqual(['ほう'])
+    expect(await d.cards.count()).toBe(1)
+    d.close()
+  })
+
+  it('a readings block whose meaning was edited is updated on reimport, not duplicated', async () => {
+    const d = fresh()
+    const text = '抱\nかか.える\nだ.く'
+    const plan = await planFor(d, parseFreeText(text).items, { newDeck: { name: 'Hán tự' } })
+    const { deckIds } = await applyImportPlan(d, plan)
+    const n = (await d.notes.toArray())[0]!
+    await updateNote(d, n.id, { meaning: 'ôm, bế' })
+    const again = await applyImportPlan(d, await planFor(d, parseFreeText(text).items, { deckId: deckIds[0]! }))
+    expect(again).toMatchObject({ created: 0, updated: 1 })
+    expect(await d.notes.count()).toBe(1)
+    expect(await d.cards.count()).toBe(1)
+    d.close()
+  })
+
+  it('a word note whose meaning starts with "Cách đọc: " is updated as a word on reimport', async () => {
+    const d = fresh()
+    const json = '[{ "word": "読", "reading": "よむ", "meaning": "Cách đọc: よ.む" }]'
+    const first = await applyImportPlan(d, await planFor(d, normalizeJson(json).items, { newDeck: { name: 'Từ' } }))
+    expect(first.created).toBe(1)
+    const again = await applyImportPlan(d, await planFor(d, normalizeJson(json).items, { deckId: first.deckIds[0]! }))
+    expect(again).toMatchObject({ created: 0, updated: 1 })
+    expect(await d.notes.count()).toBe(1)
+    expect(await d.cards.count()).toBe(2)
     d.close()
   })
 })

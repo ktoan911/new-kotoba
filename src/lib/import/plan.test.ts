@@ -48,6 +48,7 @@ function plan(
     notes?: Note[]
     sameDeck?: SameDeckPolicy
     otherDeck?: OtherDeckPolicy
+    readingsBlockNoteIds?: Set<string>
   } = {},
 ) {
   return planImport(items, {
@@ -56,8 +57,18 @@ function plan(
     notes: over.notes ?? [],
     sameDeck: over.sameDeck ?? 'update',
     otherDeck: over.otherDeck ?? 'keep',
+    ...(over.readingsBlockNoteIds ? { readingsBlockNoteIds: over.readingsBlockNoteIds } : {}),
   })
 }
+
+const block = (index: number, kanji: string, dotted: string) =>
+  recomputeStatus({
+    ...item(index, kanji, dotted.replace(/\./g, '')),
+    kind: 'kanjiReadings',
+    readingDotted: dotted,
+    readings: dotted.split('、'),
+    meaning: '',
+  })
 
 describe('dedupeKey', () => {
   it('keys words by word and reading, readings blocks by kanji', () => {
@@ -128,23 +139,39 @@ describe('planImport', () => {
     })
   })
 
-  it('matches a readings block by its kanji even when it brings more readings', () => {
-    const notes = [
-      note('n1', 'd1', '抱', 'だく', { readingDotted: 'だ.く', meaning: 'Cách đọc: だ.く' }),
-      // A single-kanji word note is not a readings block.
-      note('n2', 'd1', '抱', 'ほう'),
-    ]
-    const block = recomputeStatus({
-      ...item(1, '抱', 'かかえる、だく'),
-      kind: 'kanjiReadings',
-      readingDotted: 'かか.える、だ.く',
-      readings: ['かか.える', 'だ.く'],
-      meaning: '',
+  describe('readings blocks are the notes listed in readingsBlockNoteIds', () => {
+    it('matches a block by its kanji even when it brings more readings', () => {
+      const notes = [
+        note('n1', 'd1', '抱', 'だく', { readingDotted: 'だ.く', meaning: 'Cách đọc: だ.く' }),
+        note('n2', 'd1', '抱', 'ほう'),
+      ]
+      const p = plan([block(1, '抱', 'かか.える、だ.く')], { notes, readingsBlockNoteIds: new Set(['n1']) })
+      expect(p.update).toHaveLength(1)
+      expect(p.update[0]?.existingNoteId).toBe('n1')
+      expect(p.create).toHaveLength(0)
     })
-    const p = plan([block], { notes })
-    expect(p.update).toHaveLength(1)
-    expect(p.update[0]?.existingNoteId).toBe('n1')
-    expect(p.create).toHaveLength(0)
+
+    it('matches a block whose meaning the user edited', () => {
+      const notes = [note('n1', 'd1', '抱', 'だく', { readingDotted: 'だ.く', meaning: 'ôm, bế' })]
+      const p = plan([block(1, '抱', 'かか.える、だ.く')], { notes, readingsBlockNoteIds: new Set(['n1']) })
+      expect(p.update.map((w) => w.existingNoteId)).toEqual(['n1'])
+      expect(p.create).toHaveLength(0)
+    })
+
+    it('a word note whose meaning looks like a block stays a word note', () => {
+      const notes = [note('n1', 'd1', '読', 'よむ', { meaning: 'Cách đọc: よ.む' })]
+      const again = plan([item(1, '読', 'よむ', { meaning: 'Cách đọc: よ.む' })], {
+        notes,
+        readingsBlockNoteIds: new Set(),
+      })
+      expect(dedupeKey(again.update[0]!.item)).toBe('w:読|よむ')
+      expect(again.update.map((w) => w.existingNoteId)).toEqual(['n1'])
+      expect(again.create).toHaveLength(0)
+      // A free-text block for 読 is a new readings block, not an update of the word note.
+      const fromBlock = plan([block(1, '読', 'よ.む')], { notes, readingsBlockNoteIds: new Set() })
+      expect(fromBlock.create).toHaveLength(1)
+      expect(fromBlock.update).toHaveLength(0)
+    })
   })
 
   it('keeps the later of two identical items in one file', () => {

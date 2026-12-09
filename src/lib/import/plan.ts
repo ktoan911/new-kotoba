@@ -1,6 +1,5 @@
 import type { Deck, Note } from '../../db/types'
 import { deckPath, findDeckByPath, splitPath } from '../decks'
-import { isKanjiChar } from '../kana/detect'
 import type { ImportItem } from './types'
 
 /** Import planning and duplicate policies (TK §8.5): pure, the same plan drives the preview and the write. */
@@ -39,6 +38,11 @@ export interface PlanContext {
   notes: Note[]
   sameDeck: SameDeckPolicy
   otherDeck: OtherDeckPolicy
+  /**
+   * Ids of the notes that are readings blocks (they have a `kanjiReadings` card; `Note` stores no kind).
+   * Absent: every note is matched as a word.
+   */
+  readingsBlockNoteIds?: Set<string>
 }
 
 /** Meaning stored on a readings-block note (TK §6.2): this prefix + the dotted readings. */
@@ -51,10 +55,9 @@ export function dedupeKey(item: { kind: 'word' | 'kanjiReadings'; word: string; 
   return item.kind === 'kanjiReadings' ? `k:${item.word}` : `w:${item.word}|${item.reading}`
 }
 
-/** Notes carry no kind, so a readings block is recognised by its shape: one kanji, meaning "Cách đọc: …". */
-function noteKey(n: Note): string {
-  const block = [...n.word].length === 1 && isKanjiChar(n.word) && n.meaning.startsWith(READINGS_MEANING_PREFIX)
-  return dedupeKey({ kind: block ? 'kanjiReadings' : 'word', word: n.word, reading: n.reading })
+function noteKey(n: Note, readingsBlockNoteIds: Set<string> | undefined): string {
+  const kind = readingsBlockNoteIds?.has(n.id) ? 'kanjiReadings' : 'word'
+  return dedupeKey({ kind, word: n.word, reading: n.reading })
 }
 
 const newDeckRef = (name: string, parentId: string | undefined): DeckRef =>
@@ -124,7 +127,7 @@ export function planImport(items: ImportItem[], ctx: PlanContext): ImportPlan {
 
   const notesByKey = new Map<string, Note[]>()
   for (const n of ctx.notes) {
-    const key = noteKey(n)
+    const key = noteKey(n, ctx.readingsBlockNoteIds)
     const list = notesByKey.get(key)
     if (list) list.push(n)
     else notesByKey.set(key, [n])
