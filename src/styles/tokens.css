@@ -117,6 +117,7 @@
   --focus-width: 3px; /* ring colour is --color-focus, overridable per region */
   --nav-height: 64px;
   --content-max: 960px;
+  --content-wide: 1200px; /* Kho từ: deck column + word table */
 }
 
 /* Dark palette. Keep this block and the media-query block below identical.

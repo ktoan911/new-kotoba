@@ -11,6 +11,8 @@ interface CardBackProps {
   forgotten: boolean
   /** Undefined when there is no Japanese voice: the button is hidden. */
   onSpeak?: () => void
+  /** The note form's preview: no "Phát âm"/"Sửa" buttons. */
+  preview?: boolean
   ref?: RefObject<HTMLDivElement | null>
 }
 
@@ -28,7 +30,7 @@ function highlight(sentence: string, word: string): ReactNode[] {
 }
 
 /** Back of the card: every field of the note (TK §9). Kanji chips are not clickable in phase 1. */
-export default function CardBack({ card, note, showHanviet, forgotten, onSpeak, ref }: CardBackProps) {
+export default function CardBack({ card, note, showHanviet, forgotten, onSpeak, preview, ref }: CardBackProps) {
   const [mnemonicOpen, setMnemonicOpen] = useState(forgotten)
   const readingsBlock = card.kind === 'kanjiReadings'
   const kanji = readingsBlock ? [] : kanjiOf(note.word)
@@ -84,16 +86,18 @@ export default function CardBack({ card, note, showHanviet, forgotten, onSpeak, 
         </ul>
       )}
 
-      <div className="card-actions">
-        {onSpeak && (
-          <Button onClick={onSpeak} aria-keyshortcuts="P">
-            Phát âm
-          </Button>
-        )}
-        <LinkButton variant="ghost" to={`/notes/${note.id}`} aria-keyshortcuts="E">
-          Sửa
-        </LinkButton>
-      </div>
+      {!preview && (
+        <div className="card-actions">
+          {onSpeak && (
+            <Button onClick={onSpeak} aria-keyshortcuts="P">
+              Phát âm
+            </Button>
+          )}
+          <LinkButton variant="ghost" to={`/notes/${note.id}`} aria-keyshortcuts="E">
+            Sửa
+          </LinkButton>
+        </div>
+      )}
     </div>
   )
 }

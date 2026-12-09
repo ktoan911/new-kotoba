@@ -1,0 +1,715 @@
+/* Kho từ and the note form. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+/* ---------- Form controls (deck dialogs, bulk dialogs, note form) ---------- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.field-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input-short {
+  max-width: 10rem;
+}
+
+.input-ja {
+  font-family: var(--font-ja);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.input[readonly] {
+  background: var(--color-surface-sunken);
+}
+
+.form-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.choices,
+.swatches {
+  border: 0;
+  padding: 0;
+}
+
+.choice,
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+}
+
+.choice > input,
+.swatch > input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
+.choice-hint {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1) calc(1.25rem + var(--space-2));
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+.swatches > legend {
+  margin-bottom: var(--space-1);
+}
+
+.swatch-dot {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.swatch-none {
+  background: repeating-linear-gradient(45deg, var(--color-surface) 0 3px, var(--color-border) 3px 5px);
+}
+
+/* ---------- Kho từ: deck column + word table ---------- */
+
+.decks-page {
+  max-width: var(--content-wide);
+}
+
+.decks-layout {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.decks-side-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+.deck-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-tree-nested {
+  margin-left: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+}
+
+.deck-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.deck-link {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.deck-link:hover {
+  background: var(--color-surface-sunken);
+}
+
+.deck-link[aria-current='page'] {
+  background: var(--color-info-bg);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.deck-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.deck-dot {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.deck-counts {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.deck-item[data-archived] .deck-name {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.deck-study {
+  flex: none;
+  padding: 0 var(--space-3);
+}
+
+.deck-menu {
+  position: relative;
+  flex: none;
+}
+
+.deck-menu-button {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.deck-menu-button:hover,
+.deck-menu-button[aria-expanded='true'] {
+  background: var(--color-surface-sunken);
+}
+
+.deck-menu-list {
+  position: absolute;
+  z-index: 15;
+  top: 100%;
+  right: 0;
+  min-width: 14rem;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.deck-menu-item {
+  display: block;
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.deck-menu-item:hover,
+.deck-menu-item:focus-visible {
+  background: var(--color-surface-sunken);
+}
+
+.deck-menu-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.deck-menu-danger {
+  color: var(--color-danger);
+}
+
+.decks-main {
+  min-width: 0;
+}
+
+.deck-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.deck-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.deck-head-text {
+  min-width: 0;
+}
+
+.deck-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.deck-sub {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.decks-hint {
+  padding: var(--space-6) 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* Phones: the deck list is the first screen; a chosen deck shows only its table (with "← Các tập"). */
+@media (max-width: 767px) {
+  .decks-page[data-view='list'] .decks-main,
+  .decks-page[data-view='table'] .decks-side,
+  .decks-page[data-view='table'] .decks-title {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .decks-layout {
+    grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .deck-back {
+    display: none;
+  }
+}
+
+/* ---------- Word table ---------- */
+
+.note-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.note-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.note-search {
+  grid-column: 1 / -1;
+}
+
+.note-count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.note-grid {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* The scroll box has a fixed height so only the rows in view are rendered (virtual list). */
+.note-scroll {
+  position: relative;
+  height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom) - 20rem);
+  min-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.note-space {
+  position: relative;
+  width: 100%;
+}
+
+.note-space > .note-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* Phone / tablet row: two lines — word, reading, status / meaning, next review, lapses. */
+.note-row {
+  display: grid;
+  grid-template-columns: var(--touch-min) auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'check word reading reading status'
+    'check meaning meaning next lapses';
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-right: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.note-row[data-selected] {
+  background: var(--color-info-bg);
+}
+
+.note-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-check {
+  grid-area: check;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+}
+
+.note-check > input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
+.note-cell[data-col='word'] {
+  grid-area: word;
+  font-size: var(--fs-lg);
+}
+
+.note-cell[data-col='word'] > a {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note-cell[data-col='word'] > a:hover {
+  text-decoration: underline;
+}
+
+.note-cell[data-col='reading'] {
+  grid-area: reading;
+  color: var(--color-text-muted);
+}
+
+.note-cell[data-col='meaning'] {
+  grid-area: meaning;
+}
+
+.note-cell[data-col='status'] {
+  grid-area: status;
+}
+
+.note-cell[data-col='next'],
+.note-cell[data-col='lapses'] {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-cell[data-col='next'] {
+  grid-area: next;
+}
+
+.note-cell[data-col='lapses'] {
+  grid-area: lapses;
+}
+
+/* The header: sort buttons that wrap on narrow screens, one per column. */
+.note-row.note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  background: var(--color-surface-sunken);
+}
+
+.note-head .note-cell {
+  overflow: visible;
+}
+
+.note-head .note-check {
+  width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+
+.note-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-sort:hover {
+  background: var(--color-surface);
+}
+
+.note-head [aria-sort] .note-sort {
+  color: var(--color-text);
+}
+
+.note-sort-mark {
+  font-size: var(--fs-xs);
+}
+
+.note-none {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.status {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.status-new {
+  border-color: var(--color-info-border);
+  color: var(--color-link);
+}
+
+.status-learning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.status-young {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+.status-mature {
+  border-color: var(--color-text);
+}
+
+.status-suspended {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 1024px) {
+  .note-row,
+  .note-row.note-head {
+    display: grid;
+    grid-template-columns:
+      var(--touch-min) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr)
+      6.5rem 6.5rem 5.5rem;
+    grid-template-areas: none;
+    gap: 0 var(--space-2);
+  }
+
+  .note-row > .note-cell {
+    grid-area: auto;
+  }
+
+  .note-cell[data-col='word'] {
+    font-size: var(--fs-md);
+  }
+
+  .note-cell-label {
+    display: none;
+  }
+
+  .note-head .note-sort {
+    padding: 0;
+  }
+}
+
+/* ---------- Bulk actions ---------- */
+
+.bulk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+}
+
+.bulk-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulk-actions .btn {
+  padding: 0 var(--space-3);
+}
+
+/* ---------- Note form ---------- */
+
+.note-page {
+  max-width: var(--content-wide);
+}
+
+.note-layout {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.note-form {
+  gap: var(--space-4);
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.form-section > legend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.example-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.example-remove {
+  justify-self: start;
+}
+
+.field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.file-pick:focus-within {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.note-image {
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: 12rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* Save stays in reach while scrolling the long form (above the bottom tab bar on phones). */
+.form-actions {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.section-title {
+  font-size: var(--fs-lg);
+}
+
+.note-section {
+  margin-top: var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 8rem;
+  }
+
+  .example-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .form-actions {
+    bottom: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .note-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    align-items: start;
+  }
+
+  .note-preview {
+    position: sticky;
+    top: calc(var(--nav-height) + var(--space-4));
+  }
+}

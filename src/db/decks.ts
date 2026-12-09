@@ -1,7 +1,7 @@
 import type { KotobaDB } from './db'
 import { deleteNotes, moveNotes } from './notes'
 import { getSettings, saveSettings } from './settings'
-import type { CardKind, Deck } from './types'
+import type { Card, CardKind, Deck, Note, Settings } from './types'
 import { ancestorIds, deckPath, subtreeIds } from '../lib/decks'
 import { newId } from '../lib/ids'
 import { nextDayStart } from '../lib/srs/day'
@@ -150,36 +150,49 @@ export async function deleteDeck(
  */
 export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promise<DeckWithCounts[]> {
   return d.transaction('r', [d.decks, d.notes, d.cards, d.meta], async () => {
-    const { dayStartsAt, enabledKinds } = await getSettings(d)
-    const kinds = new Set<CardKind>([...enabledKinds, 'kanjiReadings'])
-    const dayEnd = nextDayStart(now, dayStartsAt)
-    const decks = await d.decks.toArray()
+    const settings = await getSettings(d)
+    const [decks, notes, cards] = await Promise.all([d.decks.toArray(), d.notes.toArray(), d.cards.toArray()])
+    return countDecks(decks, notes, cards, settings, now)
+  })
+}
 
-    const deckOfNote = new Map<string, string>()
-    const notes = new Map<string, number>()
-    await d.notes.each((n) => {
-      deckOfNote.set(n.id, n.deckId)
-      notes.set(n.deckId, (notes.get(n.deckId) ?? 0) + 1)
-    })
-    const due = new Map<string, number>()
-    await d.cards.each((c) => {
-      const buried = c.buriedUntil !== undefined && c.buriedUntil > now
-      if (c.suspended || buried || !kinds.has(c.kind) || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) return
-      const deckId = deckOfNote.get(c.noteId)
-      if (deckId !== undefined) due.set(deckId, (due.get(deckId) ?? 0) + 1)
-    })
+/**
+ * The pure part of `listDecksWithCounts`, for a live query: it must start every read before its first
+ * `await` (README "Quyết định"), which a transaction awaiting `getSettings` does not.
+ */
+export function countDecks(
+  decks: Deck[],
+  notes: Pick<Note, 'id' | 'deckId'>[],
+  cards: Card[],
+  { dayStartsAt, enabledKinds }: Pick<Settings, 'dayStartsAt' | 'enabledKinds'>,
+  now: number,
+): DeckWithCounts[] {
+  const kinds = new Set<CardKind>([...enabledKinds, 'kanjiReadings'])
+  const dayEnd = nextDayStart(now, dayStartsAt)
 
-    const sum = (counts: Map<string, number>, ids: Set<string>) => {
-      let total = 0
-      for (const id of ids) total += counts.get(id) ?? 0
-      return total
-    }
-    const byId = new Map(decks.map((x) => [x.id, x]))
-    const archived = (deck: Deck) =>
-      deck.archived || ancestorIds(decks, deck.id).some((a) => byId.get(a)!.archived)
-    return decks.map((deck) => {
-      const tree = subtreeIds(decks, [deck.id], { includeArchived: archived(deck) })
-      return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(notes, tree), dueCount: sum(due, tree) }
-    })
+  const deckOfNote = new Map<string, string>()
+  const noteCounts = new Map<string, number>()
+  for (const n of notes) {
+    deckOfNote.set(n.id, n.deckId)
+    noteCounts.set(n.deckId, (noteCounts.get(n.deckId) ?? 0) + 1)
+  }
+  const due = new Map<string, number>()
+  for (const c of cards) {
+    const buried = c.buriedUntil !== undefined && c.buriedUntil > now
+    if (c.suspended || buried || !kinds.has(c.kind) || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) continue
+    const deckId = deckOfNote.get(c.noteId)
+    if (deckId !== undefined) due.set(deckId, (due.get(deckId) ?? 0) + 1)
+  }
+
+  const sum = (counts: Map<string, number>, ids: Set<string>) => {
+    let total = 0
+    for (const id of ids) total += counts.get(id) ?? 0
+    return total
+  }
+  const byId = new Map(decks.map((x) => [x.id, x]))
+  const archived = (deck: Deck) => deck.archived || ancestorIds(decks, deck.id).some((a) => byId.get(a)!.archived)
+  return decks.map((deck) => {
+    const tree = subtreeIds(decks, [deck.id], { includeArchived: archived(deck) })
+    return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(noteCounts, tree), dueCount: sum(due, tree) }
   })
 }
