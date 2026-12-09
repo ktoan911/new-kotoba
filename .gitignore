@@ -7,3 +7,4 @@ playwright-report/
 .claude/settings.local.json
 *.local
 .DS_Store
+.vercel
