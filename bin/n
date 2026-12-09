@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run node/npm/npx inside the node:22 container. Usage: bin/n npm test
+set -euo pipefail
+APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TTY=()
+if [ -t 0 ]; then TTY=(-t); fi
+exec docker run --rm -i "${TTY[@]}" \
+  -v "$APP":/app \
+  -w /app -u "$(id -u):$(id -g)" \
+  -e HOME=/tmp \
+  -p "${PORT:-5173}:5173" \
+  node:22 "$@"

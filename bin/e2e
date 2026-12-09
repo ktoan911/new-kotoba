@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Build the app and run the Playwright tests (e2e/) inside the Playwright image whose
+# version matches @playwright/test in package.json. Usage: bin/e2e [playwright test args]
+set -euo pipefail
+APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION="$(sed -n 's/.*"@playwright\/test": *"\^\{0,1\}\([0-9][0-9.]*\)".*/\1/p' "$APP/package.json")"
+if [ -z "$VERSION" ]; then
+  echo "bin/e2e: @playwright/test not found in package.json (run: bin/n npm install)" >&2
+  exit 1
+fi
+TTY=()
+if [ -t 0 ]; then TTY=(-t); fi
+exec docker run --rm -i "${TTY[@]}" --ipc=host \
+  -v "$APP":/app \
+  -w /app -u "$(id -u):$(id -g)" \
+  -e HOME=/tmp -e CI=1 \
+  "mcr.microsoft.com/playwright:v${VERSION}-noble" \
+  bash -c 'npm run build && npx playwright test "$@"' bash "$@"
