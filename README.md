@@ -18,4 +18,10 @@ bin/e2e                # build + Playwright (Docker)
 
 ## Quyết định
 
+- tsconfig tách thành `tsconfig.json` (gốc tham chiếu), `tsconfig.app.json`, `tsconfig.node.json` theo mẫu Vite.
+- Giữ vite 8 vì vite-plugin-pwa 2.0 cài sạch với nó (không cần ghim vite 7).
+- Chưa cài `@types/wanakana`; thêm khi lần đầu import wanakana nếu thư viện thiếu kiểu riêng.
+- `bin/n` chỉ mở cổng (`-p ${PORT:-5173}:5173`) khi lệnh có `dev` hoặc `preview`, để các lệnh `bin/n npm test` chạy song song không tranh cổng.
+- `@playwright/test` ghim đúng `1.65.2` (không dấu mũ) để khớp thẻ ảnh của `bin/e2e`; `@types/node` ở `^22` khớp runtime node:22.
+
 ## Tiêu chí hoàn thành

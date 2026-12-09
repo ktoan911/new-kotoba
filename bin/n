@@ -4,9 +4,14 @@ set -euo pipefail
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TTY=()
 if [ -t 0 ]; then TTY=(-t); fi
+# Publish the dev-server port only for dev/preview, so concurrent runs don't collide on it.
+PORTS=()
+for a in "$@"; do
+  case "$a" in dev|preview) PORTS=(-p "${PORT:-5173}:5173"); break ;; esac
+done
 exec docker run --rm -i "${TTY[@]}" \
   -v "$APP":/app \
   -w /app -u "$(id -u):$(id -g)" \
   -e HOME=/tmp \
-  -p "${PORT:-5173}:5173" \
+  "${PORTS[@]}" \
   node:22 "$@"
