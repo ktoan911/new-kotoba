@@ -1,6 +1,5 @@
-import { hasKanji, isKanaString } from '../kana/detect';
+import { isKanaString } from '../kana/detect';
 import { normalizeKanaAnswer } from '../kana/normalize';
-import { hanVietSyllables, isValidHanViet, kanjiCount } from './hanviet';
 import { recomputeStatus } from './types';
 import type { ImportItem, ImportWarning, ParseResult } from './types';
 
@@ -100,28 +99,12 @@ export function normalizeRecord(raw: Record<string, unknown>, index: number): Im
       .join('.');
   }
   if (reading === '' && word !== '' && isKanaString(word)) reading = word;
-  if (reading !== '') {
-    if (isKanaString(reading, { allowDot: true })) {
-      if (reading.includes('.')) {
-        readingDotted = reading;
-        reading = reading.replace(/\./g, '');
-      }
-    } else {
-      warn('reading-not-kana', `cách đọc "${reading}" chưa phải kana`);
-    }
-  } else if (word !== '') {
-    warn('missing-reading', 'chưa có cách đọc');
+  if (isKanaString(reading, { allowDot: true }) && reading.includes('.')) {
+    readingDotted = reading;
+    reading = reading.replace(/\./g, '');
   }
 
-  // Hán Việt: giữ nguyên, chỉ cảnh báo nếu không hợp lệ.
   const hanviet = str(f.hanviet);
-  if (hanviet !== '') {
-    if (!hasKanji(word) || !isValidHanViet(hanviet)) {
-      warn('hanviet-invalid', `Hán Việt "${hanviet}" không hợp lệ (cần âm tiết viết hoa, từ có chữ Hán)`);
-    } else if (hanVietSyllables(hanviet).length !== kanjiCount(word)) {
-      warn('hanviet-count', 'số âm tiết Hán Việt khác số chữ Hán');
-    }
-  }
 
   const jlptRaw = str(f.jlpt);
   const jlpt = parseJlpt(f.jlpt);
@@ -152,6 +135,7 @@ export function normalizeRecord(raw: Record<string, unknown>, index: number): Im
   const item: ImportItem = {
     index,
     source: JSON.stringify(raw),
+    origin: 'record',
     kind: 'word',
     word,
     reading,
