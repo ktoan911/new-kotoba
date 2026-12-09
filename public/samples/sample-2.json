@@ -1,0 +1,16 @@
+[
+  {
+    "word": "勉強",
+    "reading": "べんきょう",
+    "meaning": "học tập, sự học",
+    "hanviet": "MIỄN CƯỜNG",
+    "pos": "danh từ, động từ する",
+    "jlpt": "N5",
+    "tags": ["bài 1"],
+    "examples": [
+      { "jp": "毎日日本語を勉強します。", "reading": "まいにちにほんごをべんきょうします。", "vi": "Mỗi ngày tôi học tiếng Nhật." }
+    ],
+    "mnemonic": "Gắng (miễn) sức (cường) thì mới học được"
+  },
+  { "word": "ありがとう", "meaning": "cảm ơn" }
+]

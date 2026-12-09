@@ -1,0 +1,142 @@
+{
+  "deck": "Mẫu N5",
+  "words": [
+    {
+      "word": "学生",
+      "reading": "がくせい",
+      "meaning": "học sinh, sinh viên",
+      "hanviet": "HỌC SINH",
+      "pos": "danh từ",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "私は学生です。", "reading": "わたしはがくせいです。", "vi": "Tôi là sinh viên." }
+      ]
+    },
+    {
+      "word": "先生",
+      "reading": "せんせい",
+      "meaning": "giáo viên, thầy giáo, cô giáo",
+      "hanviet": "TIÊN SINH",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "学校",
+      "reading": "がっこう",
+      "meaning": "trường học",
+      "hanviet": "HỌC HIỆU",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "日本語",
+      "reading": "にほんご",
+      "meaning": "tiếng Nhật",
+      "hanviet": "NHẬT BẢN NGỮ",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "友達",
+      "reading": "ともだち",
+      "meaning": "bạn, bạn bè",
+      "hanviet": "HỮU ĐẠT",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "電車",
+      "reading": "でんしゃ",
+      "meaning": "tàu điện",
+      "hanviet": "ĐIỆN XA",
+      "pos": "danh từ",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "電車で学校へ行きます。", "reading": "でんしゃでがっこうへいきます。", "vi": "Tôi đi đến trường bằng tàu điện." }
+      ]
+    },
+    {
+      "word": "時間",
+      "reading": "じかん",
+      "meaning": "thời gian, giờ",
+      "hanviet": "THỜI GIAN",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "天気",
+      "reading": "てんき",
+      "meaning": "thời tiết",
+      "hanviet": "THIÊN KHÍ",
+      "pos": "danh từ",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "今日はいい天気ですね。", "reading": "きょうはいいてんきですね。", "vi": "Hôm nay trời đẹp nhỉ." }
+      ]
+    },
+    {
+      "word": "水",
+      "reading": "みず",
+      "meaning": "nước",
+      "hanviet": "THỦY",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "毎日",
+      "reading": "まいにち",
+      "meaning": "mỗi ngày, hằng ngày",
+      "hanviet": "MỖI NHẬT",
+      "pos": "danh từ, trạng từ",
+      "jlpt": "N5"
+    },
+    {
+      "word": "食べる",
+      "reading": "たべる",
+      "meaning": "ăn",
+      "hanviet": "THỰC",
+      "pos": "động từ nhóm 2",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "毎朝パンを食べます。", "reading": "まいあさパンをたべます。", "vi": "Mỗi sáng tôi ăn bánh mì." }
+      ]
+    },
+    {
+      "word": "飲む",
+      "reading": "のむ",
+      "meaning": "uống",
+      "hanviet": "ẨM",
+      "pos": "động từ nhóm 1",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "水を飲みます。", "reading": "みずをのみます。", "vi": "Tôi uống nước." }
+      ]
+    },
+    {
+      "word": "大きい",
+      "reading": "おおきい",
+      "meaning": "to, lớn",
+      "hanviet": "ĐẠI",
+      "pos": "tính từ い",
+      "jlpt": "N5"
+    },
+    {
+      "word": "新しい",
+      "reading": "あたらしい",
+      "meaning": "mới",
+      "hanviet": "TÂN",
+      "pos": "tính từ い",
+      "jlpt": "N5",
+      "examples": [
+        { "jp": "これは新しい本です。", "reading": "これはあたらしいほんです。", "vi": "Đây là quyển sách mới." }
+      ]
+    },
+    {
+      "word": "コーヒー",
+      "reading": "コーヒー",
+      "meaning": "cà phê",
+      "pos": "danh từ",
+      "jlpt": "N5"
+    }
+  ]
+}

@@ -43,7 +43,8 @@ export function deckPath(decks: Deck[], id: string): string {
     .join(SEP)
 }
 
-const splitPath = (path: string) =>
+/** Names along a deck path ("Cha › Con"), trimmed, empty parts dropped. */
+export const splitPath = (path: string) =>
   path
     .split('›')
     .map((p) => p.trim())
