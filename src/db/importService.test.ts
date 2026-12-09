@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDb, type KotobaDB } from './db'
 import { applyImportPlan, importSampleN5, loadPlanContext } from './importService'
 import { updateNote } from './notes'
-import { grade } from './study'
+import { grade, loadQueue } from './study'
 import { newId } from '../lib/ids'
 import { normalizeJson } from '../lib/import/normalizeJson'
 import { parseFreeText } from '../lib/import/parseFreeText'
@@ -236,6 +236,30 @@ describe('applyImportPlan', () => {
     expect(again).toMatchObject({ created: 0, updated: 1 })
     expect(await d.notes.count()).toBe(1)
     expect(await d.cards.count()).toBe(2)
+    d.close()
+  })
+})
+
+describe('import order', () => {
+  // Eight words, so a random order (ties broken by id) matches by chance only 1 time in 40 320.
+  const WORDS = ['いぬ', 'ねこ', 'とり', 'うま', 'さる', 'うし', 'ぶた', 'へび']
+
+  it('new words come out of loadQueue in file order', async () => {
+    const d = fresh()
+    const json = JSON.stringify(WORDS.map((w) => ({ word: w, reading: w, meaning: `nghĩa ${w}` })))
+    const plan = await planFor(d, normalizeJson(json).items, { newDeck: { name: 'Thứ tự' } })
+    await applyImportPlan(d, plan, NOW)
+    const { queue, notes } = await loadQueue(d, { deckIds: [], direction: 'mixed', now: NOW + 60_000 })
+    expect(queue.map((c) => notes.get(c.noteId)!.word)).toEqual(WORDS)
+    d.close()
+  })
+
+  it('the N5 sample is studied in file order', async () => {
+    const d = fresh()
+    await importSampleN5(d, NOW)
+    const fileOrder = normalizeJson(sample('sample-n5.json')).items.map((it) => it.word)
+    const { queue, notes } = await loadQueue(d, { deckIds: [], direction: 'mixed', now: NOW + 60_000 })
+    expect(queue.map((c) => notes.get(c.noteId)!.word)).toEqual(fileOrder.slice(0, 10))
     d.close()
   })
 })

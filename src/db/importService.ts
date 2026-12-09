@@ -136,7 +136,10 @@ export async function applyImportPlan(
     for (const { name, parentId } of plan.newDecks) {
       await deckOf(parentId === undefined ? { newDeckName: name } : { newDeckName: name, parentId })
     }
-    for (const w of plan.create) await addNote(d, await deckOf(w.deckRef), newNoteInput(w.item), now)
+    // One millisecond apart, so new words are introduced in file order (the queue sorts by createdAt).
+    for (const [i, w] of plan.create.entries()) {
+      await addNote(d, await deckOf(w.deckRef), newNoteInput(w.item), now + i)
+    }
     for (const w of plan.update) {
       await deckOf(w.deckRef)
       const note = await existing(w.existingNoteId)
