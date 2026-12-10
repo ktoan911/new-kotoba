@@ -37,7 +37,7 @@ export function useSettings(): Settings | undefined {
 }
 
 /**
- * Cards left today in the selected decks and direction (New + Learning + Review), for a live query.
+ * Cards left today in the selected decks (New + Learning + Review), for a live query.
  * Dexie only observes reads made inside the live query's zone, and a native `await` (of `getSettings`,
  * or even of a Dexie promise, depending on the runtime) can leave it; the badge froze in Chromium.
  * So the settings row is read with a Dexie promise and the queue load starts inside its `.then`.
@@ -48,7 +48,7 @@ export function countDue(): Promise<number> {
     .get('settings')
     .then((row) => {
       const s = withDefaults(row?.value as Partial<Settings> | undefined)
-      return loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, settings: s })
+      return loadQueue(d, { deckIds: s.selectedDeckIds, settings: s })
     })
     .then(({ counts }) => counts.new + counts.learning + counts.review)
 }
@@ -72,7 +72,7 @@ export function countDueSafe(): Promise<number> {
 }
 
 /**
- * Cards left today in the user's selected decks and direction: New + Learning + Review, as Học shows.
+ * Cards left today in the user's selected decks: New + Learning + Review, as Học shows.
  * While Học is open its session already knows the number, so the badge takes it from there and this
  * live query reads nothing (and so never re-runs on a grade): one queue build per grade, not two.
  */

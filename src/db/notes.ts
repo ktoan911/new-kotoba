@@ -1,14 +1,12 @@
 import type { KotobaDB } from './db'
 import { getSettings } from './settings'
-import type { Card, CardKind, Note, ReviewLog, Settings } from './types'
+import type { Card, Note, ReviewLog } from './types'
 import { newId } from '../lib/ids'
 import { createScheduler } from '../lib/srs/fsrs'
 
-/** Notes and their cards (TK §6.2). */
+/** Notes and their cards: one study card per note (spec §5.1). */
 
-export type NoteInput = Omit<Note, 'id' | 'deckId' | 'createdAt' | 'updatedAt'> & {
-  kind?: 'word' | 'kanjiReadings'
-}
+export type NoteInput = { front: string; back: string; tags?: string[] }
 
 export interface NotesSnapshot {
   notes: Note[]
@@ -16,91 +14,44 @@ export interface NotesSnapshot {
   logs: ReviewLog[]
 }
 
-const WORD_KINDS: readonly CardKind[] = ['recognize', 'recall']
-
-const wordKinds = (s: Settings) => WORD_KINDS.filter((k) => s.enabledKinds.includes(k))
-
-/** Returns a factory for New cards scheduled at `now`. */
-function cardMaker(s: Settings, now: number) {
-  const fsrs = createScheduler(s).newCard(now)
-  return (noteId: string, kind: CardKind): Card => ({
-    id: newId(),
-    noteId,
-    kind,
-    fsrs: { ...fsrs },
-    suspended: false,
-  })
-}
-
-/** Note fields of an input: `kind` only decides which cards to create and is never stored. */
-function stripKind<T extends { kind?: NoteInput['kind'] }>(input: T): Omit<T, 'kind'> {
-  const fields = { ...input }
-  delete fields.kind
-  return fields
-}
-
-/** Writes `KanjiNote.readings` for a readings-block note, keeping the kanji's other fields. */
-async function upsertKanjiReadings(d: KotobaDB, note: Note): Promise<void> {
-  const readings = (note.readingDotted ?? note.reading)
-    .split('、')
-    .map((r) => r.trim())
-    .filter((r) => r !== '')
-  const existing = await d.kanjiNotes.get(note.word)
-  await d.kanjiNotes.put({ ...existing, char: note.word, readings })
-}
-
 const cardsOf = (d: KotobaDB, noteIds: string[]) => d.cards.where('noteId').anyOf(noteIds)
 
+/** Adds a note and its one New card. */
 export async function addNote(d: KotobaDB, deckId: string, input: NoteInput, now = Date.now()): Promise<Note> {
   const s = await getSettings(d)
-  const note: Note = { ...stripKind(input), id: newId(), deckId, createdAt: now, updatedAt: now }
-  const kinds: CardKind[] = input.kind === 'kanjiReadings' ? ['kanjiReadings'] : wordKinds(s)
-  await d.transaction('rw', d.notes, d.cards, d.kanjiNotes, async () => {
+  const note: Note = {
+    id: newId(),
+    deckId,
+    front: input.front,
+    back: input.back,
+    tags: input.tags ? [...input.tags] : [],
+    createdAt: now,
+    updatedAt: now,
+  }
+  const card: Card = { id: newId(), noteId: note.id, fsrs: createScheduler(s).newCard(now), suspended: false }
+  await d.transaction('rw', d.notes, d.cards, async () => {
     await d.notes.add(note)
-    const make = cardMaker(s, now)
-    await d.cards.bulkAdd(kinds.map((k) => make(note.id, k)))
-    if (input.kind === 'kanjiReadings') await upsertKanjiReadings(d, note)
+    await d.cards.add(card)
   })
   return note
 }
 
+/** Changes a note's faces, tags or deck; its card and progress stay as they are. */
 export async function updateNote(
   d: KotobaDB,
   id: string,
-  patch: Partial<NoteInput>,
+  patch: Partial<NoteInput & { deckId: string }>,
   now = Date.now(),
-): Promise<Note> {
-  return d.transaction('rw', d.notes, d.cards, d.kanjiNotes, async () => {
+): Promise<void> {
+  await d.transaction('rw', d.notes, async () => {
     const current = await d.notes.get(id)
     if (!current) throw new Error('Không tìm thấy từ cần sửa.')
-    const note: Note = { ...current, ...stripKind(patch), id, updatedAt: now }
-    await d.notes.put(note)
-    const isReadingsBlock = (await cardsOf(d, [id]).filter((c) => c.kind === 'kanjiReadings').count()) > 0
-    if (isReadingsBlock) await upsertKanjiReadings(d, note)
-    return note
-  })
-}
-
-/** Creates the word cards missing for the enabled kinds; readings-block notes are left alone. */
-export async function ensureCardsForEnabledKinds(d: KotobaDB, now = Date.now()): Promise<number> {
-  const s = await getSettings(d)
-  const kinds = wordKinds(s)
-  const make = cardMaker(s, now)
-  return d.transaction('rw', d.notes, d.cards, async () => {
-    const kindsByNote = new Map<string, Set<CardKind>>()
-    await d.cards.each((c) => {
-      const set = kindsByNote.get(c.noteId)
-      if (set) set.add(c.kind)
-      else kindsByNote.set(c.noteId, new Set([c.kind]))
-    })
-    const created: Card[] = []
-    for (const noteId of await d.notes.toCollection().primaryKeys()) {
-      const have = kindsByNote.get(noteId) ?? new Set<CardKind>()
-      if (have.has('kanjiReadings')) continue
-      for (const k of kinds) if (!have.has(k)) created.push(make(noteId, k))
-    }
-    await d.cards.bulkAdd(created)
-    return created.length
+    const next: Note = { ...current, updatedAt: now }
+    if (patch.front !== undefined) next.front = patch.front
+    if (patch.back !== undefined) next.back = patch.back
+    if (patch.tags !== undefined) next.tags = [...patch.tags]
+    if (patch.deckId !== undefined) next.deckId = patch.deckId
+    await d.notes.put(next)
   })
 }
 

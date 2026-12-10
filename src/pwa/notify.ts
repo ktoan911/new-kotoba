@@ -78,7 +78,7 @@ async function run(): Promise<void> {
   }
   // Most calls (every return to the app) end here, before loading every card to count the queue.
   if (!mayNotifyNow(when)) return
-  const { counts } = await loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, now, settings: s })
+  const { counts } = await loadQueue(d, { deckIds: s.selectedDeckIds, now, settings: s })
   const dueCount = counts.new + counts.learning + counts.review
   if (!shouldNotifyOnOpen({ ...when, dueCount })) return
 

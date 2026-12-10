@@ -1,7 +1,8 @@
 import { SCHEMA_VERSION, type KotobaDB } from './db'
+import { migrateLegacy, type LegacyCard, type LegacyNote } from './legacy'
 import { sanitizeSettings } from './settings'
 import { clearUndo } from './study'
-import type { Card, ConfusionPair, Deck, KanjiNote, MetaRow, Note, ReviewLog } from './types'
+import type { Card, Deck, MetaRow, Note, ReviewLog } from './types'
 
 export interface BackupFile {
   app: 'kotoba'
@@ -12,8 +13,6 @@ export interface BackupFile {
   notes: Note[]
   cards: Card[]
   reviewLogs: ReviewLog[]
-  kanjiNotes: KanjiNote[]
-  confusionPairs: ConfusionPair[]
   meta: MetaRow[]
 }
 
@@ -32,20 +31,58 @@ const strArray = (v: unknown) => Array.isArray(v) && v.every(isStr)
 const isState = (v: unknown) => v === 0 || v === 1 || v === 2 || v === 3
 const isRating = (v: unknown) => v === 1 || v === 2 || v === 3 || v === 4
 
-const CARD_KINDS = new Set(['recognize', 'recall', 'reading', 'cloze', 'listen', 'kanjiReadings'])
 const FSRS_NUMBERS = ['due', 'stability', 'difficulty', 'scheduled_days', 'learning_steps', 'reps', 'lapses']
-const NOTE_OPTIONAL_STRINGS = ['readingDotted', 'hanviet', 'pos', 'mnemonic', 'soundAlike', 'image']
 
 const isFsrsCard = (f: unknown) =>
   isObj(f) && FSRS_NUMBERS.every((k) => isNum(f[k])) && isState(f.state) && optNum(f.last_review)
-const isExample = (e: unknown) => isObj(e) && isStr(e.jp) && optStr(e.reading) && optStr(e.vi)
+
+const isDeck = (r: Row) =>
+  isStr(r.id) && isStr(r.name) && optStr(r.parentId) && optNum(r.newPerDay) && isBool(r.archived) && isNum(r.createdAt)
+const isLog = (r: Row) =>
+  isStr(r.id) &&
+  isStr(r.cardId) &&
+  isStr(r.deckId) &&
+  isRating(r.rating) &&
+  isNum(r.reviewedAt) &&
+  isNum(r.durationMs) &&
+  (r.mode === 'srs' || r.mode === 'practice') &&
+  isObj(r.fsrsLog) &&
+  isState(r.fsrsLog.state) &&
+  (r.newNote === undefined || isBool(r.newNote)) &&
+  optStr(r.typedAnswer)
+const isMeta = (r: Row) => isStr(r.key)
 
 /**
- * Per table, what every row must look like: the fields the app reads without checking (the queue, the
- * statistics, the word list). A row that fails would break those screens after the restore.
+ * Per table, what every row of a current (format 2) file must look like: the fields the app reads without
+ * checking (the queue, the statistics, the word list). A row that fails would break those screens after
+ * the restore.
  */
 const ROW_CHECKS = {
-  decks: (r: Row) => isStr(r.id) && isStr(r.name) && optStr(r.parentId) && optNum(r.newPerDay) && isBool(r.archived) && isNum(r.createdAt),
+  decks: isDeck,
+  notes: (r: Row) =>
+    isStr(r.id) &&
+    isStr(r.deckId) &&
+    isStr(r.front) &&
+    isStr(r.back) &&
+    strArray(r.tags) &&
+    optStr(r.image) &&
+    isNum(r.createdAt) &&
+    isNum(r.updatedAt),
+  cards: (r: Row) => isStr(r.id) && isStr(r.noteId) && isFsrsCard(r.fsrs) && isBool(r.suspended) && optNum(r.buriedUntil),
+  reviewLogs: isLog,
+  meta: isMeta,
+} satisfies Record<string, (r: Row) => boolean>
+type TableName = keyof typeof ROW_CHECKS
+/** The tables of a backup, in the order they are written. Must name every table of the database. */
+export const TABLE_NAMES = Object.keys(ROW_CHECKS) as TableName[]
+
+const NOTE_OPTIONAL_STRINGS_V1 = ['readingDotted', 'hanviet', 'pos', 'mnemonic', 'soundAlike', 'image']
+const CARD_KINDS_V1 = new Set(['recognize', 'recall', 'reading', 'cloze', 'listen', 'kanjiReadings'])
+const isExampleV1 = (e: unknown) => isObj(e) && isStr(e.jp) && optStr(e.reading) && optStr(e.vi)
+
+/** The phase-1 rules for a format-1 file, unchanged: such a file is checked, then converted (spec §5.1). */
+const ROW_CHECKS_V1 = {
+  decks: isDeck,
   notes: (r: Row) =>
     isStr(r.id) &&
     isStr(r.deckId) &&
@@ -54,39 +91,25 @@ const ROW_CHECKS = {
     isStr(r.meaning) &&
     strArray(r.tags) &&
     Array.isArray(r.examples) &&
-    r.examples.every(isExample) &&
+    r.examples.every(isExampleV1) &&
     isNum(r.createdAt) &&
     isNum(r.updatedAt) &&
-    NOTE_OPTIONAL_STRINGS.every((k) => optStr(r[k])) &&
+    NOTE_OPTIONAL_STRINGS_V1.every((k) => optStr(r[k])) &&
     (r.jlpt === undefined || ['N5', 'N4', 'N3', 'N2', 'N1'].includes(r.jlpt as string)) &&
     (r.pitch === undefined || (Array.isArray(r.pitch) && r.pitch.every(isNum))),
   cards: (r: Row) =>
     isStr(r.id) &&
     isStr(r.noteId) &&
-    CARD_KINDS.has(r.kind as string) &&
+    CARD_KINDS_V1.has(r.kind as string) &&
     isFsrsCard(r.fsrs) &&
     isBool(r.suspended) &&
     optNum(r.buriedUntil) &&
     optNum(r.unlockedAt),
-  reviewLogs: (r: Row) =>
-    isStr(r.id) &&
-    isStr(r.cardId) &&
-    isStr(r.deckId) &&
-    isRating(r.rating) &&
-    isNum(r.reviewedAt) &&
-    isNum(r.durationMs) &&
-    (r.mode === 'srs' || r.mode === 'practice') &&
-    isObj(r.fsrsLog) &&
-    isState(r.fsrsLog.state) &&
-    (r.newNote === undefined || isBool(r.newNote)) &&
-    optStr(r.typedAnswer),
+  reviewLogs: isLog,
   kanjiNotes: (r: Row) => isStr(r.char) && optStr(r.keyword) && optStr(r.story) && (r.readings === undefined || strArray(r.readings)),
   confusionPairs: (r: Row) => isStr(r.a) && isStr(r.b) && isNum(r.count) && isNum(r.lastAt),
-  meta: (r: Row) => isStr(r.key),
+  meta: isMeta,
 } satisfies Record<string, (r: Row) => boolean>
-type TableName = keyof typeof ROW_CHECKS
-/** The tables of a backup, in the order they are written. Must name every table of the database. */
-export const TABLE_NAMES = Object.keys(ROW_CHECKS) as TableName[]
 
 const NOT_BACKUP = 'Đây không phải file sao lưu của Kotoba'
 
@@ -100,8 +123,6 @@ export async function exportBackup(d: KotobaDB, now = Date.now()): Promise<Backu
     notes: await d.notes.toArray(),
     cards: await d.cards.toArray(),
     reviewLogs: await d.reviewLogs.toArray(),
-    kanjiNotes: await d.kanjiNotes.toArray(),
-    confusionPairs: await d.confusionPairs.toArray(),
     meta: await d.meta.toArray(),
   }))
   // Recorded after the snapshot, so the file does not contain its own timestamp.
@@ -126,15 +147,32 @@ export function validateBackup(raw: unknown): BackupFile {
   if (typeof f.exportedAt !== 'number' || !Number.isFinite(f.exportedAt)) {
     throw new Error('File sao lưu thiếu dữ liệu: exportedAt')
   }
-  for (const table of TABLE_NAMES) {
+  const checks: Record<string, (r: Row) => boolean> = f.schemaVersion < 2 ? ROW_CHECKS_V1 : ROW_CHECKS
+  for (const [table, check] of Object.entries(checks)) {
     const rows = f[table]
     if (!Array.isArray(rows)) throw new Error(`File sao lưu thiếu dữ liệu: ${table}`)
-    const check: (r: Row) => boolean = ROW_CHECKS[table]
     const bad = rows.findIndex((r) => !isObj(r) || !check(r))
     if (bad >= 0) throw new Error(`File sao lưu thiếu dữ liệu: ${table} (mục ${bad + 1})`)
   }
-  // Older schema versions would be migrated in memory here; only version 1 exists so far.
-  return f as unknown as BackupFile
+  if (f.schemaVersion >= 2) return f as unknown as BackupFile
+  // A phase-1 file becomes a current one in memory, as the database upgrade converts it (kanjiNotes and
+  // confusionPairs are left out).
+  const { notes, cards, logs } = migrateLegacy(
+    f.notes as LegacyNote[],
+    f.cards as LegacyCard[],
+    f.reviewLogs as ReviewLog[],
+  )
+  return {
+    app: 'kotoba',
+    kind: 'backup',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: f.exportedAt,
+    decks: f.decks as Deck[],
+    notes,
+    cards,
+    reviewLogs: logs,
+    meta: f.meta as MetaRow[],
+  }
 }
 
 /**
@@ -153,8 +191,8 @@ export function sanitizeMeta(rows: MetaRow[]): MetaRow[] {
  * Replaces all data in one transaction: any failure rolls back and the old data stays. The file is
  * validated again first, so nothing is written when a row is malformed, whoever the caller is.
  */
-export async function restoreBackup(d: KotobaDB, file: BackupFile): Promise<void> {
-  validateBackup(file)
+export async function restoreBackup(d: KotobaDB, unchecked: BackupFile): Promise<void> {
+  const file = validateBackup(unchecked)
   const meta = sanitizeMeta(file.meta)
   await d.transaction('rw', d.tables, async () => {
     await Promise.all(d.tables.map((t) => t.clear()))
@@ -162,8 +200,6 @@ export async function restoreBackup(d: KotobaDB, file: BackupFile): Promise<void
     await d.notes.bulkAdd(file.notes)
     await d.cards.bulkAdd(file.cards)
     await d.reviewLogs.bulkAdd(file.reviewLogs)
-    await d.kanjiNotes.bulkAdd(file.kanjiNotes)
-    await d.confusionPairs.bulkAdd(file.confusionPairs)
     await d.meta.bulkAdd(meta)
     // The file holds the stamp of the backup before it (or none); restoring it counts as being backed up as of its own export.
     const stamp = meta.find((m) => m.key === 'lastBackupAt')?.value

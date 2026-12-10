@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../../db/settings'
-import type { Card, CardKind, Deck, FsrsState, Note, ReviewLog } from '../../db/types'
+import type { Card, Deck, FsrsState, Note, ReviewLog } from '../../db/types'
 import { buildQueue, newLimitRemaining, type QueueInput } from './queue'
 
 const t = (s: string) => new Date(s).getTime()
@@ -20,25 +20,16 @@ const makeDeck = (id: string, name: string, parentId?: string, extra: Partial<De
 const makeNote = (id: string, deckId: string, createdAt: number): Note => ({
   id,
   deckId,
-  word: id,
-  reading: id,
-  meaning: id,
+  front: id,
+  back: id,
   tags: [],
-  examples: [],
   createdAt,
   updatedAt: createdAt,
 })
 
-const makeCard = (
-  noteId: string,
-  kind: CardKind,
-  state: FsrsState = 0,
-  due = NOW,
-  extra: Partial<Card> = {},
-): Card => ({
-  id: `${noteId}:${kind}`,
+const makeCard = (noteId: string, state: FsrsState = 0, due = NOW, extra: Partial<Card> = {}): Card => ({
+  id: `${noteId}:c`,
   noteId,
-  kind,
   fsrs: {
     due,
     stability: 0,
@@ -76,7 +67,6 @@ function input(parts: {
   extraNew?: number
   now?: number
   deckIds?: string[]
-  direction?: QueueInput['direction']
 }): QueueInput {
   return {
     cards: parts.cards,
@@ -87,18 +77,17 @@ function input(parts: {
     extraNew: parts.extraNew ?? 0,
     now: parts.now ?? NOW,
     deckIds: parts.deckIds ?? [],
-    direction: parts.direction ?? 'mixed',
   }
 }
 
-/** `count` new notes in `deckId`, each with recognize + recall cards. */
+/** `count` new notes in `deckId`, each with its card. */
 function newNotes(prefix: string, count: number, deckId = 'd', createdFrom = 0) {
   const notes: Note[] = []
   const cards: Card[] = []
   for (let i = 0; i < count; i++) {
     const id = `${prefix}${String(i).padStart(3, '0')}`
     notes.push(makeNote(id, deckId, createdFrom + i))
-    cards.push(makeCard(id, 'recognize'), makeCard(id, 'recall'))
+    cards.push(makeCard(id))
   }
   return { notes, cards }
 }
@@ -110,7 +99,7 @@ function reviewNotes(prefix: string, count: number, deckId = 'd') {
   for (let i = 0; i < count; i++) {
     const id = `${prefix}${i}`
     notes.push(makeNote(id, deckId, -1000 + i))
-    cards.push(makeCard(id, 'recognize', 2, NOW - (count - i) * MIN))
+    cards.push(makeCard(id, 2, NOW - (count - i) * MIN))
   }
   return { notes, cards }
 }
@@ -123,7 +112,6 @@ describe('buildQueue — new limit', () => {
     const r = buildQueue(input({ notes, cards, settings: { newPerDay: 10 } }))
     expect(r.queue).toHaveLength(10)
     expect(new Set(noteIdsOf(r.queue)).size).toBe(10)
-    expect(r.queue.every((c) => c.kind === 'recognize')).toBe(true)
     // oldest notes first
     expect(noteIdsOf(r.queue)).toEqual(notes.slice(0, 10).map((n) => n.id))
     expect(r.counts).toEqual({ new: 10, learning: 0, review: 0 })
@@ -133,13 +121,13 @@ describe('buildQueue — new limit', () => {
     const { notes, cards } = newNotes('n', 15)
     const started = newNotes('s', 4)
     // started notes: their first card was graded today and is now Learning, due later
-    const startedCards = started.notes.map((n) => makeCard(n.id, 'recognize', 1, NOW + 2 * DAY))
+    const startedCards = started.notes.map((n) => makeCard(n.id, 1, NOW + 2 * DAY))
     const logsToday = [
-      ...started.notes.map((n, i) => makeLog(`l${i}`, `${n.id}:recognize`, 'd', true)),
+      ...started.notes.map((n, i) => makeLog(`l${i}`, `${n.id}:c`, 'd', true)),
       // a second newNote log for the same note counts once
-      makeLog('dup', 's000:recognize', 'd', true),
+      makeLog('dup', 's000:c', 'd', true),
       // practice logs are ignored
-      makeLog('p', 's001:recognize', 'd', true, { mode: 'practice' }),
+      makeLog('p', 's001:c', 'd', true, { mode: 'practice' }),
     ]
     const r = buildQueue(input({ notes: [...notes, ...started.notes], cards: [...cards, ...startedCards], logsToday }))
     expect(r.counts.new).toBe(6)
@@ -148,7 +136,7 @@ describe('buildQueue — new limit', () => {
   it('resets at 4:00', () => {
     const { notes, cards } = newNotes('n', 15)
     const logs = Array.from({ length: 10 }, (_, i) =>
-      makeLog(`l${i}`, `gone${i}:recognize`, 'd', true, { reviewedAt: t('2026-12-10T03:30:00+07:00') }),
+      makeLog(`l${i}`, `gone${i}:c`, 'd', true, { reviewedAt: t('2026-12-10T03:30:00+07:00') }),
     )
     const before = buildQueue(input({ notes, cards, logsToday: logs, now: t('2026-12-10T03:50:00+07:00') }))
     expect(before.counts.new).toBe(0)
@@ -266,7 +254,7 @@ describe('buildQueue — order', () => {
     const rv = reviewNotes('r', 3)
     const nw = newNotes('n', 1)
     const ln = makeNote('L', 'd', -5000)
-    const lc = makeCard('L', 'recognize', 1, NOW - 1000)
+    const lc = makeCard('L', 1, NOW - 1000)
     const r = buildQueue(input({ notes: [...rv.notes, ...nw.notes, ln], cards: [...rv.cards, ...nw.cards, lc] }))
     expect(r.queue[0]).toBe(lc)
     expect(r.counts).toEqual({ new: 1, learning: 1, review: 3 })
@@ -275,9 +263,9 @@ describe('buildQueue — order', () => {
   it('learning and relearning cards due now are sorted by due', () => {
     const notes = [makeNote('a', 'd', 0), makeNote('b', 'd', 1), makeNote('c', 'd', 2)]
     const cards = [
-      makeCard('a', 'recognize', 1, NOW - 1000),
-      makeCard('b', 'recognize', 3, NOW - 5000),
-      makeCard('c', 'recognize', 1, NOW + 1000),
+      makeCard('a', 1, NOW - 1000),
+      makeCard('b', 3, NOW - 5000),
+      makeCard('c', 1, NOW + 1000),
     ]
     const r = buildQueue(input({ notes, cards }))
     expect(noteIdsOf(r.queue)).toEqual(['b', 'a'])
@@ -286,13 +274,13 @@ describe('buildQueue — order', () => {
 
   it('learn ahead 20 min', () => {
     const notes = [makeNote('a', 'd', 0)]
-    const soon = makeCard('a', 'recognize', 1, NOW + 15 * MIN)
+    const soon = makeCard('a', 1, NOW + 15 * MIN)
     const r1 = buildQueue(input({ notes, cards: [soon] }))
     expect(r1.queue).toEqual([soon])
     expect(r1.counts).toEqual({ new: 0, learning: 1, review: 0 })
     expect(r1.nextLearningDue).toBeUndefined()
 
-    const later = makeCard('a', 'recognize', 1, NOW + 25 * MIN)
+    const later = makeCard('a', 1, NOW + 25 * MIN)
     const r2 = buildQueue(input({ notes, cards: [later] }))
     expect(r2.queue).toEqual([])
     expect(r2.nextLearningDue).toBe(NOW + 25 * MIN)
@@ -301,7 +289,7 @@ describe('buildQueue — order', () => {
   it('does not learn ahead while other cards are available', () => {
     const rv = reviewNotes('r', 1)
     const ln = makeNote('L', 'd', -5000)
-    const lc = makeCard('L', 'recognize', 1, NOW + 5 * MIN)
+    const lc = makeCard('L', 1, NOW + 5 * MIN)
     const r = buildQueue(input({ notes: [...rv.notes, ln], cards: [...rv.cards, lc] }))
     expect(noteIdsOf(r.queue)).toEqual(['r0'])
     expect(r.nextLearningDue).toBe(NOW + 5 * MIN)
@@ -312,19 +300,10 @@ describe('buildQueue — review group', () => {
   it('includes Review cards due before the next day start only', () => {
     const notes = [makeNote('a', 'd', 0), makeNote('b', 'd', 1)]
     const cards = [
-      makeCard('a', 'recognize', 2, t('2026-12-11T03:59:00+07:00')),
-      makeCard('b', 'recognize', 2, t('2026-12-11T04:00:00+07:00')),
+      makeCard('a', 2, t('2026-12-11T03:59:00+07:00')),
+      makeCard('b', 2, t('2026-12-11T04:00:00+07:00')),
     ]
     expect(noteIdsOf(buildQueue(input({ notes, cards })).queue)).toEqual(['a'])
-  })
-
-  it('New cards of a started note join the review group, not the new limit', () => {
-    const notes = [makeNote('a', 'd', 0)]
-    const recall = makeCard('a', 'recall', 0, NOW - 10 * MIN)
-    const cards = [makeCard('a', 'recognize', 2, NOW + 3 * DAY), recall]
-    const r = buildQueue(input({ notes, cards, settings: { newPerDay: 0 } }))
-    expect(r.queue).toEqual([recall])
-    expect(r.counts).toEqual({ new: 0, learning: 0, review: 1 })
   })
 
   it('review cap subtracts today’s non-new reviews', () => {
@@ -343,44 +322,12 @@ describe('buildQueue — filters', () => {
   it('buried and suspended excluded', () => {
     const notes = [makeNote('a', 'd', 0), makeNote('b', 'd', 1), makeNote('c', 'd', 2), makeNote('e', 'd', 3)]
     const cards = [
-      makeCard('a', 'recognize', 2, NOW - MIN, { suspended: true }),
-      makeCard('b', 'recognize', 2, NOW - MIN, { buriedUntil: NOW + DAY }),
-      makeCard('c', 'recognize', 2, NOW - MIN, { buriedUntil: NOW - 1 }),
-      makeCard('e', 'recognize', 1, NOW - MIN, { suspended: true }),
+      makeCard('a', 2, NOW - MIN, { suspended: true }),
+      makeCard('b', 2, NOW - MIN, { buriedUntil: NOW + DAY }),
+      makeCard('c', 2, NOW - MIN, { buriedUntil: NOW - 1 }),
+      makeCard('e', 1, NOW - MIN, { suspended: true }),
     ]
     expect(noteIdsOf(buildQueue(input({ notes, cards })).queue)).toEqual(['c'])
-  })
-
-  it('a new note whose recognize card is buried offers its recall card', () => {
-    const notes = [makeNote('a', 'd', 0)]
-    const recall = makeCard('a', 'recall')
-    const cards = [makeCard('a', 'recognize', 0, NOW, { buriedUntil: NOW + DAY }), recall]
-    expect(buildQueue(input({ notes, cards })).queue).toEqual([recall])
-  })
-
-  it('direction vi-ja only recall', () => {
-    const { notes, cards } = newNotes('n', 3)
-    const kn = makeNote('k', 'd', 10)
-    const kc = makeCard('k', 'kanjiReadings')
-    const r = buildQueue(input({ notes: [...notes, kn], cards: [...cards, kc], direction: 'vi-ja' }))
-    expect(r.queue).toHaveLength(3)
-    expect(r.queue.every((c) => c.kind === 'recall')).toBe(true)
-  })
-
-  it('direction ja-vi keeps recognize and kanjiReadings', () => {
-    const { notes, cards } = newNotes('n', 2)
-    const kn = makeNote('k', 'd', 10)
-    const kc = makeCard('k', 'kanjiReadings')
-    const r = buildQueue(input({ notes: [...notes, kn], cards: [...cards, kc], direction: 'ja-vi' }))
-    expect(r.queue.map((c) => c.kind)).toEqual(['recognize', 'recognize', 'kanjiReadings'])
-  })
-
-  it('disabled kinds are excluded but kanjiReadings is always on', () => {
-    const { notes, cards } = newNotes('n', 2)
-    const kn = makeNote('k', 'd', 10)
-    const kc = makeCard('k', 'kanjiReadings')
-    const r = buildQueue(input({ notes: [...notes, kn], cards: [...cards, kc], settings: { enabledKinds: ['recall'] } }))
-    expect(r.queue.map((c) => c.kind)).toEqual(['recall', 'recall', 'kanjiReadings'])
   })
 })
 
@@ -396,7 +343,7 @@ describe('newLimitRemaining', () => {
 })
 
 describe('buildQueue — perf', () => {
-  it('handles 10.000 notes × 2 cards in under 100 ms', () => {
+  it('handles 10.000 notes in under 100 ms', () => {
     const notes: Note[] = []
     const cards: Card[] = []
     for (let i = 0; i < 10_000; i++) {
@@ -404,7 +351,7 @@ describe('buildQueue — perf', () => {
       notes.push(makeNote(id, 'd', i))
       const state = (i % 4) as FsrsState
       const due = NOW + ((i % 7) - 3) * DAY
-      cards.push(makeCard(id, 'recognize', state, due), makeCard(id, 'recall', state === 0 ? 0 : 2, due + MIN))
+      cards.push(makeCard(id, state, due))
     }
     const inp = input({ notes, cards })
     buildQueue(inp) // warm-up

@@ -70,7 +70,7 @@ describe('notifyIfDue', () => {
   let standalone: boolean
   const showNotification = vi.fn<ServiceWorkerRegistration['showNotification']>()
 
-  const word = (w: string) => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
+  const word = (w: string) => ({ front: w, back: `nghĩa ${w}` })
 
   beforeEach(async () => {
     d = createDb(`t-${newId()}`)

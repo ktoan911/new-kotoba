@@ -1,5 +1,3 @@
-export type CardKind = 'recognize' | 'recall' | 'reading' | 'cloze' | 'listen' | 'kanjiReadings'
-
 /** 0 New, 1 Learning, 2 Review, 3 Relearning */
 export type FsrsState = 0 | 1 | 2 | 3
 
@@ -28,23 +26,15 @@ export interface StoredFsrsLog {
   review: number
 }
 
+/** A two-sided flash card's content: free text on each face (one study card per note). */
 export interface Note {
   id: string
   deckId: string
-  word: string
-  reading: string
-  readingDotted?: string
-  meaning: string
-  hanviet?: string
-  pos?: string
-  jlpt?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
+  front: string
+  back: string
   tags: string[]
-  examples: { jp: string; reading?: string; vi?: string }[]
-  mnemonic?: string
-  soundAlike?: string
-  /** data URL */
+  /** data URL, only on notes converted from phase 1 (shown under the back; no new uploads) */
   image?: string
-  pitch?: number[]
   createdAt: number
   updatedAt: number
 }
@@ -52,11 +42,9 @@ export interface Note {
 export interface Card {
   id: string
   noteId: string
-  kind: CardKind
   fsrs: StoredFsrsCard
   suspended: boolean
   buriedUntil?: number
-  unlockedAt?: number
 }
 
 export interface ReviewLog {
@@ -85,20 +73,6 @@ export interface Deck {
   createdAt: number
 }
 
-export interface KanjiNote {
-  char: string
-  keyword?: string
-  story?: string
-  readings?: string[]
-}
-
-export interface ConfusionPair {
-  a: string
-  b: string
-  count: number
-  lastAt: number
-}
-
 export interface Settings {
   newPerDay: number
   maxReviewsPerDay: number
@@ -106,20 +80,15 @@ export interface Settings {
   learningSteps: string[]
   relearningSteps: string[]
   dayStartsAt: number
-  enabledKinds: CardKind[]
   reminderTime: string
-  autoPlayAudio: boolean
-  showHanviet: boolean
-  furiganaMode: 'auto' | 'always' | 'never'
   minDailyGoal: number
-  streakFreezesPerWeek: number
   theme: 'auto' | 'light' | 'dark'
   maximumInterval: number
   enableFuzz: boolean
   speechRate: number
   leechAutoSuspend: boolean
-  studyMode: 'flip' | 'type'
-  cardDirection: 'ja-vi' | 'vi-ja' | 'mixed'
+  /** Show the back of the card first (display only; the schedule is the same). */
+  showBackFirst: boolean
   selectedDeckIds: string[]
   notificationsEnabled: boolean
 }

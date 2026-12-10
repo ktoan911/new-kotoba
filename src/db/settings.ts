@@ -1,5 +1,5 @@
 import type { KotobaDB } from './db'
-import type { CardKind, Settings } from './types'
+import type { Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 10,
@@ -8,20 +8,14 @@ export const DEFAULT_SETTINGS: Settings = {
   learningSteps: ['1m', '10m'],
   relearningSteps: ['10m'],
   dayStartsAt: 4,
-  enabledKinds: ['recognize', 'recall'],
   reminderTime: '20:00',
-  autoPlayAudio: false,
-  showHanviet: true,
-  furiganaMode: 'auto',
   minDailyGoal: 5,
-  streakFreezesPerWeek: 1,
   theme: 'auto',
   maximumInterval: 3650,
   enableFuzz: true,
   speechRate: 1,
   leechAutoSuspend: false,
-  studyMode: 'flip',
-  cardDirection: 'mixed',
+  showBackFirst: false,
   selectedDeckIds: [],
   notificationsEnabled: false,
 }
@@ -34,8 +28,6 @@ export async function getMeta<T>(d: KotobaDB, key: string): Promise<T | undefine
 export async function setMeta(d: KotobaDB, key: string, value: unknown): Promise<void> {
   await d.meta.put({ key, value })
 }
-
-const CARD_KINDS: ReadonlySet<string> = new Set<CardKind>(['recognize', 'recall', 'reading', 'cloze', 'listen', 'kanjiReadings'])
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
@@ -52,20 +44,14 @@ const FIELD_CHECKS: { [K in keyof Settings]: (v: unknown) => boolean } = {
   learningSteps: isStringArray,
   relearningSteps: isStringArray,
   dayStartsAt: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23,
-  enabledKinds: (v) => isStringArray(v) && v.length > 0 && v.every((k) => CARD_KINDS.has(k)),
   reminderTime: (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v),
-  autoPlayAudio: (v) => typeof v === 'boolean',
-  showHanviet: (v) => typeof v === 'boolean',
-  furiganaMode: oneOf('auto', 'always', 'never'),
   minDailyGoal: (v) => isNumber(v) && v >= 0,
-  streakFreezesPerWeek: (v) => isNumber(v) && v >= 0,
   theme: oneOf('auto', 'light', 'dark'),
   maximumInterval: (v) => isNumber(v) && v >= 1,
   enableFuzz: (v) => typeof v === 'boolean',
   speechRate: (v) => isNumber(v) && v > 0,
   leechAutoSuspend: (v) => typeof v === 'boolean',
-  studyMode: oneOf('flip', 'type'),
-  cardDirection: oneOf('ja-vi', 'vi-ja', 'mixed'),
+  showBackFirst: (v) => typeof v === 'boolean',
   selectedDeckIds: isStringArray,
   notificationsEnabled: (v) => typeof v === 'boolean',
 }

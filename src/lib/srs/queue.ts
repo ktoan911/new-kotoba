@@ -1,11 +1,9 @@
-import type { Card, CardKind, Deck, Note, ReviewLog, Settings } from '../../db/types'
+import type { Card, Deck, Note, ReviewLog, Settings } from '../../db/types'
 import { subtreeIds } from '../decks'
 import { nextDayStart } from './day'
 import { NewLimits, reviewLimitRemaining } from './queueLimits'
 
-/** Daily study queue (TK §7.3–7.4). Pure: all data comes in through `QueueInput`. */
-
-export type CardDirection = 'ja-vi' | 'vi-ja' | 'mixed'
+/** Daily study queue (TK §7.3–7.4): one card per note. Pure: all data comes in through `QueueInput`. */
 
 /** The fields of a note the queue needs: which deck it is in, and its age for the order of new words. */
 export type NoteRef = Pick<Note, 'id' | 'deckId' | 'createdAt'>
@@ -21,7 +19,6 @@ export interface QueueInput {
   now: number
   /** empty = all decks */
   deckIds: string[]
-  direction: CardDirection
 }
 
 export interface QueueCounts {
@@ -40,16 +37,6 @@ export interface QueueResult {
 
 const LEARN_AHEAD_MS = 20 * 60_000
 const REVIEWS_PER_NEW = 3
-
-const DIRECTION_KINDS: Record<CardDirection, ReadonlySet<CardKind> | null> = {
-  'ja-vi': new Set<CardKind>(['recognize', 'kanjiReadings']),
-  'vi-ja': new Set<CardKind>(['recall']),
-  mixed: null,
-}
-
-/** Which card of a new note is introduced first. */
-const NEW_KIND_RANK: Partial<Record<CardKind, number>> = { recognize: 0, recall: 1, kanjiReadings: 2 }
-const newKindRank = (k: CardKind) => NEW_KIND_RANK[k] ?? 3
 
 const isLearning = (c: Card) => c.fsrs.state === 1 || c.fsrs.state === 3
 
@@ -71,44 +58,20 @@ function selectedDecks(decks: Deck[], deckIds: string[]): Set<string> {
 }
 
 export function buildQueue(input: QueueInput): QueueResult {
-  const { cards, notes, decks, settings, now, direction } = input
+  const { cards, notes, decks, settings, now } = input
   const allowedDecks = selectedDecks(decks, input.deckIds)
-  const kinds = new Set<CardKind>([...settings.enabledKinds, 'kanjiReadings'])
-  const directionKinds = DIRECTION_KINDS[direction]
   const dayEnd = nextDayStart(now, settings.dayStartsAt)
-
-  const eligible = (c: Card) =>
-    !c.suspended &&
-    !(c.buriedUntil !== undefined && c.buriedUntil > now) &&
-    kinds.has(c.kind) &&
-    (directionKinds === null || directionKinds.has(c.kind))
-
-  const cardsByNote = new Map<string, Card[]>()
-  for (const c of cards) {
-    const list = cardsByNote.get(c.noteId)
-    if (list) list.push(c)
-    else cardsByNote.set(c.noteId, [c])
-  }
 
   const learning: Card[] = []
   const reviews: Card[] = []
   const newCandidates: { card: Card; note: NoteRef }[] = []
-  for (const [noteId, noteCards] of cardsByNote) {
-    const note = notes.get(noteId)
+  for (const c of cards) {
+    if (c.suspended || (c.buriedUntil !== undefined && c.buriedUntil > now)) continue
+    const note = notes.get(c.noteId)
     if (!note || !allowedDecks.has(note.deckId)) continue
-    if (noteCards.every((c) => c.fsrs.state === 0)) {
-      let pick: Card | undefined
-      for (const c of noteCards) {
-        if (eligible(c) && (!pick || newKindRank(c.kind) < newKindRank(pick.kind))) pick = c
-      }
-      if (pick) newCandidates.push({ card: pick, note })
-      continue
-    }
-    for (const c of noteCards) {
-      if (!eligible(c)) continue
-      if (isLearning(c)) learning.push(c)
-      else if (c.fsrs.state === 0 || c.fsrs.due < dayEnd) reviews.push(c)
-    }
+    if (c.fsrs.state === 0) newCandidates.push({ card: c, note })
+    else if (isLearning(c)) learning.push(c)
+    else if (c.fsrs.due < dayEnd) reviews.push(c)
   }
 
   learning.sort((a, b) => a.fsrs.due - b.fsrs.due)

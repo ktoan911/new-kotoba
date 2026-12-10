@@ -15,27 +15,27 @@ import { addNote } from './notes'
 import { getMeta, getSettings, saveSettings, setMeta } from './settings'
 import { clearUndo, grade, loadQueue, undoDepth } from './study'
 import { newId } from '../lib/ids'
+import { phase1Backup, phase1Rows, writePhase1Db } from '../test/phase1Fixture'
 
 const fresh = () => createDb(`t-${newId()}`)
 const NOW = new Date('2026-12-10T10:00:00+07:00').getTime()
 const DAY = 86_400_000
-const base = { tags: [], examples: [] }
 
 async function seed(d: KotobaDB) {
   const a = await createDeck(d, { name: 'Bài 1' }, NOW)
   const b = await createDeck(d, { name: 'Bài 2', parentId: a.id }, NOW)
-  const n1 = await addNote(d, a.id, { ...base, word: '勉強', reading: 'べんきょう', meaning: 'học', tags: ['N5'] }, NOW)
-  await addNote(d, a.id, { ...base, word: '食べる', reading: 'たべる', meaning: 'ăn' }, NOW)
-  await addNote(d, b.id, { ...base, word: '水', reading: 'みず', meaning: 'nước' }, NOW)
+  const n1 = await addNote(d, a.id, { front: '勉強', back: 'べんきょう\nhọc', tags: ['N5'] }, NOW)
+  const n2 = await addNote(d, a.id, { front: '食べる', back: 'たべる · ăn' }, NOW)
+  await addNote(d, b.id, { front: '水', back: 'nước' }, NOW)
+  // A note converted from phase 1 keeps its image; backups must carry it.
+  await d.notes.update(n2.id, { image: 'data:image/png;base64,AAAA' })
   const card = (await d.cards.where('noteId').equals(n1.id).toArray())[0]
   await grade(d, card.id, 3, { now: NOW, durationMs: 4200 })
-  await d.kanjiNotes.put({ char: '勉', keyword: 'cố gắng', story: 'Chuyện', readings: ['べん'] })
-  await d.confusionPairs.put({ a: '水', b: '氷', count: 2, lastAt: NOW })
   await saveSettings(d, { newPerDay: 7, theme: 'dark' })
   await setMeta(d, 'extraNew:2026-12-10', 5)
 }
 
-const tables = ['decks', 'notes', 'cards', 'reviewLogs', 'kanjiNotes', 'confusionPairs', 'meta'] as const
+const tables = ['decks', 'notes', 'cards', 'reviewLogs', 'meta'] as const
 async function dump(d: KotobaDB) {
   return Object.fromEntries(
     await Promise.all(
@@ -44,9 +44,7 @@ async function dump(d: KotobaDB) {
   ) as Record<(typeof tables)[number], unknown[]>
 }
 const byKey = (rows: unknown[]) =>
-  [...(rows as Record<string, string>[])].sort((x, y) =>
-    String(x.id ?? x.char ?? x.a ?? x.key).localeCompare(String(y.id ?? y.char ?? y.a ?? y.key)),
-  )
+  [...(rows as Record<string, string>[])].sort((x, y) => String(x.id ?? x.key).localeCompare(String(y.id ?? y.key)))
 
 describe('backup round trip', () => {
   it('export -> wipe -> restore gives identical tables', async () => {
@@ -55,6 +53,9 @@ describe('backup round trip', () => {
     const before = await dump(d)
     const file = await exportBackup(d, NOW)
     expect(file).toMatchObject({ app: 'kotoba', kind: 'backup', schemaVersion: SCHEMA_VERSION, exportedAt: NOW })
+    expect(SCHEMA_VERSION).toBe(2)
+    expect(Object.keys(file).sort()).toEqual(['app', 'cards', 'decks', 'exportedAt', 'kind', 'meta', 'notes', 'reviewLogs', 'schemaVersion'])
+    expect(file.notes.find((n) => n.front === '食べる')?.image).toBe('data:image/png;base64,AAAA')
     expect(file.meta.some((m) => m.key === 'lastBackupAt')).toBe(false)
     expect((await d.meta.get('lastBackupAt'))?.value).toBe(NOW)
 
@@ -70,7 +71,7 @@ describe('backup round trip', () => {
     const noStamp = (rows: unknown[]) => byKey(rows.filter((m) => (m as { key: string }).key !== 'lastBackupAt'))
     expect(noStamp(after.meta)).toEqual(noStamp(before.meta))
     expect(after.reviewLogs).toHaveLength(1)
-    expect(after.kanjiNotes).toHaveLength(1)
+    expect(after.notes.some((n) => (n as { image?: string }).image === 'data:image/png;base64,AAAA')).toBe(true)
   })
 
   it('restore replaces existing data instead of merging', async () => {
@@ -169,11 +170,10 @@ describe('validateBackup', () => {
     expect(() => validateBackup({ ...f, notes: [null] })).toThrow('File sao lưu thiếu dữ liệu: notes')
   })
 
-  it('accepts an object, a JSON string, and an older version', async () => {
+  it('accepts an object and a JSON string', async () => {
     const f = await good()
     expect(validateBackup(f)).toEqual(f)
     expect(validateBackup(JSON.stringify(f))).toEqual(f)
-    expect(validateBackup({ ...f, schemaVersion: 0 }).schemaVersion).toBe(0)
   })
 
   it('accepts a backup of a database with every kind of row', async () => {
@@ -192,11 +192,16 @@ describe('validateBackup', () => {
     ['card without fsrs', (f) => delete (f.cards[0] as Partial<BackupFile['cards'][0]>).fsrs, 'cards'],
     ['card state out of range', (f) => Object.assign(f.cards[0].fsrs, { state: 7 }), 'cards'],
     ['card due not a number', (f) => Object.assign(f.cards[0].fsrs, { due: '2026-12-10' }), 'cards'],
-    ['card of an unknown kind', (f) => Object.assign(f.cards[0], { kind: 'other' }), 'cards'],
+    ['card stability not a number', (f) => Object.assign(f.cards[0].fsrs, { stability: null }), 'cards'],
+    ['card reps missing', (f) => delete (f.cards[0].fsrs as Partial<BackupFile['cards'][0]['fsrs']>).reps, 'cards'],
+    ['card state negative', (f) => Object.assign(f.cards[0].fsrs, { state: -1 }), 'cards'],
     ['card without noteId', (f) => delete (f.cards[0] as Partial<BackupFile['cards'][0]>).noteId, 'cards'],
     ['note without tags', (f) => delete (f.notes[0] as Partial<BackupFile['notes'][0]>).tags, 'notes'],
-    ['note examples not an array', (f) => Object.assign(f.notes[0], { examples: 'x' }), 'notes'],
-    ['note word not a string', (f) => Object.assign(f.notes[0], { word: 42 }), 'notes'],
+    ['note tags not an array', (f) => Object.assign(f.notes[0], { tags: 'N5' }), 'notes'],
+    ['note front not a string', (f) => Object.assign(f.notes[0], { front: 42 }), 'notes'],
+    ['note without front', (f) => delete (f.notes[0] as Partial<BackupFile['notes'][0]>).front, 'notes'],
+    ['note back not a string', (f) => Object.assign(f.notes[0], { back: undefined }), 'notes'],
+    ['note image not a string', (f) => Object.assign(f.notes[0], { image: 5 }), 'notes'],
     ['note without deckId', (f) => delete (f.notes[0] as Partial<BackupFile['notes'][0]>).deckId, 'notes'],
     ['log without reviewedAt', (f) => delete (f.reviewLogs[0] as Partial<BackupFile['reviewLogs'][0]>).reviewedAt, 'reviewLogs'],
     ['log of an unknown mode', (f) => Object.assign(f.reviewLogs[0], { mode: 'x' }), 'reviewLogs'],
@@ -217,7 +222,7 @@ describe('validateBackup', () => {
     await expect(restoreBackup(d, f)).rejects.toThrow(`File sao lưu thiếu dữ liệu: ${table}`)
     expect(await dump(d)).toEqual({ ...before, meta: metaAfterExport })
     const s = await getSettings(d)
-    await expect(loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, now: NOW })).resolves.toBeDefined()
+    await expect(loadQueue(d, { deckIds: s.selectedDeckIds, now: NOW })).resolves.toBeDefined()
   })
 
   it('restore keeps only well-formed settings fields and drops a malformed extraNew counter', async () => {
@@ -225,7 +230,7 @@ describe('validateBackup', () => {
     await seed(d)
     const f = structuredClone(await exportBackup(d, NOW))
     const settings = f.meta.find((m) => m.key === 'settings')!
-    settings.value = { newPerDay: 7, enabledKinds: 'recall', selectedDeckIds: 5, dayStartsAt: 'x', theme: 'dark', junk: 1 }
+    settings.value = { newPerDay: 7, showBackFirst: 'yes', selectedDeckIds: 5, dayStartsAt: 'x', theme: 'dark', junk: 1, cardDirection: 'vi-ja' }
     f.meta.push({ key: 'extraNew:2026-12-11', value: '5' })
     await restoreBackup(d, validateBackup(JSON.stringify(f)))
 
@@ -233,9 +238,54 @@ describe('validateBackup', () => {
     expect(await getMeta(d, 'extraNew:2026-12-11')).toBeUndefined()
     expect(await getMeta(d, 'extraNew:2026-12-10')).toBe(5)
     const s = await getSettings(d)
-    expect(s).toMatchObject({ newPerDay: 7, theme: 'dark', enabledKinds: ['recognize', 'recall'], selectedDeckIds: [], dayStartsAt: 4 })
-    const { counts } = await loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, now: NOW })
+    expect(s).toMatchObject({ newPerDay: 7, theme: 'dark', showBackFirst: false, selectedDeckIds: [], dayStartsAt: 4 })
+    const { counts } = await loadQueue(d, { deckIds: s.selectedDeckIds, now: NOW })
     expect(counts.new + counts.learning + counts.review).toBeGreaterThan(0)
+  })
+})
+
+describe('phase-1 backups (format 1)', () => {
+  /** The phase-1 fixture, with the meaning the format-1 validator requires on every note. */
+  const rows = () => {
+    const r = phase1Rows()
+    for (const n of r.notes) n.meaning ??= ''
+    return r
+  }
+
+  it('restoring a format-1 file gives the same data as upgrading a phase-1 database', async () => {
+    const name = `t-${newId()}`
+    await writePhase1Db(name, rows())
+    const upgraded = createDb(name)
+    await upgraded.open()
+
+    const restored = fresh()
+    await restoreBackup(restored, validateBackup(JSON.stringify(phase1Backup(rows()))))
+
+    const a = await dump(upgraded)
+    const b = await dump(restored)
+    for (const t of tables) {
+      if (t === 'meta') continue
+      expect(byKey(b[t])).toEqual(byKey(a[t]))
+    }
+    const noStamp = (list: unknown[]) => byKey(list.filter((m) => (m as { key: string }).key !== 'lastBackupAt'))
+    expect(noStamp(b.meta)).toEqual(noStamp(a.meta))
+    expect(a.notes).toHaveLength(3)
+    expect(a.cards).toHaveLength(3)
+    expect(b.reviewLogs).toHaveLength(6)
+    upgraded.close()
+  })
+
+  it('validates a format-1 file with the phase-1 rules before converting it', () => {
+    const bad = phase1Backup(rows())
+    ;(bad.notes as Record<string, unknown>[])[0].word = 42
+    expect(() => validateBackup(bad)).toThrow('File sao lưu thiếu dữ liệu: notes (mục 1)')
+    const badKanji = phase1Backup(rows())
+    ;(badKanji.kanjiNotes as Record<string, unknown>[])[0].char = 1
+    expect(() => validateBackup(badKanji)).toThrow('File sao lưu thiếu dữ liệu: kanjiNotes (mục 1)')
+    const converted = validateBackup(phase1Backup(rows()))
+    expect(converted.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(converted).not.toHaveProperty('kanjiNotes')
+    expect(converted).not.toHaveProperty('confusionPairs')
   })
 })
 

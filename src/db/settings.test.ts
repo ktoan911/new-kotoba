@@ -18,7 +18,10 @@ describe('settings', () => {
     expect(s.maximumInterval).toBe(3650)
     expect(s.dayStartsAt).toBe(4)
     expect(s.enableFuzz).toBe(true)
-    expect(s.enabledKinds).toEqual(['recognize', 'recall'])
+    expect(s.showBackFirst).toBe(false)
+    for (const k of ['enabledKinds', 'autoPlayAudio', 'showHanviet', 'furiganaMode', 'studyMode', 'cardDirection', 'streakFreezesPerWeek']) {
+      expect(s).not.toHaveProperty(k)
+    }
     d.close()
   })
 
@@ -37,6 +40,15 @@ describe('settings', () => {
     await d.meta.put({ key: 'settings', value: { newPerDay: 5 } })
     const s = await getSettings(d)
     expect(s).toEqual({ ...DEFAULT_SETTINGS, newPerDay: 5 })
+    d.close()
+  })
+
+  it('drops the removed phase-1 keys and a malformed showBackFirst', async () => {
+    const d = fresh()
+    await d.meta.put({ key: 'settings', value: { newPerDay: 5, cardDirection: 'vi-ja', studyMode: 'type', showBackFirst: 'yes' } })
+    expect(await getSettings(d)).toEqual({ ...DEFAULT_SETTINGS, newPerDay: 5 })
+    await saveSettings(d, { showBackFirst: true })
+    expect(await getMeta(d, 'settings')).toEqual({ ...DEFAULT_SETTINGS, newPerDay: 5, showBackFirst: true })
     d.close()
   })
 
@@ -67,12 +79,12 @@ describe('settings', () => {
 
   it('a function patch derives from the stored value, so concurrent ones both apply', async () => {
     const d = fresh()
-    await saveSettings(d, { enabledKinds: ['recognize'] })
+    await saveSettings(d, { selectedDeckIds: ['a'] })
     await Promise.all([
-      saveSettings(d, (cur) => ({ enabledKinds: [...cur.enabledKinds, 'recall'] })),
-      saveSettings(d, (cur) => ({ enabledKinds: [...cur.enabledKinds, 'reading'] })),
+      saveSettings(d, (cur) => ({ selectedDeckIds: [...cur.selectedDeckIds, 'b'] })),
+      saveSettings(d, (cur) => ({ selectedDeckIds: [...cur.selectedDeckIds, 'c'] })),
     ])
-    expect((await getSettings(d)).enabledKinds).toEqual(['recognize', 'recall', 'reading'])
+    expect((await getSettings(d)).selectedDeckIds).toEqual(['a', 'b', 'c'])
     d.close()
   })
 })

@@ -69,3 +69,15 @@ export function findDeckByPath(decks: Deck[], path: string): Deck | undefined {
   if (exact) return exact
   return wanted.includes(SEP) ? undefined : decks.find((d) => d.name.trim() === wanted)
 }
+
+/**
+ * The decks whose words belong to a deck in Kho từ: the subtree "Học" studies (archived subdecks left out),
+ * or the whole subtree for an archived deck — the same rule as `listDecksWithCounts`' word count.
+ */
+export function deckTreeIds(decks: Deck[], id: string): Set<string> {
+  const byId = new Map(decks.map((x) => [x.id, x]))
+  const deck = byId.get(id)
+  if (!deck) return new Set()
+  const archived = deck.archived || ancestorIds(decks, id).some((a) => byId.get(a)?.archived)
+  return subtreeIds(decks, [id], { includeArchived: archived })
+}

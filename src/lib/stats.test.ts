@@ -41,7 +41,6 @@ function card(state: FsrsState, over: { due?: number; sched?: number; lapses?: n
   return {
     id: `c${seq++}`,
     noteId: over.noteId ?? 'n',
-    kind: 'recognize',
     suspended: over.suspended ?? false,
     fsrs: {
       due: over.due ?? NOW,
@@ -164,7 +163,7 @@ describe('noteStatus', () => {
 })
 
 const note = (id: string): Note => ({
-  id, deckId: 'd', word: id, reading: id, meaning: id, tags: [], examples: [], createdAt: 0, updatedAt: 0,
+  id, deckId: 'd', front: id, back: id, tags: [], createdAt: 0, updatedAt: 0,
 })
 
 describe('statusDistribution / topLapses', () => {

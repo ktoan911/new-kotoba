@@ -3,8 +3,7 @@ import { createDb, type KotobaDB } from './db'
 import { addNote, resetProgress, type NoteInput } from './notes'
 import { getMeta, saveSettings } from './settings'
 import { addExtraNew, clearUndo, grade, HEAD_NOTES, loadQueue, undo, undoDepth } from './study'
-import type { Card, Deck } from './types'
-import { nextDayStart } from '../lib/srs/day'
+import type { Deck } from './types'
 import { newId } from '../lib/ids'
 
 const fresh = () => createDb(`t-${newId()}`)
@@ -13,7 +12,7 @@ const NOW = t('2026-12-10T10:00:00+07:00')
 const SEC = 1000
 const DAY = 86_400_000
 
-const word = (w: string): NoteInput => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
+const word = (w: string): NoteInput => ({ front: w, back: `nghĩa ${w}` })
 
 const deck = (id: string, name: string, parentId?: string): Deck => ({
   id,
@@ -30,13 +29,13 @@ async function addWords(d: KotobaDB, deckId: string, words: string[], at = NOW) 
   return notes
 }
 
-async function cardOf(d: KotobaDB, noteId: string, kind: Card['kind'] = 'recognize') {
-  const c = await d.cards.where('noteId').equals(noteId).filter((x) => x.kind === kind).first()
+async function cardOf(d: KotobaDB, noteId: string) {
+  const c = await d.cards.where('noteId').equals(noteId).first()
   if (!c) throw new Error('card not found')
   return c
 }
 
-const all = { deckIds: [] as string[], direction: 'mixed' as const }
+const all = { deckIds: [] as string[] }
 
 beforeEach(() => clearUndo())
 
@@ -70,50 +69,27 @@ describe('loadQueue + grade', () => {
     d.close()
   })
 
-  it('siblings buried', async () => {
-    const d = fresh()
-    await d.decks.add(deck('d1', 'Bài 1'))
-    const [a] = await addWords(d, 'd1', ['あ'])
-    await grade(d, (await cardOf(d, a.id)).id, 3, { now: NOW, durationMs: 1000 })
-    expect((await cardOf(d, a.id, 'recall')).buriedUntil).toBe(nextDayStart(NOW, 4))
-    d.close()
-  })
-
-  it('does not bury a sibling that is in Learning', async () => {
-    const d = fresh()
-    await d.decks.add(deck('d1', 'Bài 1'))
-    const [a] = await addWords(d, 'd1', ['あ'])
-    const recognize = await cardOf(d, a.id)
-    const recall = await cardOf(d, a.id, 'recall')
-    await d.cards.update(recall.id, { fsrs: { ...recall.fsrs, state: 1, reps: 1, due: NOW + 60 * SEC } })
-    await grade(d, recognize.id, 3, { now: NOW, durationMs: 1000 })
-    expect((await d.cards.get(recall.id))?.buriedUntil).toBeUndefined()
-    d.close()
-  })
-
   it('writes an srs log with deckId and newNote only for the first grade of a word', async () => {
     const d = fresh()
     await d.decks.add(deck('d1', 'Bài 1'))
     const [a] = await addWords(d, 'd1', ['あ'])
-    const recognize = await cardOf(d, a.id)
-    const recall = await cardOf(d, a.id, 'recall')
-    await grade(d, recognize.id, 3, { now: NOW, durationMs: 1500, typedAnswer: 'a' })
-    await grade(d, recall.id, 3, { now: NOW + DAY, durationMs: 900 })
+    const card = await cardOf(d, a.id)
+    await grade(d, card.id, 3, { now: NOW, durationMs: 1500 })
+    await grade(d, card.id, 3, { now: NOW + DAY, durationMs: 900 })
     const logs = await d.reviewLogs.orderBy('reviewedAt').toArray()
     expect(logs).toHaveLength(2)
     expect(logs[0]).toMatchObject({
-      cardId: recognize.id,
+      cardId: card.id,
       rating: 3,
       reviewedAt: NOW,
       durationMs: 1500,
-      typedAnswer: 'a',
       mode: 'srs',
       deckId: 'd1',
       newNote: true,
     })
     expect(logs[0].fsrsLog).toMatchObject({ rating: 3, state: 0, review: NOW })
-    expect(logs[1]).toMatchObject({ cardId: recall.id, mode: 'srs', deckId: 'd1', newNote: false })
-    expect('typedAnswer' in logs[1]).toBe(false)
+    expect(logs[1]).toMatchObject({ cardId: card.id, mode: 'srs', deckId: 'd1', newNote: false })
+    expect('typedAnswer' in logs[0]).toBe(false)
     d.close()
   })
 
@@ -143,9 +119,8 @@ describe('loadQueue + grade', () => {
     await d.decks.add(deck('d1', 'Bài 1'))
     const [a] = await addWords(d, 'd1', ['あ'])
     const recognize = await cardOf(d, a.id)
-    const recall = await cardOf(d, a.id, 'recall')
     await grade(d, recognize.id, 3, { now: NOW, durationMs: 1000 })
-    await grade(d, recall.id, 3, { now: NOW + DAY, durationMs: 1000 })
+    await grade(d, recognize.id, 3, { now: NOW + DAY, durationMs: 1000 })
     await resetProgress(d, [a.id], NOW + 2 * DAY)
     await grade(d, recognize.id, 3, { now: NOW + 2 * DAY, durationMs: 1000 })
     const logs = await d.reviewLogs.orderBy('reviewedAt').toArray()
@@ -173,7 +148,6 @@ describe('loadQueue + grade', () => {
     }
     expect(undoDepth()).toBe(3)
     expect(await d.reviewLogs.count()).toBe(3)
-    expect((await d.cards.filter((c) => c.buriedUntil !== undefined).toArray()).length).toBe(3)
 
     for (let i = 2; i >= 0; i--) {
       expect(await undo(d)).toBe(true)
@@ -204,9 +178,9 @@ describe('loadQueue + grade', () => {
     await d.decks.bulkAdd([deck('n3', 'N3'), deck('bai5', 'Bài 5', 'n3'), deck('bai6', 'Bài 6', 'n3')])
     const [n5] = await addWords(d, 'bai5', ['五'])
     const [n6] = await addWords(d, 'bai6', ['六'])
-    const only5 = await loadQueue(d, { deckIds: ['bai5'], direction: 'mixed', now: NOW })
+    const only5 = await loadQueue(d, { deckIds: ['bai5'], now: NOW })
     expect(only5.queue.map((c) => c.noteId)).toEqual([n5.id])
-    const both = await loadQueue(d, { deckIds: ['n3'], direction: 'mixed', now: NOW })
+    const both = await loadQueue(d, { deckIds: ['n3'], now: NOW })
     expect(both.queue.map((c) => c.noteId).sort()).toEqual([n5.id, n6.id].sort())
     d.close()
   })
@@ -309,7 +283,7 @@ describe('daily new limit', () => {
 describe('loadQueue reads notes only for the head of the queue', () => {
   it('orders new words by age from the index and returns the notes of the first HEAD_NOTES cards', async () => {
     const d = fresh()
-    await saveSettings(d, { newPerDay: 100, enabledKinds: ['recognize'] })
+    await saveSettings(d, { newPerDay: 100 })
     await d.decks.add(deck('d1', 'Bài 1'))
     const words = Array.from({ length: HEAD_NOTES + 5 }, (_, i) => `w${String(i).padStart(2, '0')}`)
     const notes = await addWords(d, 'd1', [...words].reverse())

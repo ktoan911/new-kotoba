@@ -1,7 +1,7 @@
 import type { KotobaDB } from './db'
 import { deleteNotes, moveNotes } from './notes'
 import { getSettings, saveSettings } from './settings'
-import type { Card, CardKind, Deck, Note, Settings } from './types'
+import type { Card, Deck, Note, Settings } from './types'
 import { ancestorIds, deckPath, subtreeIds } from '../lib/decks'
 import { newId } from '../lib/ids'
 import { nextDayStart } from '../lib/srs/day'
@@ -47,7 +47,7 @@ async function unselect(d: KotobaDB, deletedIds: Set<string>): Promise<void> {
   if (kept.length !== selectedDeckIds.length) await saveSettings(d, { selectedDeckIds: kept })
 }
 
-/** Touches only `decks`, so `applyImportPlan` can call it inside its own transaction. */
+/** Touches only `decks`, so an import can call it inside its own transaction. */
 export async function createDeck(d: KotobaDB, input: DeckInput, now = Date.now()): Promise<Deck> {
   const name = checkName(input.name)
   return d.transaction('rw', d.decks, async () => {
@@ -118,8 +118,7 @@ export async function mergeDecks(d: KotobaDB, sourceId: string, targetId: string
 
 /**
  * Deletes a deck and its whole subtree (archived decks included). `delete` removes their notes with cards
- * and review logs (KanjiNote rows stay: they hold keyword and story); `move` sends every note to `targetId`
- * with cards and logs untouched.
+ * and review logs; `move` sends every note to `targetId` with cards and logs untouched.
  */
 export async function deleteDeck(
   d: KotobaDB,
@@ -145,8 +144,8 @@ export async function deleteDeck(
 /**
  * Every deck (archived ones too) with its path and the counts of its subtree, the same decks "Học" studies:
  * archived descendants are left out. An archived deck (or one under an archived deck) counts its own subtree,
- * archived decks included. Due = cards not suspended, not buried, of an enabled kind (or `kanjiReadings`),
- * in review or learning (not New), with `due` before the next study-day start.
+ * archived decks included. Due = cards not suspended, not buried, in review or learning (not New), with
+ * `due` before the next study-day start.
  */
 export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promise<DeckWithCounts[]> {
   return d.transaction('r', [d.decks, d.notes, d.cards, d.meta], async () => {
@@ -164,10 +163,9 @@ export function countDecks(
   decks: Deck[],
   notes: Pick<Note, 'id' | 'deckId'>[],
   cards: Card[],
-  { dayStartsAt, enabledKinds }: Pick<Settings, 'dayStartsAt' | 'enabledKinds'>,
+  { dayStartsAt }: Pick<Settings, 'dayStartsAt'>,
   now: number,
 ): DeckWithCounts[] {
-  const kinds = new Set<CardKind>([...enabledKinds, 'kanjiReadings'])
   const dayEnd = nextDayStart(now, dayStartsAt)
 
   const deckOfNote = new Map<string, string>()
@@ -179,7 +177,7 @@ export function countDecks(
   const due = new Map<string, number>()
   for (const c of cards) {
     const buried = c.buriedUntil !== undefined && c.buriedUntil > now
-    if (c.suspended || buried || !kinds.has(c.kind) || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) continue
+    if (c.suspended || buried || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) continue
     const deckId = deckOfNote.get(c.noteId)
     if (deckId !== undefined) due.set(deckId, (due.get(deckId) ?? 0) + 1)
   }

@@ -11,17 +11,7 @@ const fresh = () => createDb(`t-${newId()}`)
 const NOW = new Date('2026-12-10T10:00:00+07:00').getTime()
 const HOUR = 3_600_000
 
-const word = (w: string): NoteInput => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
-
-const kanjiBlock: NoteInput = {
-  word: '抱',
-  reading: 'かかえる、だく',
-  readingDotted: 'かか.える、だ.く',
-  meaning: 'Cách đọc: かか.える、だ.く',
-  tags: [],
-  examples: [],
-  kind: 'kanjiReadings',
-}
+const word = (w: string): NoteInput => ({ front: w, back: `nghĩa ${w}` })
 
 /** N3 › Bài 5 › Phần A, N3 › Bài 6 and N4, with two words in Bài 5, one in Phần A, one in Bài 6, one in N4. */
 async function seed(d: KotobaDB) {
@@ -33,7 +23,7 @@ async function seed(d: KotobaDB) {
   const notes = {
     a: await addNote(d, bai5.id, word('あさ'), NOW),
     b: await addNote(d, bai5.id, word('いぬ'), NOW),
-    c: await addNote(d, phanA.id, kanjiBlock, NOW),
+    c: await addNote(d, phanA.id, word('抱'), NOW),
     e: await addNote(d, bai6.id, word('えき'), NOW),
     f: await addNote(d, n4.id, word('かお'), NOW),
   }
@@ -154,7 +144,6 @@ describe('deleteDeck', () => {
     const logs = await d.reviewLogs.toArray()
     expect(logs.length).toBeGreaterThan(0)
     expect(logs.every((l) => keptCards.some((c) => c.id === l.cardId))).toBe(true)
-    expect(await d.kanjiNotes.get('抱')).toBeDefined()
     expect((await getSettings(d)).selectedDeckIds).toEqual([])
     d.close()
   })
@@ -247,24 +236,24 @@ describe('listDecksWithCounts', () => {
     const set = async (noteId: string, change: (c: Card) => void) => {
       await d.cards.where('noteId').equals(noteId).modify(change)
     }
-    // Bài 5: あさ review due tonight (2 cards), いぬ learning due in 1 hour (2 cards).
+    // Bài 5: あさ review due tonight, いぬ learning due in 1 hour.
     await set(notes.a.id, (c) => Object.assign(c.fsrs, { state: 2, due: NOW + 10 * HOUR }))
     await set(notes.b.id, (c) => Object.assign(c.fsrs, { state: 1, due: NOW + HOUR }))
-    // Phần A: block card stays New, due now — not counted.
-    // Bài 6: review due, but suspended / buried.
-    const [e1, e2] = await cardsOf(d, notes.e.id)
-    await d.cards.update(e1!.id, { fsrs: { ...e1!.fsrs, state: 2, due: NOW - HOUR }, suspended: true })
-    await d.cards.update(e2!.id, { fsrs: { ...e2!.fsrs, state: 2, due: NOW - HOUR }, buriedUntil: NOW + HOUR })
+    // Phần A: 抱 stays New, due now — not counted.
+    // Bài 6: reviews due, but suspended / buried.
+    const g = await addNote(d, bai6.id, word('ぎん'), NOW)
+    await set(notes.e.id, (c) => Object.assign(c, { fsrs: { ...c.fsrs, state: 2, due: NOW - HOUR }, suspended: true }))
+    await set(g.id, (c) => Object.assign(c, { fsrs: { ...c.fsrs, state: 2, due: NOW - HOUR }, buriedUntil: NOW + HOUR }))
     // N4: one review due after the next day start (04:00 on 11/12), one whose bury already ended.
-    const [f1, f2] = await cardsOf(d, notes.f.id)
-    await d.cards.update(f1!.id, { fsrs: { ...f1!.fsrs, state: 2, due: NOW + 18 * HOUR + 1 } })
-    await d.cards.update(f2!.id, { fsrs: { ...f2!.fsrs, state: 3, due: NOW - HOUR }, buriedUntil: NOW - 1 })
+    const h = await addNote(d, n4.id, word('はな'), NOW)
+    await set(notes.f.id, (c) => Object.assign(c.fsrs, { state: 2, due: NOW + 18 * HOUR + 1 }))
+    await set(h.id, (c) => Object.assign(c, { fsrs: { ...c.fsrs, state: 3, due: NOW - HOUR }, buriedUntil: NOW - 1 }))
 
     const byId = new Map((await listDecksWithCounts(d, NOW)).map((x) => [x.id, x]))
-    expect(byId.get(bai5.id)!.dueCount).toBe(4)
+    expect(byId.get(bai5.id)!.dueCount).toBe(2)
     expect(byId.get(bai6.id)!.dueCount).toBe(0)
     expect(byId.get(n4.id)!.dueCount).toBe(1)
-    expect(byId.get(n3.id)!.dueCount).toBe(4)
+    expect(byId.get(n3.id)!.dueCount).toBe(2)
     d.close()
   })
 
@@ -279,25 +268,11 @@ describe('listDecksWithCounts', () => {
     }
 
     const byId = new Map((await listDecksWithCounts(d, NOW)).map((x) => [x.id, x]))
-    expect(byId.get(n3.id)).toMatchObject({ noteCount: 3, dueCount: 2 })
-    expect(byId.get(bai5.id)).toMatchObject({ noteCount: 2, dueCount: 2 })
+    expect(byId.get(n3.id)).toMatchObject({ noteCount: 3, dueCount: 1 })
+    expect(byId.get(bai5.id)).toMatchObject({ noteCount: 2, dueCount: 1 })
     expect(byId.get(bai6.id)).toMatchObject({ noteCount: 1, dueCount: 0 })
     expect(byId.get(phanA.id)).toMatchObject({ noteCount: 2, dueCount: 1 })
     expect(byId.get(phanA1.id)).toMatchObject({ noteCount: 1, dueCount: 0 })
-    d.close()
-  })
-
-  it('does not count cards of a disabled kind; kanjiReadings cards always count', async () => {
-    const d = fresh()
-    const { bai5, phanA, notes } = await seed(d)
-    for (const n of [notes.a, notes.c]) {
-      await d.cards.where('noteId').equals(n.id).modify(dueNow)
-    }
-    await saveSettings(d, { enabledKinds: ['recognize'] })
-
-    const byId = new Map((await listDecksWithCounts(d, NOW)).map((x) => [x.id, x]))
-    expect(byId.get(bai5.id)!.dueCount).toBe(2)
-    expect(byId.get(phanA.id)!.dueCount).toBe(1)
     d.close()
   })
 })

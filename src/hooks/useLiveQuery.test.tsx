@@ -23,10 +23,10 @@ const pause = () => new Promise((r) => setTimeout(r, 200))
 /** Waits for live-query emissions instead of asserting after a fixed delay (slow CI runners). */
 const WAIT = { timeout: 3000, interval: 20 }
 
-/** The card of one kind of the note for `w`. */
-async function cardOf(w: string, kind: 'recognize' | 'recall') {
-  const note = await d.notes.filter((n) => n.word === w).first()
-  const card = await d.cards.where('noteId').equals(note!.id).filter((c) => c.kind === kind).first()
+/** The card of the note for `w`. */
+async function cardOf(w: string) {
+  const note = await d.notes.filter((n) => n.front === w).first()
+  const card = await d.cards.where('noteId').equals(note!.id).first()
   return card!
 }
 
@@ -36,7 +36,7 @@ async function gradeAny() {
   await grade(d, card.id, 4, { durationMs: 1 })
 }
 
-const word = (w: string) => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
+const word = (w: string) => ({ front: w, back: `nghĩa ${w}` })
 
 async function addDeck(id: string) {
   await d.decks.add({ id, name: id, archived: false, createdAt: 0 })
@@ -99,19 +99,18 @@ describe('useDueCount', () => {
       await vi.waitFor(() => expect(seen).toEqual([2]), WAIT)
 
       await pause()
-      // Easy on ねこ buries its other card, so ねこ leaves today's queue and いぬ stays.
-      await grade(d, (await cardOf('ねこ', 'recognize')).id, 4, { durationMs: 1 })
+      // Easy on ねこ sends it days ahead, so ねこ leaves today's queue and いぬ stays.
+      await grade(d, (await cardOf('ねこ')).id, 4, { durationMs: 1 })
       await emitted([2, 1])
 
       // After a settings write re-runs the query, it must still follow gradings (it froze in Chromium).
       const runs = seen.length
-      await saveSettings(d, { cardDirection: 'ja-vi' })
+      await saveSettings(d, { showBackFirst: true })
       await vi.waitFor(() => expect(seen.length).toBeGreaterThan(runs), WAIT)
       expect(distinct()).toEqual([2, 1])
 
-      // Grade the card the badge still counts (a random New recognize card could be ねこ's buried one).
       await pause()
-      await grade(d, (await cardOf('いぬ', 'recognize')).id, 4, { durationMs: 1 })
+      await grade(d, (await cardOf('いぬ')).id, 4, { durationMs: 1 })
       await emitted([2, 1, 0])
     } finally {
       sub.unsubscribe()

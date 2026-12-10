@@ -27,9 +27,9 @@ describe('App', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const d = getDb()
     await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
-    const note = await addNote(d, 'a', { word: '猫', reading: 'ねこ', meaning: 'mèo', tags: [], examples: [] })
+    const note = await addNote(d, 'a', { front: '猫', back: 'mèo' })
     // A card without its schedule: building the queue throws on every load.
-    await d.cards.put({ id: 'broken', noteId: note.id, kind: 'recognize', suspended: false } as unknown as Card)
+    await d.cards.put({ id: 'broken', noteId: note.id, suspended: false } as unknown as Card)
     window.location.hash = '#/about'
     render(<App />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Giới thiệu' })).toBeInTheDocument()

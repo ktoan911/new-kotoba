@@ -34,3 +34,16 @@ export function formatDuration(ms: number): string {
 export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`
 }
+
+const STRIP_EDGE_PUNCT = /^[\s\p{P}]+|[\s\p{P}]+$/gu
+
+/** Search form of Vietnamese text: no accents, đ → d, lower case, single spaces, no edge punctuation. */
+export function normalizeVietnamese(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(STRIP_EDGE_PUNCT, '')
+}
