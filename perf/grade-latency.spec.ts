@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * Spec §9: grading answers in under 50 ms and a 10,000-word store stays smooth. Measures, in the page,
  * the time from the key press that grades a card to the next card being in the DOM, on top of the
- * 15-word N5 set plus WORDS imported words and LOGS review logs of earlier days.
+ * 15-card N5 set plus WORDS imported cards and LOGS review logs of earlier days.
  * Not part of CI (timings on shared runners are noisy); prints the numbers and fails only far above
  * the target, so a regression is visible when someone runs it.
  */
@@ -26,14 +26,9 @@ function kanaWord(i: number): string {
   return s
 }
 
+/** WORDS tab-separated cards, the back holding a meaning and an example. */
 function bigList(): string {
-  const words = Array.from({ length: WORDS }, (_, i) => ({
-    word: kanaWord(i),
-    meaning: `nghĩa số ${i}`,
-    tags: ['perf'],
-    examples: [{ jp: `${kanaWord(i)}です。`, vi: `Câu ví dụ ${i}.` }],
-  }))
-  return JSON.stringify({ deck: 'Đo hiệu năng', words })
+  return Array.from({ length: WORDS }, (_, i) => `${kanaWord(i)}\tnghĩa số ${i} · ${kanaWord(i)}です。 — Câu ví dụ ${i}.`).join('\n')
 }
 
 /** Writes LOGS SRS logs spread over the past year straight into IndexedDB (history the streak reads). */
@@ -105,7 +100,7 @@ async function armTimer(page: Page) {
     const w = window as unknown as { __pressAt?: number }
     w.__pressAt = undefined
     window.addEventListener('keydown', (e) => {
-      if (e.key >= '1' && e.key <= '4') w.__pressAt = performance.now()
+      if (e.key === '1' || e.key === '2') w.__pressAt = performance.now()
     }, { capture: true, once: true })
   })
 }
@@ -142,14 +137,14 @@ test(`chấm điểm tới thẻ kế tiếp với ${WORDS} từ và ${LOGS} lư
   if (WORDS > 0) {
     await page.goto('/#/import')
     await page.locator('input[type="file"]').setInputFiles({
-      name: 'perf.json',
-      mimeType: 'application/json',
+      name: 'perf.tsv',
+      mimeType: 'text/tab-separated-values',
       buffer: Buffer.from(bigList()),
     })
-    await expect(page.getByRole('heading', { name: 'Bước 2: Chọn tập' })).toBeVisible({ timeout: 60_000 })
-    await page.getByRole('button', { name: 'Xem trước' }).click()
-    await page.getByRole('button', { name: 'Xác nhận nhập' }).click({ timeout: 60_000 })
-    await expect(page.getByText(/Đã thêm [\d.]+ từ/)).toBeVisible({ timeout: 120_000 })
+    await page.getByRole('radio', { name: 'Tập mới' }).check()
+    await page.getByLabel('Tên tập mới').fill('Đo hiệu năng')
+    await page.getByRole('button', { name: `Nhập ${WORDS} thẻ` }).click({ timeout: 60_000 })
+    await expect(page.getByText(`Đã thêm ${WORDS} thẻ`)).toBeVisible({ timeout: 120_000 })
   }
   if (LOGS > 0) await seedLogs(page)
 
@@ -170,7 +165,7 @@ test(`chấm điểm tới thẻ kế tiếp với ${WORDS} từ và ${LOGS} lư
     await expect(page.getByRole('group', { name: 'Chấm điểm' })).toBeVisible()
     await armTimer(page)
     const waiting = waitNextCard(page, tag)
-    await page.keyboard.press('3')
+    await page.keyboard.press('2')
     times.push(await waiting)
     // A fast learner flips the next card at once, while the grade's write and rebuild still run.
     flips.push(await flipLatency(page))
