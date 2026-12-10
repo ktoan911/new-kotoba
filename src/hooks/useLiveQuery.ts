@@ -11,7 +11,7 @@ export { useLiveQuery }
 const TICK_MS = 60_000
 
 /** Changes once a minute, so time-based queries pick up cards that became due and the 4:00 rollover. */
-function useMinuteTick(): number {
+export function useMinuteTick(): number {
   const [tick, setTick] = useState(0)
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), TICK_MS)

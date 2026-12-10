@@ -1,7 +1,7 @@
 import { getDb } from '../db/db'
 import { getMeta, getSettings, setMeta } from '../db/settings'
 import { loadQueue } from '../db/study'
-import { dayKey } from '../lib/srs/day'
+import { dayKey, reminderAt } from '../lib/srs/day'
 import { isStandalone } from './platform'
 
 /** Study day (`dayKey`) of the last local notification. */
@@ -24,20 +24,14 @@ export interface NotifyOnOpenOptions {
   dayStartsAt: number
 }
 
-/** Minutes since local midnight of a "HH:MM" string; NaN when malformed (then never "past"). */
-function minutesOf(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
-}
-
 /** Every condition of `shouldNotifyOnOpen` except the card count, which is the costly one to compute. */
 function mayNotifyNow(o: Omit<NotifyOnOpenOptions, 'dueCount'>): boolean {
-  const clock = new Date(o.now)
+  // Against the study day, not the wall clock: at 01:00 the study day (and its 20:00 reminder) is yesterday's.
   return (
     o.enabled &&
     o.permission === 'granted' &&
     o.standalone &&
-    clock.getHours() * 60 + clock.getMinutes() >= minutesOf(o.reminderTime) &&
+    o.now >= reminderAt(o.now, o.dayStartsAt, o.reminderTime) &&
     o.lastNotifiedDay !== dayKey(o.now, o.dayStartsAt)
   )
 }

@@ -40,6 +40,13 @@ describe('shouldNotifyOnOpen', () => {
     expect(shouldNotifyOnOpen({ ...base, now: at(2026, 12, 10, 19, 59) })).toBe(false)
   })
 
+  it('after midnight but before the day starts, the reminder of the study day has passed', () => {
+    expect(shouldNotifyOnOpen({ ...base, now: at(2026, 12, 11, 1, 30), lastNotifiedDay: '2026-12-09' })).toBe(true)
+    expect(shouldNotifyOnOpen({ ...base, now: at(2026, 12, 11, 1, 30), lastNotifiedDay: '2026-12-10' })).toBe(false)
+    // At 04:00 a new study day starts and its reminder is at 20:00.
+    expect(shouldNotifyOnOpen({ ...base, now: at(2026, 12, 11, 4, 30), lastNotifiedDay: '2026-12-10' })).toBe(false)
+  })
+
   it('does not notify when no cards are left', () => {
     expect(shouldNotifyOnOpen({ ...base, dueCount: 0 })).toBe(false)
   })

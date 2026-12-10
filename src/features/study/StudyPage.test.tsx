@@ -489,7 +489,8 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
   it('dải nhắc học đóng được trong ngày; dải nhắc sao lưu khi chưa sao lưu', async () => {
     await addDeck()
     await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
-    await saveSettings(d, { reminderTime: '00:00' })
+    // 04:00 is when the study day starts, so its reminder has always passed.
+    await saveSettings(d, { reminderTime: '04:00' })
     const user = userEvent.setup()
     renderPage()
     expect(await screen.findByText(/Đến giờ học rồi/)).toBeInTheDocument()
@@ -499,6 +500,24 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
     await user.click(within(reminder).getByRole('button', { name: 'Đóng' }))
     await waitFor(() => expect(screen.queryByText(/Đến giờ học rồi/)).not.toBeInTheDocument())
     expect(await getMeta(d, 'reminderDismissed')).toBe(dayKey(Date.now(), 4))
+  })
+
+  it('dải nhắc học tự hiện khi qua giờ nhắc lúc app đang mở, kể cả sau nửa đêm', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date(2026, 11, 10, 23, 58))
+    await addDeck()
+    await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
+    await saveSettings(d, { reminderTime: '23:59' })
+    renderPage()
+    await waitFor(() => expect(count('Mới')).toBe('1'))
+    expect(screen.queryByText(/Đến giờ học rồi/)).not.toBeInTheDocument()
+
+    // Nothing changes in the database: the minute tick alone brings the reminder.
+    act(() => vi.advanceTimersByTime(60_000))
+    expect(await screen.findByText(/Đến giờ học rồi/)).toBeInTheDocument()
+    // After midnight the study day (until 04:00) is still the same one: the reminder stays.
+    act(() => vi.advanceTimersByTime(2 * 60_000))
+    expect(screen.getByText(/Đến giờ học rồi/)).toBeInTheDocument()
   })
 
   it('dải cảnh báo dồn thẻ khi một ngày tới có quá nhiều thẻ ôn', async () => {
