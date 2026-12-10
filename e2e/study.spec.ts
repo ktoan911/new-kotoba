@@ -8,6 +8,8 @@ test('học bộ mẫu N5 chỉ bằng bàn phím: Space lật, 3 chấm, U hoà
   page,
 }) => {
   await page.goto('/')
+  // An assertion, not a click: the flow stays keyboard-only.
+  await expect(page.getByRole('button', { name: 'Dùng bộ mẫu N5' })).toBeVisible()
   await tabTo(page, 'Dùng bộ mẫu N5')
   await page.keyboard.press('Enter')
 
