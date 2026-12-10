@@ -145,7 +145,7 @@ export function useStudySession(): StudySession {
 
   /**
    * Rebuilds the queue from the DB, after the pending writes. `reconcile` keeps the card on screen (and
-   * its flipped or typed state) when it is still in the queue; otherwise the queue head is shown.
+   * its flipped state) when it is still in the queue; otherwise the queue head is shown.
    */
   const load = useCallback(
     async (mode: 'replace' | 'reconcile') => {

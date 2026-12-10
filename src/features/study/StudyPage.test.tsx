@@ -268,7 +268,7 @@ describe('StudyPage — thời gian', () => {
     expect(within(done).getByText('済')).toBeInTheDocument()
     await waitFor(() => expect(done).toHaveTextContent('1 lượt'))
     expect(done).toHaveTextContent('10:30')
-    expect(within(done).getByRole('link', { name: 'Luyện tập tự do' })).toHaveAttribute('href', '/practice')
+    expect(within(done).queryByRole('link', { name: 'Luyện tập tự do' })).not.toBeInTheDocument()
 
     await user.click(within(done).getByRole('button', { name: 'Học thêm 5 từ' }))
     await waitFor(() => expect(count('Mới')).toBe('1'))

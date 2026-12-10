@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import Button, { LinkButton } from '../../ui/Button'
+import Button from '../../ui/Button'
 
 interface DoneScreenProps {
   streak: number
@@ -56,7 +56,6 @@ export default function DoneScreen({ streak, reviewsToday, nextLearningDue, onMo
         <Button variant="primary" onClick={more} disabled={adding}>
           Học thêm 5 từ
         </Button>
-        <LinkButton to="/practice">Luyện tập tự do</LinkButton>
       </div>
     </section>
   )
