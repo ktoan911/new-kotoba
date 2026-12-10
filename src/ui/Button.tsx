@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'known' | 'unknown'
 
 function buttonClass(variant: ButtonVariant, extra?: string): string {
   return ['btn', `btn-${variant}`, extra].filter(Boolean).join(' ')

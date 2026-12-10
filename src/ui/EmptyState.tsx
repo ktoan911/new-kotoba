@@ -10,7 +10,9 @@ interface EmptyStateProps {
 export default function EmptyState({ title, body, actions }: EmptyStateProps) {
   return (
     <section className="empty-state">
-      <div className="empty-state-mark" aria-hidden="true" />
+      <div className="empty-state-mark" lang="ja" aria-hidden="true">
+        言
+      </div>
       <h2 className="empty-state-title">{title}</h2>
       {body && <div className="empty-state-body">{body}</div>}
       {actions && <div className="empty-state-actions">{actions}</div>}

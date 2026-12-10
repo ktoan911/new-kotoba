@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import Icon from './icons'
 
 interface DialogProps {
   open: boolean
@@ -106,8 +107,8 @@ function Panel({ title, onClose, children, actions }: Omit<DialogProps, 'open'>)
           <h2 id={titleId} className="dialog-title">
             {title}
           </h2>
-          <button ref={closeRef} type="button" className="dialog-close" aria-label="Đóng" onClick={onClose}>
-            <span aria-hidden="true">×</span>
+          <button ref={closeRef} type="button" className="icon-btn dialog-close" aria-label="Đóng" onClick={onClose}>
+            <Icon name="close" />
           </button>
         </div>
         <div className="dialog-body">{children}</div>
@@ -117,7 +118,7 @@ function Panel({ title, onClose, children, actions }: Omit<DialogProps, 'open'>)
   )
 }
 
-/** Modal dialog: page behind is inert, focus is trapped, Esc closes, focus returns to the opener. */
+/** Modal dialog (a bottom sheet under 600 px): page behind is inert, focus is trapped, Esc closes, focus returns to the opener. */
 export default function Dialog({ open, ...rest }: DialogProps) {
   if (!open) return null
   return createPortal(<Panel {...rest} />, document.body)

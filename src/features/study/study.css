@@ -59,7 +59,7 @@
 }
 
 .study-count-learning .study-count-num {
-  color: var(--color-accent);
+  color: var(--color-accent-strong);
 }
 
 .study-count-review .study-count-num {
@@ -200,8 +200,8 @@
 }
 
 .card-label-new {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--color-accent-strong);
+  color: var(--color-accent-strong);
 }
 
 .card-label-leech {

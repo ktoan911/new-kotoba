@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Icon from './icons'
 
 interface BannerProps {
   tone?: 'info' | 'warning'
@@ -15,8 +16,8 @@ export default function Banner({ tone = 'info', children, actions, onDismiss }: 
       <div className="banner-text">{children}</div>
       {actions && <div className="banner-actions">{actions}</div>}
       {onDismiss && (
-        <button type="button" className="banner-close" aria-label="Đóng" onClick={onDismiss}>
-          <span aria-hidden="true">×</span>
+        <button type="button" className="icon-btn banner-close" aria-label="Đóng" onClick={onDismiss}>
+          <Icon name="close" />
         </button>
       )}
     </div>

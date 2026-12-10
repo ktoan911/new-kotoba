@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type FocusEvent } from 'react'
+import Icon from './icons'
 import { toast, type ToastItem } from './toast-store'
 
 function ToastView({ item }: { item: ToastItem }) {
@@ -36,8 +37,13 @@ function ToastView({ item }: { item: ToastItem }) {
           {item.actionLabel}
         </button>
       )}
-      <button type="button" className="toast-close" aria-label="Đóng thông báo" onClick={() => toast.dismiss(item.id)}>
-        <span aria-hidden="true">×</span>
+      <button
+        type="button"
+        className="icon-btn toast-close"
+        aria-label="Đóng thông báo"
+        onClick={() => toast.dismiss(item.id)}
+      >
+        <Icon name="close" />
       </button>
     </div>
   )

@@ -18,8 +18,8 @@ export default defineConfig({
         name: 'Kotoba mỗi ngày',
         short_name: 'Kotoba',
         lang: 'vi',
-        theme_color: '#1d2f57',
-        background_color: '#ffffff',
+        theme_color: '#4f46e5',
+        background_color: '#f4f5fb',
         display: 'standalone',
         icons: [
           { src: 'icons/pwa-192x192.png', sizes: '192x192', type: 'image/png' },

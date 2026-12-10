@@ -1,9 +1,15 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Read from disk: Vitest blanks CSS modules (even `?raw`) unless CSS processing is enabled.
-const css = readFileSync(`${process.cwd()}/src/styles/tokens.css`, 'utf8')
+const SRC = `${process.cwd()}/src`
+const css = readFileSync(`${SRC}/styles/tokens.css`, 'utf8')
+
+const LIGHT = ':root'
+const DARK = ":root[data-theme='dark']"
+const DARK_AUTO = ":root:not([data-theme='light'])"
 
 /** Declarations of the first rule whose selector is exactly `selector`. */
 function declarations(selector: string): string[] {
@@ -11,27 +17,37 @@ function declarations(selector: string): string[] {
   if (start < 0) throw new Error(`không thấy ${selector}`)
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
   return body
+    .replace(/\/\*[\s\S]*?\*\//g, '')
     .split(';')
     .map((d) => d.trim())
     .filter(Boolean)
 }
 
-/** Custom properties of a rule, with `var(--x)` resolved against `fallback` (the light theme). */
-function vars(selector: string, fallback: Record<string, string> = {}): Record<string, string> {
-  const out: Record<string, string> = { ...fallback }
+/** Custom properties of a rule, as written. */
+function rawVars(selector: string): Record<string, string> {
+  const out: Record<string, string> = {}
   for (const decl of declarations(selector)) {
-    const m = /(--[\w-]+):\s*(.+)$/s.exec(decl)
+    const m = /^(--[\w-]+):\s*(.+)$/s.exec(decl)
     if (m) out[m[1]] = m[2].trim()
   }
-  const resolve = (v: string): string => {
-    const ref = /^var\((--[\w-]+)\)$/.exec(v)
-    return ref ? resolve(out[ref[1]]) : v
-  }
-  for (const k of Object.keys(out)) out[k] = resolve(out[k])
   return out
 }
 
+/**
+ * The computed custom properties of <html> in a theme. Both rules match the same element, so the dark
+ * rule overrides some values and an alias declared once in :root (`var(--x)`) follows the override.
+ */
+function theme(dark: boolean): Record<string, string> {
+  const raw = { ...rawVars(LIGHT), ...(dark ? rawVars(DARK) : {}) }
+  const resolve = (v: string): string => {
+    const ref = /^var\((--[\w-]+)\)$/.exec(v)
+    return ref ? resolve(raw[ref[1]]) : v
+  }
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, resolve(v)]))
+}
+
 function luminance(hex: string): number {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`không phải màu #rrggbb: ${hex}`)
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
@@ -44,40 +60,109 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+const THEMES = [
+  ['sáng', theme(false)],
+  ['tối', theme(true)],
+] as const
+
+/** Text colours that may sit on any page background. */
+const TEXTS = ['--color-text', '--color-text-muted', '--color-primary', '--color-link', '--color-danger', '--color-accent-strong']
+const BACKGROUNDS = ['--color-bg', '--color-surface', '--color-card', '--color-surface-sunken']
+/** [text, fill] pairs: labels on buttons, pills, banners and toasts. */
+const FILLS: [string, string][] = [
+  ['--color-on-primary', '--color-primary'],
+  ['--color-on-primary', '--color-primary-hover'],
+  ['--color-on-primary-soft', '--color-primary-soft'],
+  ['--color-text', '--color-primary-soft'],
+  ['--color-on-known', '--color-known'],
+  ['--color-on-unknown', '--color-unknown'],
+  ['--color-on-accent', '--color-accent'],
+  ['--color-on-danger', '--color-danger-bg'],
+  ['--color-text', '--color-info-bg'],
+  ['--color-text', '--color-warning-bg'],
+  ['--color-toast-text', '--color-toast-bg'],
+  ['--color-toast-action', '--color-toast-bg'],
+  ['--grade-again-fg', '--grade-again-bg'],
+  ['--grade-good-fg', '--grade-good-bg'],
+]
+
 describe('tokens.css', () => {
   it('theme tối chọn tay và theme tối theo hệ thống dùng cùng một bảng màu', () => {
-    const manual = declarations(":root[data-theme='dark']")
-    const auto = declarations(":root:not([data-theme='light'])")
+    const manual = declarations(DARK)
+    const auto = declarations(DARK_AUTO)
     expect(manual.length).toBeGreaterThan(10)
     expect(auto).toEqual(manual)
   })
 
-  it('dùng đúng màu nhận diện §9', () => {
-    for (const color of ['#17181c', '#1d2f57', '#cf3b26', '#0f131c']) expect(css).toContain(color)
+  it('dùng đúng bảng màu §5.6 (sáng và tối)', () => {
+    expect(theme(false)).toMatchObject({
+      '--color-bg': '#f4f5fb',
+      '--color-surface': '#ffffff',
+      '--color-text': '#1b1d3a',
+      '--color-text-muted': '#5d6078',
+      '--color-primary': '#4f46e5',
+      '--color-primary-hover': '#4338ca',
+      '--color-accent': '#ffb020',
+      '--color-known': '#0f7b3a',
+      '--color-unknown': '#c8323a',
+      '--color-on-primary': '#ffffff',
+      '--color-on-known': '#ffffff',
+      '--color-on-unknown': '#ffffff',
+    })
+    expect(theme(true)).toMatchObject({
+      '--color-bg': '#0f1024',
+      '--color-surface': '#1b1d3a',
+      '--color-card': '#23264a',
+      '--color-text': '#eef0ff',
+      '--color-primary': '#8b8cff',
+    })
   })
 
-  it('bốn nút chấm: chữ đạt AA trên nền nút, và nút có viền nhìn thấy trên nền trang ở cả hai theme', () => {
-    const light = vars(':root')
-    const dark = vars(":root[data-theme='dark']", light)
-    for (const [theme, t] of [['light', light], ['dark', dark]] as const) {
-      for (const g of ['again', 'hard', 'good', 'easy']) {
-        const bg = t[`--grade-${g}-bg`]
-        const edge = g === 'hard' ? t['--grade-hard-border'] : bg
-        expect(contrast(t[`--grade-${g}-fg`], bg), `${theme} ${g} chữ`).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(edge, t['--color-bg']), `${theme} ${g} viền`).toBeGreaterThanOrEqual(3)
-        expect(contrast(edge, t['--color-surface']), `${theme} ${g} viền trên thẻ`).toBeGreaterThanOrEqual(3)
+  it('có đủ biến cho các màn sau: bo góc, bóng, phông', () => {
+    const t = theme(false)
+    expect(t['--radius-card']).toBe('20px')
+    for (const name of ['--radius-pill', '--shadow-card', '--shadow-raised', '--font-ui', '--font-ja']) {
+      expect(t[name], name).toBeTruthy()
+    }
+    expect(t['--font-ui']).toMatch(/^'Be Vietnam Pro'/)
+    expect(t['--font-ja']).toMatch(/^'Noto Sans JP'/)
+  })
+
+  it('mọi cặp chữ/nền đạt 4.5:1 ở cả hai theme', () => {
+    for (const [name, t] of THEMES) {
+      for (const text of TEXTS) {
+        for (const bg of BACKGROUNDS) {
+          expect(contrast(t[text], t[bg]), `${name}: ${text} trên ${bg}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+      for (const [text, bg] of FILLS) {
+        expect(contrast(t[text], t[bg]), `${name}: ${text} trên ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('nút Đã thuộc/Chưa thuộc nổi rõ trên nền trang (≥ 3:1) ở cả hai theme', () => {
+    for (const [name, t] of THEMES) {
+      for (const fill of ['--color-known', '--color-unknown', '--color-primary']) {
+        expect(contrast(t[fill], t['--color-bg']), `${name}: ${fill}`).toBeGreaterThanOrEqual(3)
       }
     }
   })
 
   it('biểu đồ: cột đạt 3:1 trên nền, lịch nhiệt đậm dần theo mức ở cả hai theme', () => {
-    const light = vars(':root')
-    const dark = vars(":root[data-theme='dark']", light)
-    for (const [theme, t] of [['light', light], ['dark', dark]] as const) {
-      expect(contrast(t['--chart-bar'], t['--color-surface']), `${theme} cột`).toBeGreaterThanOrEqual(3)
+    for (const [name, t] of THEMES) {
+      expect(contrast(t['--chart-bar'], t['--color-surface']), `${name} cột`).toBeGreaterThanOrEqual(3)
       const steps = [0, 1, 2, 3, 4].map((i) => contrast(t[`--heat-${i}`], t['--color-surface']))
-      for (let i = 1; i < steps.length; i++) expect(steps[i], `${theme} mức ${i}`).toBeGreaterThan(steps[i - 1])
-      expect(steps[4], `${theme} mức cao nhất`).toBeGreaterThanOrEqual(3)
+      for (let i = 1; i < steps.length; i++) expect(steps[i], `${name} mức ${i}`).toBeGreaterThan(steps[i - 1])
+      expect(steps[4], `${name} mức cao nhất`).toBeGreaterThanOrEqual(3)
     }
+  })
+
+  it('mọi var(--x) không có giá trị dự phòng trong src/**/*.css đều được khai báo', () => {
+    const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith('.css'))
+    const sources = files.map((f) => readFileSync(join(SRC, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''))
+    const declared = new Set(sources.flatMap((s) => [...s.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])))
+    const used = new Set(sources.flatMap((s) => [...s.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1])))
+    expect([...used].filter((name) => !declared.has(name))).toEqual([])
   })
 })

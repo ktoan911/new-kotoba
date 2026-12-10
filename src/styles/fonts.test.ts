@@ -18,6 +18,12 @@ describe('Google Fonts in index.html (Lighthouse ≥ 90, §11)', () => {
     expect(links[0].href).toBe(links[1].href)
   })
 
+  it('loads Be Vietnam Pro (UI) and Noto Sans JP (Japanese) only (spec §5.6)', () => {
+    const url = new URL(parse().querySelector<HTMLLinkElement>(`${FONTS}[rel="stylesheet"]`)!.href)
+    expect(url.searchParams.getAll('family')).toEqual(['Be Vietnam Pro:wght@400;500;600;700', 'Noto Sans JP:wght@400;500;700'])
+    expect(url.searchParams.get('display')).toBe('swap')
+  })
+
   it('enableWebFonts applies the stylesheet to the screen', () => {
     const doc = parse()
     enableWebFonts(doc)
