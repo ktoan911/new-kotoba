@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import RecoveryScreen from './features/backup/RecoveryScreen'
 import ErrorBoundary from './ui/ErrorBoundary'
 import { notifyIfDue } from './pwa/notify'
 import { registerServiceWorker } from './pwa/registerSW'
@@ -13,7 +14,7 @@ enableWebFonts()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>
+    <ErrorBoundary fallback={<RecoveryScreen />}>
       <App />
     </ErrorBoundary>
   </StrictMode>,

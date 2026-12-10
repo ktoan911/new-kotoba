@@ -4,6 +4,7 @@ import {
   exportBackup,
   needsBackupReminder,
   restoreBackup,
+  TABLE_NAMES,
   validateBackup,
   wipeAll,
   type BackupFile,
@@ -11,8 +12,8 @@ import {
 import { createDb, SCHEMA_VERSION, type KotobaDB } from './db'
 import { createDeck } from './decks'
 import { addNote } from './notes'
-import { saveSettings, setMeta } from './settings'
-import { clearUndo, grade, undoDepth } from './study'
+import { getMeta, getSettings, saveSettings, setMeta } from './settings'
+import { clearUndo, grade, loadQueue, undoDepth } from './study'
 import { newId } from '../lib/ids'
 
 const fresh = () => createDb(`t-${newId()}`)
@@ -175,14 +176,66 @@ describe('validateBackup', () => {
     expect(validateBackup({ ...f, schemaVersion: 0 }).schemaVersion).toBe(0)
   })
 
-  it('an invalid backup never touches the DB', async () => {
+  it('accepts a backup of a database with every kind of row', async () => {
+    const d = fresh()
+    await seed(d)
+    const f = await exportBackup(d, NOW)
+    expect(validateBackup(JSON.stringify(f))).toEqual(f)
+  })
+
+  it('names every table of the database (a new table must be backed up too)', () => {
+    expect([...TABLE_NAMES].sort()).toEqual(fresh().tables.map((t) => t.name).sort())
+  })
+
+  // Each of these would make the queue, the statistics or the word list throw on every load after a restore.
+  const corruptions: [string, (f: BackupFile) => void, string][] = [
+    ['card without fsrs', (f) => delete (f.cards[0] as Partial<BackupFile['cards'][0]>).fsrs, 'cards'],
+    ['card state out of range', (f) => Object.assign(f.cards[0].fsrs, { state: 7 }), 'cards'],
+    ['card due not a number', (f) => Object.assign(f.cards[0].fsrs, { due: '2026-12-10' }), 'cards'],
+    ['card of an unknown kind', (f) => Object.assign(f.cards[0], { kind: 'other' }), 'cards'],
+    ['card without noteId', (f) => delete (f.cards[0] as Partial<BackupFile['cards'][0]>).noteId, 'cards'],
+    ['note without tags', (f) => delete (f.notes[0] as Partial<BackupFile['notes'][0]>).tags, 'notes'],
+    ['note examples not an array', (f) => Object.assign(f.notes[0], { examples: 'x' }), 'notes'],
+    ['note word not a string', (f) => Object.assign(f.notes[0], { word: 42 }), 'notes'],
+    ['note without deckId', (f) => delete (f.notes[0] as Partial<BackupFile['notes'][0]>).deckId, 'notes'],
+    ['log without reviewedAt', (f) => delete (f.reviewLogs[0] as Partial<BackupFile['reviewLogs'][0]>).reviewedAt, 'reviewLogs'],
+    ['log of an unknown mode', (f) => Object.assign(f.reviewLogs[0], { mode: 'x' }), 'reviewLogs'],
+    ['log without cardId', (f) => delete (f.reviewLogs[0] as Partial<BackupFile['reviewLogs'][0]>).cardId, 'reviewLogs'],
+    ['deck name missing', (f) => delete (f.decks[0] as Partial<BackupFile['decks'][0]>).name, 'decks'],
+  ]
+
+  it.each(corruptions)('rejects a structurally wrong row before any write: %s', async (_, corrupt, table) => {
     const d = fresh()
     await seed(d)
     const before = await dump(d)
-    const f = await exportBackup(d, NOW)
-    expect(() => validateBackup({ ...f, schemaVersion: 99 })).toThrow()
-    expect(() => validateBackup({ ...f, cards: undefined })).toThrow()
-    expect(await dump(d)).toEqual({ ...before, meta: await d.meta.toArray() })
+    const f = structuredClone(await exportBackup(d, NOW))
+    const metaAfterExport = await d.meta.toArray()
+    corrupt(f)
+
+    expect(() => validateBackup(JSON.stringify(f))).toThrow(`File sao lưu thiếu dữ liệu: ${table} (mục 1)`)
+    // restoreBackup checks again, so even a caller that skipped validation writes nothing.
+    await expect(restoreBackup(d, f)).rejects.toThrow(`File sao lưu thiếu dữ liệu: ${table}`)
+    expect(await dump(d)).toEqual({ ...before, meta: metaAfterExport })
+    const s = await getSettings(d)
+    await expect(loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, now: NOW })).resolves.toBeDefined()
+  })
+
+  it('restore keeps only well-formed settings fields and drops a malformed extraNew counter', async () => {
+    const d = fresh()
+    await seed(d)
+    const f = structuredClone(await exportBackup(d, NOW))
+    const settings = f.meta.find((m) => m.key === 'settings')!
+    settings.value = { newPerDay: 7, enabledKinds: 'recall', selectedDeckIds: 5, dayStartsAt: 'x', theme: 'dark', junk: 1 }
+    f.meta.push({ key: 'extraNew:2026-12-11', value: '5' })
+    await restoreBackup(d, validateBackup(JSON.stringify(f)))
+
+    expect(await getMeta(d, 'settings')).toEqual({ newPerDay: 7, theme: 'dark' })
+    expect(await getMeta(d, 'extraNew:2026-12-11')).toBeUndefined()
+    expect(await getMeta(d, 'extraNew:2026-12-10')).toBe(5)
+    const s = await getSettings(d)
+    expect(s).toMatchObject({ newPerDay: 7, theme: 'dark', enabledKinds: ['recognize', 'recall'], selectedDeckIds: [], dayStartsAt: 4 })
+    const { counts } = await loadQueue(d, { deckIds: s.selectedDeckIds, direction: s.cardDirection, now: NOW })
+    expect(counts.new + counts.learning + counts.review).toBeGreaterThan(0)
   })
 })
 

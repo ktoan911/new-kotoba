@@ -3,6 +3,8 @@ import Button from './Button'
 
 interface Props {
   children: ReactNode
+  /** Shown instead of the plain message (the root boundary offers ways to recover the data). */
+  fallback?: ReactNode
 }
 
 interface State {
@@ -19,6 +21,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.fallback !== undefined) return this.props.fallback
     return (
       <div className="error-state" role="alert">
         <p>Đã có lỗi xảy ra. Hãy tải lại trang.</p>

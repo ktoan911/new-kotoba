@@ -42,8 +42,26 @@ export function countDue(): Promise<number> {
     .then(({ counts }) => counts.new + counts.learning + counts.review)
 }
 
+/** Last count the badge showed, kept when a later count fails. */
+let lastDueCount = 0
+
+/**
+ * `countDue` that never rejects: the badge lives in the layout, above every route's error boundary, so a
+ * failed count (a transient IndexedDB error, or data the queue cannot handle) must not take the whole app
+ * down. It keeps showing the last count instead; the next DB change or minute tick tries again.
+ */
+export function countDueSafe(): Promise<number> {
+  return countDue().then(
+    (n) => (lastDueCount = n),
+    (e: unknown) => {
+      console.warn('Kotoba: không đếm được số thẻ cần học', e)
+      return lastDueCount
+    },
+  )
+}
+
 /** Cards left today in the user's selected decks and direction: New + Learning + Review, as Học shows. */
 export function useDueCount(): number {
   const tick = useMinuteTick()
-  return useLiveQuery(countDue, [tick], 0)
+  return useLiveQuery(countDueSafe, [tick], 0)
 }

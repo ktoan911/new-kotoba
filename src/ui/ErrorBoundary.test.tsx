@@ -23,6 +23,16 @@ describe('ErrorBoundary', () => {
     expect(screen.queryByText(/foo\.tsx/)).not.toBeInTheDocument()
   })
 
+  it('dùng fallback riêng nếu có', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(
+      <ErrorBoundary fallback={<p>Màn hình khôi phục</p>}>
+        <Boom />
+      </ErrorBoundary>,
+    )
+    expect(screen.getByText('Màn hình khôi phục')).toBeInTheDocument()
+  })
+
   it('hiện nội dung con khi không có lỗi', () => {
     render(
       <ErrorBoundary>

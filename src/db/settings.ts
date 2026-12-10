@@ -1,5 +1,5 @@
 import type { KotobaDB } from './db'
-import type { Settings } from './types'
+import type { CardKind, Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 10,
@@ -35,13 +35,62 @@ export async function setMeta(d: KotobaDB, key: string, value: unknown): Promise
   await d.meta.put({ key, value })
 }
 
-/** Settings from the stored `meta['settings']` value, defaults filling missing fields (a fresh copy). */
-export function withDefaults(stored: Partial<Settings> | undefined): Settings {
-  return structuredClone({ ...DEFAULT_SETTINGS, ...stored })
+const CARD_KINDS: ReadonlySet<string> = new Set<CardKind>(['recognize', 'recall', 'reading', 'cloze', 'listen', 'kanjiReadings'])
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
+const oneOf =
+  <T extends string>(...values: T[]) =>
+  (v: unknown): v is T =>
+    values.includes(v as T)
+
+/** What a stored value must look like for each field; anything else falls back to the default. */
+const FIELD_CHECKS: { [K in keyof Settings]: (v: unknown) => boolean } = {
+  newPerDay: (v) => isNumber(v) && v >= 0,
+  maxReviewsPerDay: (v) => isNumber(v) && v >= 0,
+  desiredRetention: (v) => isNumber(v) && v > 0 && v < 1,
+  learningSteps: isStringArray,
+  relearningSteps: isStringArray,
+  dayStartsAt: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23,
+  enabledKinds: (v) => isStringArray(v) && v.length > 0 && v.every((k) => CARD_KINDS.has(k)),
+  reminderTime: (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v),
+  autoPlayAudio: (v) => typeof v === 'boolean',
+  showHanviet: (v) => typeof v === 'boolean',
+  furiganaMode: oneOf('auto', 'always', 'never'),
+  minDailyGoal: (v) => isNumber(v) && v >= 0,
+  streakFreezesPerWeek: (v) => isNumber(v) && v >= 0,
+  theme: oneOf('auto', 'light', 'dark'),
+  maximumInterval: (v) => isNumber(v) && v >= 1,
+  enableFuzz: (v) => typeof v === 'boolean',
+  speechRate: (v) => isNumber(v) && v > 0,
+  leechAutoSuspend: (v) => typeof v === 'boolean',
+  studyMode: oneOf('flip', 'type'),
+  cardDirection: oneOf('ja-vi', 'vi-ja', 'mixed'),
+  selectedDeckIds: isStringArray,
+  notificationsEnabled: (v) => typeof v === 'boolean',
+}
+
+/**
+ * The well-formed known fields of a stored settings value. The row comes from IndexedDB or a restored
+ * backup file, so it is never trusted: a wrong type would break the queue on every load.
+ */
+export function sanitizeSettings(value: unknown): Partial<Settings> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  const raw = value as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const [key, check] of Object.entries(FIELD_CHECKS)) {
+    if (Object.hasOwn(raw, key) && check(raw[key])) out[key] = raw[key]
+  }
+  return out as Partial<Settings>
+}
+
+/** Settings from the stored `meta['settings']` value, defaults filling missing or malformed fields (a fresh copy). */
+export function withDefaults(stored: unknown): Settings {
+  return structuredClone({ ...DEFAULT_SETTINGS, ...sanitizeSettings(stored) })
 }
 
 export async function getSettings(d: KotobaDB): Promise<Settings> {
-  return withDefaults(await getMeta<Partial<Settings>>(d, 'settings'))
+  return withDefaults(await getMeta<unknown>(d, 'settings'))
 }
 
 export type SettingsPatch = Partial<Settings> | ((current: Settings) => Partial<Settings>)

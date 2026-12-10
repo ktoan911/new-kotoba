@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION, type KotobaDB } from './db'
+import { sanitizeSettings } from './settings'
 import { clearUndo } from './study'
 import type { Card, ConfusionPair, Deck, KanjiNote, MetaRow, Note, ReviewLog } from './types'
 
@@ -19,18 +20,73 @@ export interface BackupFile {
 const DAY_MS = 86_400_000
 const REMINDER_AFTER_DAYS = 14
 
-/** Every table with the field(s) that every row must carry (shallow sanity check only). */
-const TABLE_KEYS = {
-  decks: ['id'],
-  notes: ['id'],
-  cards: ['id'],
-  reviewLogs: ['id'],
-  kanjiNotes: ['char'],
-  confusionPairs: ['a', 'b'],
-  meta: ['key'],
-} as const
-type TableName = keyof typeof TABLE_KEYS
-const TABLE_NAMES = Object.keys(TABLE_KEYS) as TableName[]
+type Row = Record<string, unknown>
+
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
+const isObj = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+const optStr = (v: unknown) => v === undefined || isStr(v)
+const optNum = (v: unknown) => v === undefined || isNum(v)
+const strArray = (v: unknown) => Array.isArray(v) && v.every(isStr)
+const isState = (v: unknown) => v === 0 || v === 1 || v === 2 || v === 3
+const isRating = (v: unknown) => v === 1 || v === 2 || v === 3 || v === 4
+
+const CARD_KINDS = new Set(['recognize', 'recall', 'reading', 'cloze', 'listen', 'kanjiReadings'])
+const FSRS_NUMBERS = ['due', 'stability', 'difficulty', 'scheduled_days', 'learning_steps', 'reps', 'lapses']
+const NOTE_OPTIONAL_STRINGS = ['readingDotted', 'hanviet', 'pos', 'mnemonic', 'soundAlike', 'image']
+
+const isFsrsCard = (f: unknown) =>
+  isObj(f) && FSRS_NUMBERS.every((k) => isNum(f[k])) && isState(f.state) && optNum(f.last_review)
+const isExample = (e: unknown) => isObj(e) && isStr(e.jp) && optStr(e.reading) && optStr(e.vi)
+
+/**
+ * Per table, what every row must look like: the fields the app reads without checking (the queue, the
+ * statistics, the word list). A row that fails would break those screens after the restore.
+ */
+const ROW_CHECKS = {
+  decks: (r: Row) => isStr(r.id) && isStr(r.name) && optStr(r.parentId) && optNum(r.newPerDay) && isBool(r.archived) && isNum(r.createdAt),
+  notes: (r: Row) =>
+    isStr(r.id) &&
+    isStr(r.deckId) &&
+    isStr(r.word) &&
+    isStr(r.reading) &&
+    isStr(r.meaning) &&
+    strArray(r.tags) &&
+    Array.isArray(r.examples) &&
+    r.examples.every(isExample) &&
+    isNum(r.createdAt) &&
+    isNum(r.updatedAt) &&
+    NOTE_OPTIONAL_STRINGS.every((k) => optStr(r[k])) &&
+    (r.jlpt === undefined || ['N5', 'N4', 'N3', 'N2', 'N1'].includes(r.jlpt as string)) &&
+    (r.pitch === undefined || (Array.isArray(r.pitch) && r.pitch.every(isNum))),
+  cards: (r: Row) =>
+    isStr(r.id) &&
+    isStr(r.noteId) &&
+    CARD_KINDS.has(r.kind as string) &&
+    isFsrsCard(r.fsrs) &&
+    isBool(r.suspended) &&
+    optNum(r.buriedUntil) &&
+    optNum(r.unlockedAt),
+  reviewLogs: (r: Row) =>
+    isStr(r.id) &&
+    isStr(r.cardId) &&
+    isStr(r.deckId) &&
+    isRating(r.rating) &&
+    isNum(r.reviewedAt) &&
+    isNum(r.durationMs) &&
+    (r.mode === 'srs' || r.mode === 'practice') &&
+    isObj(r.fsrsLog) &&
+    isState(r.fsrsLog.state) &&
+    (r.newNote === undefined || isBool(r.newNote)) &&
+    optStr(r.typedAnswer),
+  kanjiNotes: (r: Row) => isStr(r.char) && optStr(r.keyword) && optStr(r.story) && (r.readings === undefined || strArray(r.readings)),
+  confusionPairs: (r: Row) => isStr(r.a) && isStr(r.b) && isNum(r.count) && isNum(r.lastAt),
+  meta: (r: Row) => isStr(r.key),
+} satisfies Record<string, (r: Row) => boolean>
+type TableName = keyof typeof ROW_CHECKS
+/** The tables of a backup, in the order they are written. Must name every table of the database. */
+export const TABLE_NAMES = Object.keys(ROW_CHECKS) as TableName[]
 
 const NOT_BACKUP = 'Đây không phải file sao lưu của Kotoba'
 
@@ -53,7 +109,7 @@ export async function exportBackup(d: KotobaDB, now = Date.now()): Promise<Backu
   return file
 }
 
-/** Checks structure and version only; throws a Vietnamese `Error`. Never touches the DB. */
+/** Checks structure, version and every row's shape; throws a Vietnamese `Error`. Never touches the DB. */
 export function validateBackup(raw: unknown): BackupFile {
   let data = raw
   if (typeof raw === 'string') {
@@ -72,22 +128,34 @@ export function validateBackup(raw: unknown): BackupFile {
   }
   for (const table of TABLE_NAMES) {
     const rows = f[table]
-    const ok =
-      Array.isArray(rows) &&
-      rows.every(
-        (r) =>
-          typeof r === 'object' &&
-          r !== null &&
-          TABLE_KEYS[table].every((k) => (r as Record<string, unknown>)[k] !== undefined),
-      )
-    if (!ok) throw new Error(`File sao lưu thiếu dữ liệu: ${table}`)
+    if (!Array.isArray(rows)) throw new Error(`File sao lưu thiếu dữ liệu: ${table}`)
+    const check: (r: Row) => boolean = ROW_CHECKS[table]
+    const bad = rows.findIndex((r) => !isObj(r) || !check(r))
+    if (bad >= 0) throw new Error(`File sao lưu thiếu dữ liệu: ${table} (mục ${bad + 1})`)
   }
   // Older schema versions would be migrated in memory here; only version 1 exists so far.
   return f as unknown as BackupFile
 }
 
-/** Replaces all data in one transaction: any failure rolls back and the old data stays. */
+/**
+ * Meta rows as they will be stored: the settings value keeps only well-formed known fields, and a
+ * per-day "+5 từ mới" counter that is not a number is dropped (the queue adds it to the limits).
+ */
+export function sanitizeMeta(rows: MetaRow[]): MetaRow[] {
+  return rows.flatMap((row) => {
+    if (row.key === 'settings') return [{ key: row.key, value: sanitizeSettings(row.value) }]
+    if (row.key.startsWith('extraNew:') && !isNum(row.value)) return []
+    return [row]
+  })
+}
+
+/**
+ * Replaces all data in one transaction: any failure rolls back and the old data stays. The file is
+ * validated again first, so nothing is written when a row is malformed, whoever the caller is.
+ */
 export async function restoreBackup(d: KotobaDB, file: BackupFile): Promise<void> {
+  validateBackup(file)
+  const meta = sanitizeMeta(file.meta)
   await d.transaction('rw', d.tables, async () => {
     await Promise.all(d.tables.map((t) => t.clear()))
     await d.decks.bulkAdd(file.decks)
@@ -96,9 +164,9 @@ export async function restoreBackup(d: KotobaDB, file: BackupFile): Promise<void
     await d.reviewLogs.bulkAdd(file.reviewLogs)
     await d.kanjiNotes.bulkAdd(file.kanjiNotes)
     await d.confusionPairs.bulkAdd(file.confusionPairs)
-    await d.meta.bulkAdd(file.meta)
+    await d.meta.bulkAdd(meta)
     // The file holds the stamp of the backup before it (or none); restoring it counts as being backed up as of its own export.
-    const stamp = file.meta.find((m) => m.key === 'lastBackupAt')?.value
+    const stamp = meta.find((m) => m.key === 'lastBackupAt')?.value
     const previous = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : 0
     await d.meta.put({ key: 'lastBackupAt', value: Math.max(previous, file.exportedAt) })
   })
