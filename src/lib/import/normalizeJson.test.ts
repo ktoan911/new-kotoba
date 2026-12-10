@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeJson, normalizeRecord, stripBom } from './normalizeJson';
+import { canonicalField, normalizeJson, normalizeRecord, stripBom } from './normalizeJson';
 import { recomputeStatus } from './types';
 
 const SAMPLE = `[
@@ -162,6 +162,16 @@ describe('normalizeJson', () => {
     const r = normalizeRecord({ kind: 'kanjiReadings', word: '', readings: ['だ.く'] }, 1);
     expect(r.status).toBe('error');
     expect(r.warnings.map((w) => w.code)).toEqual(['block-no-kanji']);
+  });
+});
+
+describe('canonicalField', () => {
+  it('knows aliases and ignores inherited object members', () => {
+    expect(canonicalField(' Kanji ')).toBe('word');
+    expect(canonicalField('nghĩa')).toBe('meaning');
+    for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(canonicalField(key)).toBeUndefined();
+    }
   });
 });
 

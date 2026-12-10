@@ -33,7 +33,9 @@ const ALIASES: Record<string, string> = {
 
 /** Tên trường chuẩn của một khóa JSON/cột CSV, hoặc undefined nếu không nhận ra. */
 export function canonicalField(key: string): string | undefined {
-  return ALIASES[key.normalize('NFKC').trim().toLowerCase()];
+  const k = key.normalize('NFKC').trim().toLowerCase();
+  // Own keys only: `constructor` or `__proto__` in an untrusted file must not reach Object.prototype.
+  return Object.hasOwn(ALIASES, k) ? ALIASES[k] : undefined;
 }
 
 /**

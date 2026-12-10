@@ -31,6 +31,17 @@ describe('recomputeStatus', () => {
     expect(r.warnings).toEqual([]);
   });
 
+  it('a readings block with no reading is an error, not a warning', () => {
+    const empty = recomputeStatus(base({ kind: 'kanjiReadings', word: '抱', reading: '', meaning: '' }));
+    expect(empty.status).toBe('error');
+    expect(empty.warnings.map((x) => x.code)).toEqual(['block-no-readings']);
+    const counted = recomputeStatus(
+      base({ kind: 'kanjiReadings', word: '抱', reading: ' 、 ', meaning: '', expectedCount: 2 }),
+    );
+    expect(counted.status).toBe('error');
+    expect(counted.warnings.map((x) => x.code)).toEqual(['block-no-readings']);
+  });
+
   it('clears a reading warning once the user fixes the reading', () => {
     const bad = normalizeRecord({ word: '猫', reading: 'abc!', meaning: 'mèo' }, 3);
     expect(bad.status).toBe('warning');

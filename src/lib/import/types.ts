@@ -105,7 +105,8 @@ registerValidator({
       }
       return [];
     }
-    return it.word.trim() !== '' ? [w(it, 'missing-reading', 'chưa có cách đọc')] : [];
+    // A readings block without readings is the `block-no-readings` error instead.
+    return it.kind === 'word' && it.word.trim() !== '' ? [w(it, 'missing-reading', 'chưa có cách đọc')] : [];
   },
 });
 
@@ -150,8 +151,8 @@ function savedReadings(it: ImportItem): string[] {
 
 // Khối cách đọc (văn bản tự do hoặc bản ghi JSON `kind: "kanjiReadings"`).
 registerValidator({
-  codes: ['block-no-kanji', 'block-missing-readings'],
-  errorCodes: ['block-no-kanji'],
+  codes: ['block-no-kanji', 'block-no-readings', 'block-missing-readings'],
+  errorCodes: ['block-no-kanji', 'block-no-readings'],
   run: (it) => {
     if (it.kind !== 'kanjiReadings') return [];
     const out: ImportWarning[] = [];
@@ -162,7 +163,10 @@ registerValidator({
       out.push(w(it, 'block-no-kanji', 'khối cách đọc chỉ gắn với đúng một chữ Hán'));
     }
     const n = savedReadings(it).length;
-    if (it.expectedCount !== undefined && n < it.expectedCount) {
+    // Without a reading the card could never be answered.
+    if (n === 0) {
+      out.push(w(it, 'block-no-readings', 'khối cách đọc chưa có cách đọc nào, hãy gõ vào ô Cách đọc'));
+    } else if (it.expectedCount !== undefined && n < it.expectedCount) {
       out.push(w(it, 'block-missing-readings', `ghi chú nói ${it.expectedCount} cách đọc nhưng chỉ có ${n}`));
     }
     return out;
