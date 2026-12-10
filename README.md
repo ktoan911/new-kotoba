@@ -2,9 +2,9 @@
 
 Ứng dụng web học từ vựng tiếng Nhật theo lặp lại ngắt quãng, cho người Việt, chạy hoàn toàn trong trình duyệt.
 
-- Nạp từ của bạn bằng JSON, CSV hoặc văn bản tự do (định dạng ghi chép quen thuộc như `予防,よぼう Phòng ngừa DƯ PHÒNG`), xem trước và sửa trước khi ghi.
-- Học mỗi ngày 5–15 phút với lịch ôn FSRS (ts-fsrs): thẻ Nhận ra (Nhật → Việt), Nhớ ra (Việt → Nhật) và thẻ cách đọc của chữ Hán; lật thẻ; hoàn tác nhiều lần; phím tắt.
-- Kho từ nhiều tập (tập con "N3 › Bài 5"), bảng từ lọc/sắp xếp/thao tác hàng loạt, form sửa từ có ảnh minh họa.
+- Thẻ hai mặt (mặt trước, mặt sau) như Quizlet: dán văn bản hoặc chọn tệp `.txt/.csv/.tsv`, chọn dấu ngăn giữa hai mặt và giữa các thẻ, xem trước rồi nhập.
+- Học mỗi ngày 5–15 phút với lịch ôn FSRS (ts-fsrs): lật thẻ, chấm "Chưa thuộc" / "Đã thuộc", hoàn tác nhiều lần, phím tắt.
+- Kho từ nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, xuất tập ra `.tsv`.
 - Thống kê cơ bản, sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
@@ -57,17 +57,16 @@ src/
                      decks, importService, backup, settings, statsService
   lib/               logic thuần, không import Dexie/React/db (có Vitest cạnh từng file)
     srs/             fsrs.ts (bọc ts-fsrs), day.ts (mốc 4:00), queue.ts (hàng đợi, giới hạn), format.ts
-    kana/            chuẩn hóa đáp án (romaji → kana), nhận dạng kana/kanji, so nghĩa tiếng Việt
-    import/          detectFormat, normalizeJson, parseCsv, parseFreeText, plan (kế hoạch ghi, xử lý trùng)
-    export/          xuất tập ra JSON và văn bản tự do
-    ics.ts, stats.ts, providers.ts (§10), speech.ts, image.ts, format.ts, ids.ts …
+    flashImport/     split (tách thẻ, đoán dấu ngăn), plan (Mới/Cập nhật/Trùng/Thiếu mặt), tsv (xuất tập)
+    ics.ts, stats.ts, providers.ts (§10), speech.ts, decks.ts, format.ts, ids.ts …
+  data/              n5.tsv (bộ mẫu 15 thẻ, đóng gói vào mã bằng `?raw`)
   features/          màn hình: study, deck, import, stats, settings, backup, about, layout
   hooks/             useLiveQuery (truy vấn sống Dexie, huy hiệu số thẻ), useHasVoice
-  ui/                Dialog, Toast, Button, Banner, Chart (SVG), CharGrid (ô genkō yōshi), ErrorBoundary
+  ui/                Dialog, Toast, Button, Banner, Chart (SVG), ErrorBoundary
   pwa/               đăng ký service worker, thông báo cục bộ, nhận dạng iOS, kiểm tra header hosting
   styles/            tokens.css (màu, theme sáng/tối), base.css, forms.css, fonts.ts
 scripts/             size.mjs (ngân sách JS), sizeLib.mjs
-public/              samples/ (sample-2.json, sample-n5.json, sample-freetext.txt), icons/, splash/,
+public/              icons/, splash/,
                      _headers, robots.txt
 e2e/                 Playwright: study, import, layout (360 px), offline
 .github/workflows/   ci.yml
@@ -77,61 +76,34 @@ docs/                yêu cầu gốc và thiết kế giai đoạn 1
 
 ## Định dạng nhập
 
-Vào **Cài đặt → Nhập từ** (hoặc `#/import`): dán văn bản hay chọn file `.txt`, `.csv`, `.json`; app tự nhận ra định dạng. Bước 2 chọn "Tạo tập mới" hoặc "Thêm vào tập có sẵn"; bước 3 xem trước, sửa từng ô, chọn cách xử lý từ trùng; bước 4 ghi. Khóa chống trùng là `từ + cách đọc` (khối cách đọc trùng theo chữ Hán). Từ đã có thì mặc định "Cập nhật nội dung, giữ tiến độ".
+Vào **Cài đặt → Nhập thẻ** (hoặc `#/import`): dán văn bản, hoặc chọn tệp `.txt`, `.csv`, `.tsv` (UTF-8), hoặc bấm **Dùng bộ mẫu N5** (15 thẻ, vào tập "Mẫu N5"). Mỗi thẻ có hai mặt:
 
-**JSON**: một mảng, hoặc `{"deck": "N3 › Bài 5", "words": [...]}`. Chỉ `word` và `meaning` bắt buộc; nhận cả tên trường thay thế (`kanji`, `kana`/`hiragana`/`furigana`, `vi`/`nghia`, `han_viet`/`hv`, `type`, `example` + `example_vi`, `tags` dạng chuỗi có dấu phẩy, `jlpt` dạng số). `reading` viết romaji tự đổi sang hiragana.
-
-```json
-[
-  {
-    "word": "勉強",
-    "reading": "べんきょう",
-    "meaning": "học tập, sự học",
-    "hanviet": "MIỄN CƯỜNG",
-    "pos": "danh từ, động từ する",
-    "jlpt": "N5",
-    "tags": ["bài 1"],
-    "examples": [{ "jp": "毎日日本語を勉強します。", "vi": "Mỗi ngày tôi học tiếng Nhật." }],
-    "mnemonic": "Gắng (miễn) sức (cường) thì mới học được"
-  },
-  { "word": "ありがとう", "meaning": "cảm ơn" },
-  { "kind": "kanjiReadings", "word": "抱", "readings": ["かか.える", "だ.く"] }
-]
-```
-
-JSON hỏng thì báo lỗi và không ghi gì; mục thiếu `word` hoặc `meaning` bị bỏ qua và được báo kèm số thứ tự. File sao lưu của Kotoba dán hoặc chọn ở đây sẽ mở hộp thoại khôi phục.
-
-**CSV**: dòng đầu là tiêu đề, tên cột như tên trường JSON (kể cả tên thay thế), ngăn bằng `,`, `;` hoặc tab, ngoặc kép kiểu RFC 4180. File không có dòng tiêu đề nhận ra được (thiếu cột `word`/`kanji`) thì báo lỗi và gợi ý dùng văn bản tự do.
-
-```csv
-word,reading,meaning,hanviet,jlpt,tags
-学校,がっこう,trường học,HỌC HIỆU,5,"bài 2, nơi chốn"
-先生,sensei,giáo viên,TIÊN SINH,N5,bài 2
-```
-
-**Văn bản tự do** (§4): mỗi dòng một từ. Từ là phần trước dấu ngăn đầu tiên (`,` `、` tab `_` hoặc khoảng trắng); cách đọc là phần kana kế tiếp (dấu `.` đánh dấu okurigana, được giữ để hiển thị); Hán Việt là các âm tiết VIẾT HOA liền nhau ở bất kỳ đâu; còn lại là nghĩa. Dòng trống và dòng bắt đầu bằng `#` bị bỏ qua. Các dòng chỉ có kana liền nhau là **khối cách đọc** của chữ Hán đứng riêng ở dòng ngay trước (tạo thẻ "Chữ này có những cách đọc nào?"); không có chữ Hán thì dòng đó báo lỗi để bạn gõ chữ vào ô Từ.
+- **Giữa mặt trước và mặt sau**: Tab, dấu phẩy, gạch ngang ` - ` (có dấu cách hai bên) hoặc dấu tùy chỉnh. App tự đoán theo văn bản cho tới khi bạn chọn. Chỉ dấu ngăn **đầu tiên** của mỗi thẻ tách hai mặt; phần sau đó (kể cả dấu phẩy khác) thuộc mặt sau.
+- **Giữa các thẻ**: xuống dòng, chấm phẩy hoặc dấu tùy chỉnh.
+- **Đổi mặt trước/sau** khi văn bản ghi nghĩa trước, chữ Nhật sau.
+- Ô có ngoặc kép kiểu RFC 4180 (`"…"`, `""` là một dấu ngoặc) giữ được Tab, xuống dòng và dấu ngăn bên trong, như tệp Quizlet, Anki hay bảng tính xuất ra.
 
 ```
-抱
-かか.える
-だ.く
-( 2 cách đọc )
-さんれつ,tham dự, tham gia
-予防,よぼう Phòng ngừa,đề phòng DƯ PHÒNG
-守衛,しゅせい THỦ VỆ bảo vệ
-粗末,そまつ _ Sự hèn mọn; thô sơ, sơ sài ( đồ ăn ) _ THÔ MẠT
-# dòng ghi chú
+学生	がくせい · học sinh, sinh viên
+先生 - せんせい · giáo viên
+"毎日
+まいにち"	"mỗi ngày
+(xuống dòng trong một mặt)"
 ```
 
-Có sẵn để thử: `public/samples/sample-2.json`, `public/samples/sample-freetext.txt` (tải ở bước 1) và nút **Dùng bộ mẫu N5** (15 từ, vào tập "Mẫu N5"). Kiểm tra chéo với từ điển (gợi ý 抱, 参列, しゅえい, điền Hán Việt) có ở giai đoạn 2.
+Xem trước ghi rõ từng thẻ: **Mới**, **Cập nhật** (cùng mặt trước, mặt sau khác: thay mặt sau, giữ tiến độ học), **Trùng** (giống hệt, bỏ qua) và **Thiếu mặt** (bỏ qua, có số dòng). Khóa chống trùng là mặt trước trong tập đích, so sau khi chuẩn hóa (NFC, bỏ khoảng trắng thừa). Nhập vào tập có sẵn (`?deck=<id>` chọn sẵn tập đó) hoặc tập mới; mọi thẻ ghi trong một giao dịch, lỗi giữa chừng thì không ghi gì.
+
+Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trước, Tab, mặt sau, ngoặc kép khi cần; nhập lại được y nguyên. Tệp sao lưu (`.json`) khôi phục ở Cài đặt → Khôi phục, không ở trang nhập.
 
 ## Dữ liệu và sao lưu
 
 - **Mọi dữ liệu nằm trong trình duyệt này** (IndexedDB), không gửi lên máy chủ nào. Trình duyệt khác, máy khác, chế độ ẩn danh hay app đã cài trên iPhone đều có kho riêng.
 - Xóa dữ liệu trang web của trình duyệt (hoặc iOS dọn bộ nhớ của trang lâu không mở) là **mất hết**. App xin `navigator.storage.persist()` sau lần nhập đầu tiên, nhưng đó không phải bảo đảm.
-- **Hãy sao lưu thường xuyên**: Cài đặt → Sao lưu tải về file JSON chứa mọi tập, từ, thẻ, lịch sử ôn, câu chuyện chữ Hán và cài đặt. App nhắc khi đã hơn 14 ngày chưa sao lưu.
+- **Hãy sao lưu thường xuyên**: Cài đặt → Sao lưu tải về file JSON (định dạng 2) chứa mọi tập, thẻ, lịch ôn, lịch sử ôn và cài đặt. App nhắc khi đã hơn 14 ngày chưa sao lưu. File sao lưu giai đoạn 1 (định dạng 1) vẫn khôi phục được: app chuyển sang thẻ hai mặt giống như khi nâng cấp kho dữ liệu.
 - **Khôi phục thay toàn bộ dữ liệu hiện tại** bằng nội dung file (không trộn). App kiểm tra file trước; file sai cấu trúc thì không đổi gì. Muốn chuyển dữ liệu sang máy/trình duyệt khác: sao lưu ở máy cũ, khôi phục ở máy mới.
-- Muốn chia sẻ một tập cho người khác (không kèm tiến độ): Kho từ → menu của tập → Xuất JSON hoặc văn bản tự do.
+- Muốn chia sẻ một tập cho người khác (không kèm tiến độ): Kho từ → menu của tập → Xuất (.tsv).
+- **Nâng cấp lên thẻ hai mặt (kho dữ liệu phiên bản 3).** Lần đầu mở bản giai đoạn 1.5, app tự chuyển dữ liệu cũ, không mất tiến độ: mặt trước là từ; mặt sau là các dòng cách đọc (bỏ nếu giống từ), Hán Việt, nghĩa, câu ví dụ `câu (cách đọc) — nghĩa`, `Mẹo: …`, `Âm giống: …`; `jlpt` thành nhãn (vd `N5`); ảnh cũ giữ và hiện dưới mặt sau. Mỗi từ giữ **một** thẻ: thẻ Nhận ra nếu đã ôn, không thì thẻ đã ôn nhiều nhất; lịch sử ôn của các thẻ bỏ đi chuyển sang thẻ được giữ. Câu chuyện chữ Hán và cặp từ dễ nhầm bị bỏ.
+- **Cảnh báo khi quay lại bản cũ:** sau khi đã mở bản giai đoạn 1.5 (kho dữ liệu phiên bản 3), quay Vercel về bản giai đoạn 1 sẽ **không mở được dữ liệu** (trình duyệt không cho mở kho mới hơn bằng mã cũ). Muốn quay lại thì triển khai lại bản 1.5 (dữ liệu vẫn còn nguyên), đừng xóa dữ liệu trang. Nên sao lưu trước khi cập nhật.
 
 ## Đưa lên mạng (Vercel)
 
@@ -181,8 +153,8 @@ Mỗi dòng là một tiêu chí của `docs/requirements.md` §11, kèm bài te
 
 | # | Tiêu chí | Kiểm chứng | Trạng thái |
 |---|---|---|---|
-| 1 | Nhập file mẫu 2 từ thì tạo 2 từ; nhập lại đúng file đó thì 0 từ mới, 2 từ cập nhật, tiến độ giữ nguyên | `src/db/importService.test.ts` › "reimport keeps progress"; `src/features/import/ImportPage.test.tsx` › "?deck=<id> picks that deck; importing the same 2 words again updates both and keeps progress" | Đạt |
-| 2 | JSON hỏng thì báo rõ lỗi và không ghi gì; mục thiếu word hoặc meaning bị bỏ qua và có báo số thứ tự | `src/lib/import/normalizeJson.test.ts` › "reports broken JSON in Vietnamese without items", "reports missing word with index (§11: skipped, numbered)", "reports missing meaning with index"; `src/db/importService.test.ts` › "broken json writes nothing"; `ImportPage.test.tsx` › "a broken JSON paste shows the error and does not reach step 2" | Đạt |
+| 1 | Nhập file mẫu 2 từ thì tạo 2 từ; nhập lại đúng file đó thì 0 từ mới, 2 từ cập nhật, tiến độ giữ nguyên | (giai đoạn 1.5: nhập thẻ hai mặt) `src/db/importService.test.ts` › "adds new rows with one card each, updates the back of an update row and keeps its progress, skips the rest", "exports the deck tree oldest first, and the file imports back as all duplicates"; `src/features/import/ImportPage.test.tsx` › "shows each status in the preview, then imports the new and updated cards and keeps progress"; e2e `import.spec.ts` | Đạt |
+| 2 | JSON hỏng thì báo rõ lỗi và không ghi gì; mục thiếu word hoặc meaning bị bỏ qua và có báo số thứ tự | (giai đoạn 1.5: không còn nhập JSON) thẻ thiếu một mặt hiện "Thiếu mặt" kèm số dòng và bị bỏ qua: `src/lib/flashImport/plan.test.ts`, `ImportPage.test.tsx` › "shows each status in the preview, …"; ghi lỗi giữa chừng thì không ghi gì: `importService.test.ts` › "writes nothing when a row to update no longer exists, or the deck is gone" | Đạt |
 | 3 | Thẻ mới chấm Quên quay lại sau khoảng 1 phút; chấm Dễ thì không ra lại trong ngày | `src/lib/srs/fsrs.test.ts` › "new card graded Again returns in about 1 minute", "new card graded Easy does not return the same study day"; `src/db/study.test.ts` › "again returns in ~1 minute", "easy not again today" | Đạt |
 | 4 | Giới hạn từ mới mỗi ngày được tôn trọng, và đặt lại đúng lúc 4:00 sáng | `src/lib/srs/queue.test.ts` › "respects new limit", "resets at 4:00"; `src/db/study.test.ts` › "daily new limit" (03:59 / 04:00); `src/features/study/StudyPage.test.tsx` › "phiên mở qua 4:00 sáng tính giới hạn từ mới theo ngày mới mà không cần tải lại" | Đạt |
 | 5 | Hoàn tác 3 lần liên tiếp khôi phục đúng trạng thái thẻ, log và bộ đếm | `src/db/study.test.ts` › "undo three times"; e2e `study.spec.ts` (phím U trả lại thẻ, số Mới và huy hiệu) | Đạt |
@@ -191,10 +163,10 @@ Mỗi dòng là một tiêu chí của `docs/requirements.md` §11, kèm bài te
 | 8 | Chia động từ đúng mọi dạng cho 16 từ mẫu | — | Giai đoạn 4 |
 | 9a | Sau lần tải đầu, tắt mạng vẫn học được | e2e `offline.spec.ts` › "sau lần tải đầu, tắt mạng rồi tải lại vẫn thấy thẻ và chấm được" (service worker, `context.setOffline(true)`, tải lại, chấm) | Đạt |
 | 9b | … và tra được các phần từ điển đã cache | — (chưa có từ điển) | Giai đoạn 2 |
-| 10 | Xuất sao lưu, xóa toàn bộ, nhập lại: mọi từ, thẻ, log, cài đặt và câu chuyện kanji giống hệt | `src/db/backup.test.ts` › "export -> wipe -> restore gives identical tables" (so sánh sâu mọi bảng, gồm `kanjiNotes` và `meta`) | Đạt |
+| 10 | Xuất sao lưu, xóa toàn bộ, nhập lại: mọi từ, thẻ, log, cài đặt và câu chuyện kanji giống hệt | `src/db/backup.test.ts` › "export -> wipe -> restore gives identical tables" (so sánh sâu mọi bảng, gồm `meta` và ảnh cũ). Giai đoạn 1.5 bỏ câu chuyện kanji; file sao lưu cũ: "restoring a format-1 file gives the same data as upgrading a phase-1 database" | Đạt |
 | 11a | Màn hình 360 px không tràn ngang | e2e `layout.spec.ts` › "360×740: không route nào tràn ngang khi có dữ liệu mẫu" (`/`, `/decks`, `/import`, `/stats`, `/settings`, `/about`, `/notes/new`, `/decks/:id` và mặt sau thẻ, đo sau khi dữ liệu đã hiện, không phải lúc "Đang tải…"; kèm dải gợi ý cài iOS) | Đạt |
 | 11b | Lighthouse từ 90 điểm | Kiểm tra tay, đã chạy trong container (xem "Lighthouse" bên dưới): di động 98 / 100 / 100 / 100 (Hiệu năng / Trợ năng / Thực hành tốt / SEO). Trên địa chỉ Vercel thật và điện thoại thật: chờ kiểm tra tay mục 7 | Đạt trên `vite preview` (đã đo, điểm ghi bên dưới); địa chỉ thật chờ kiểm tra tay (mục 7) |
-| 11c | Dùng được toàn bộ bằng bàn phím | e2e `study.spec.ts` › học 3 thẻ chỉ bằng Tab/Enter/Space/3/U; `StudyPage.test.tsx` (phím tắt, focus sau khi chấm); `src/ui/Dialog.test.tsx` (Esc, giữ Tab trong hộp thoại). Các màn còn lại (Nhập, Kho từ, form từ, Cài đặt, Thống kê) chưa có test bàn phím: chờ kiểm tra tay mục 8 bên dưới | Một phần: luồng học Đạt; các màn khác chờ kiểm tra tay (mục 8) |
+| 11c | Dùng được toàn bộ bằng bàn phím | e2e `study.spec.ts` › học 3 thẻ chỉ bằng Tab/Enter/Space/2/U; `StudyPage.test.tsx` (phím tắt, focus sau khi chấm); `src/ui/Dialog.test.tsx` (Esc, giữ Tab trong hộp thoại). Các màn còn lại (Nhập, Kho từ, form từ, Cài đặt, Thống kê) chưa có test bàn phím: chờ kiểm tra tay mục 8 bên dưới | Một phần: luồng học Đạt; các màn khác chờ kiểm tra tay (mục 8) |
 | 12 | Trang Giới thiệu liệt kê đủ nguồn và giấy phép ở mục 8 | `src/features/about/AboutPage.test.tsx` › "liệt kê mọi nguồn dữ liệu ở §8.1 kèm giấy phép", "liệt kê thư viện dùng ở giai đoạn 1 kèm giấy phép", "liệt kê ba phông chữ theo giấy phép SIL OFL" | Đạt |
 | 13 | Parser văn bản tự do cho ra đúng bảng "Kết quả mong đợi" ở §4, từng trường và từng cảnh báo | `src/lib/import/parseFreeText.test.ts` › "parseFreeText — sample from requirements §4" (8 mục, từng trường; khối cách đọc thiếu chữ Hán và thiếu 1 cách đọc). Các gợi ý cần từ điển (抱, 参列, しゅえい, điền Hán Việt cho 潰す) bật ở giai đoạn 2 | Đạt (phần không cần từ điển); gợi ý từ điển: Giai đoạn 2 |
 | 14 | Tạo tập mới từ đoạn văn bản mẫu, rồi nhập thêm 3 dòng vào chính tập đó: không tạo trùng, từ cũ giữ nguyên tiến độ | e2e `import.spec.ts` (qua giao diện: 7 từ, học さんれつ, thêm 3 dòng → 2 mới + 1 cập nhật, Kho từ có 9 từ khác nhau, さんれつ còn lịch ôn); `src/db/importService.test.ts` › "free text into new deck then 3 more lines" | Đạt |
@@ -308,7 +280,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Dải nhắc học: hiện khi đã qua `reminderTime` của ngày học hiện tại (`reminderAt`: giờ nhắc tính trong ngày học bắt đầu lúc `dayStartsAt`, nên 01:00 sáng vẫn thuộc ngày học hôm trước và giờ nhắc trước `dayStartsAt` là đêm cuối ngày học; thông báo khi mở app dùng cùng luật; dải kiểm tra lại mỗi phút), còn thẻ và chưa đóng trong ngày học này; đóng thì lưu `meta['reminderDismissed'] = dayKey` của ngày học. Dải nhắc sao lưu không đóng được, có nút "Sao lưu" mở Cài đặt. Bấm "Dùng bộ mẫu N5" không hiện toast (thẻ đầu hiện ra là đủ; toast sẽ che bốn nút chấm).
 - Bốn nút chấm ở theme tối dùng màu nhạt hơn cùng tông (đỏ `#f0705b`, chàm `#9db3ec`, xanh lá `#5cc28a`, hổ phách giữ nguyên) với chữ mực, vì đỏ/chàm/xanh của theme sáng gần như chìm vào nền `#0f131c` (chàm chỉ 2,2:1); nút hổ phách ở theme sáng có viền `#a06d00` vì nền hổ phách trên trắng chỉ 1,8:1. Có test kiểm tra tương phản chữ ≥ 4,5:1 và viền nút ≥ 3:1 với nền ở cả hai theme. Thanh nút chấm (và nút "Hiện đáp án") dính ở đáy màn hình, ngay trên thanh tab, để nằm trong tầm ngón cái.
 
-### Nhập từ
+### Nhập từ (giai đoạn 1, đã thay bằng nhập thẻ hai mặt, xem "Thiết kế lại giai đoạn 1.5")
 
 - Nhập JSON/CSV: chuẩn hóa NFKC chỉ cho phần không phải kana/kanji (katakana nửa độ rộng đổi sang toàn độ rộng, kana/kanji giữ nguyên); Hán Việt nhập vào không hợp lệ (không viết hoa, thiếu nguyên âm, có số, hoặc từ không có chữ Hán) vẫn giữ và gắn cảnh báo; từ có chữ Hán mà thiếu cách đọc gắn cảnh báo `missing-reading`; `jlpt` không hợp lệ bị bỏ kèm cảnh báo; CSV cần cột `word`/`kanji` trong dòng tiêu đề; file JSON rỗng báo lỗi; mỗi bản ghi là một mục riêng (gộp trùng thuộc `plan`).
 - Nhập văn bản tự do: dòng chỉ gồm kana (có thể có `.`) luôn được coi là dòng khối cách đọc, kể cả khi không có ghi chú `( N cách đọc )`; khối và "chữ Hán đứng ngay trước" xét theo dòng liền nhau thật trong văn bản (dòng trống hoặc dòng `#` làm đứt khối). Theo §4 ("dấu phẩy, dấu cách hoặc `_`", thắng câu "trước dấu ngăn đầu tiên , 、 ， tab" của TK §8.4): từ kết thúc ở dấu ngăn đầu tiên trong `,` `、` tab `_` khoảng trắng; cách đọc là token kế tiếp (cùng bộ dấu ngăn) nếu toàn bộ token là kana (cho phép `.`); phần còn lại là nghĩa và Hán Việt. Từ không có chữ Nhật hoặc có chữ Latin → lỗi `unparseable` (lỗi này mất khi người dùng nhập từ hoặc nghĩa). `source` là dòng gốc sau khi đã đổi `\r\n`, dấu cách toàn góc, NBSP và `，`.
@@ -360,7 +332,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 
 ### PWA, iOS, hosting
 
-- PWA: đăng ký service worker qua `virtual:pwa-register` trong `src/pwa/registerSW.ts` với `injectRegister: false`, nên `index.html` sau build không có script inline (CSP `script-src 'self'`). Toast "Có bản mới, tải lại?" không tự tắt; lần cài đầu hiện toast 4 giây "Đã sẵn sàng dùng ngoại tuyến". Precache theo `globPatterns` (gồm `samples/*.json`, `samples/*.txt` để tải bộ mẫu khi offline); `includeManifestIcons: false` vì icon đã nằm trong `globPatterns`.
+- PWA: đăng ký service worker qua `virtual:pwa-register` trong `src/pwa/registerSW.ts` với `injectRegister: false`, nên `index.html` sau build không có script inline (CSP `script-src 'self'`). Toast "Có bản mới, tải lại?" không tự tắt; lần cài đầu hiện toast 4 giây "Đã sẵn sàng dùng ngoại tuyến". Precache theo `globPatterns`; `includeManifestIcons: false` vì icon đã nằm trong `globPatterns`.
 - Google Fonts: CSS dùng `StaleWhileRevalidate` (theo brief Task 17; TK §11 ghi `CacheFirst` cho cả hai), file font dùng `CacheFirst` 1 năm, tối đa 30 file, nhận cả phản hồi opaque.
 - Icon: chữ こ trong một ô giấy kẻ genkō yōshi (`public/icons/icon.svg`, chỉ dùng hình vẽ, không phông). PNG tạo một lần bằng `bin/n npx @vite-pwa/assets-generator --preset minimal-2023 public/icons/icon.svg` (192, 512, maskable 512, apple-touch 180); bỏ `pwa-64x64.png` và `favicon.ico`, favicon dùng `icon.svg`.
 - Thông báo cục bộ: kiểm tra khi app mở và mỗi lần quay lại app (`visibilitychange` → `visible`). Quyền đọc từ `Notification.permission` lúc gọi (cài đặt có thể còn bật sau khi người dùng chặn quyền). Số thẻ đếm như huy hiệu Học (tập đã chọn, chiều thẻ). "Đã báo hôm nay" tính theo ngày học (`dayStartsAt`), ghi `meta.lastNotifiedDay` sau khi báo thành công. Chờ service worker tối đa 10 giây; lỗi chỉ ghi `console.warn`; hai lần gọi chồng nhau dùng chung một lần chạy.
@@ -372,7 +344,11 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 
 ### Thiết kế lại giai đoạn 1.5 (đang làm)
 
-- Bỏ Luyện tập, Tra từ, chế độ gõ đáp án và các ô chọn "Kiểu ôn", "Chiều thẻ", "Kiểu thẻ", furigana, Hán Việt, tự phát âm. Thanh điều hướng còn 4 mục (Học, Kho từ, Thống kê, Cài đặt); `#/practice` và `#/lookup` chuyển về `#/`. Kiểu `Settings` và bộ lọc giữ nguyên đến khi các trường được gỡ ở bước sau; màn Học luôn ở chế độ lật.
+- Bỏ Luyện tập, Tra từ, chế độ gõ đáp án và các ô chọn "Kiểu ôn", "Chiều thẻ", "Kiểu thẻ", furigana, Hán Việt, tự phát âm. Thanh điều hướng còn 4 mục (Học, Kho từ, Thống kê, Cài đặt); `#/practice` và `#/lookup` chuyển về `#/`.
+- Mô hình thẻ hai mặt: `Note {front, back, tags, image?}`, một thẻ mỗi note. IndexedDB phiên bản 3 bỏ bảng `kanjiNotes`, `confusionPairs`, thêm chỉ mục `[deckId+front]` (tra trùng khi nhập), giữ `[deckId+createdAt]` (hàng đợi). Hàm thuần `migrateLegacy`/`legacyToFlash` (`src/db/legacy.ts`) dùng chung cho nâng cấp DB và khôi phục sao lưu định dạng 1. Thẻ cũ được giữ nguyên trạng thái tạm hoãn/chôn; `unlockedAt` và `kind` bỏ. Note cũ không có thẻ nào được tạo một thẻ Mới. Lượt ôn trỏ tới thẻ không còn (đã mồ côi từ trước) giữ nguyên. Dòng cài đặt được lọc bỏ các trường đã gỡ ngay khi nâng cấp; thêm `showBackFirst` ("Hiện mặt sau trước", Cài đặt → Thẻ học).
+- Kiểu `ReviewLog` giữ nguyên (`mode`, `typedAnswer?` để đọc log cũ); `grade` không còn nhận `typedAnswer`. Chấm còn hai nút: "Chưa thuộc" (1, ←) = Again, "Đã thuộc" (2, →) = Good; vẫn chỉ chấm sau khi lật. Phát âm đọc mặt trước.
+- "Dùng bộ mẫu N5" (trang Học trống) chỉ **thêm** thẻ chưa có trong tập "Mẫu N5", không ghi đè mặt sau đã sửa (hay đã chuyển từ dữ liệu cũ). Ở trang Nhập, nút này chỉ điền văn bản mẫu để xem trước, rồi nhập như mọi văn bản (thẻ có mặt sau khác là "Cập nhật").
+- Nhập vào "Tập mới" luôn tạo tập gốc. Form thẻ không có chỗ tải ảnh mới (đặc tả §5.1), ảnh cũ được giữ khi lưu. Bỏ bộ lọc JLPT (JLPT giờ là nhãn) và liên kết "mẹo nhớ" ở huy hiệu "Hay quên". Xuất tập chỉ còn `.tsv`, gồm cả các tập con như trước. Gỡ `wanakana`, `CharGrid`, `lib/image.ts` (không còn dùng).
 
 ### Task 18: kiểm thử đầu-cuối, CI, README
 
