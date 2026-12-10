@@ -112,6 +112,10 @@ export default function ReminderSection({ reminderTime, notificationsEnabled }: 
         Trình duyệt chỉ báo khi app đang mở (app đã cài vào màn hình chính, đã qua giờ nhắc mà còn thẻ); không có
         thông báo khi app đóng. Muốn được nhắc đều đặn, hãy dùng file .ics ở trên.
       </p>
+      <p>
+        Trên iPhone, thông báo chỉ hoạt động sau khi đã thêm Kotoba vào Màn hình chính (Safari → Chia sẻ → Thêm vào
+        Màn hình chính), với iOS 16.4 trở lên.
+      </p>
       {permission === 'unsupported' ? (
         <p className="settings-status">Trình duyệt này không hỗ trợ thông báo.</p>
       ) : on ? (

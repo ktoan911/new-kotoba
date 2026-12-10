@@ -17,6 +17,27 @@ bin/n npm run size     # JS tải lần đầu (gzip) phải < 1 MiB, chạy sau
 bin/e2e                # build + Playwright (Docker)
 ```
 
+## Cài lên iPhone / Android
+
+Kotoba là PWA: cài xong có biểu tượng trên màn hình chính, mở toàn màn hình như app thường và học được khi không có mạng. Dữ liệu vẫn nằm trong máy (trình duyệt), không gửi đi đâu.
+
+**iPhone / iPad (Safari)**
+
+1. Mở địa chỉ của Kotoba bằng **Safari** (Chrome, Firefox hay trình duyệt trong Zalo/Facebook thì bấm "Mở bằng Safari" trước).
+2. Bấm nút **Chia sẻ** (hình vuông có mũi tên lên, ở thanh dưới trên iPhone, góc trên trên iPad).
+3. Kéo xuống, chọn **Thêm vào Màn hình chính**, để tên "Kotoba" rồi bấm **Thêm**.
+4. Mở Kotoba từ biểu tượng mới. Muốn nhận thông báo nhắc học: vào **Cài đặt → Nhắc học → Cho phép thông báo** (cần iOS 16.4 trở lên và phải mở từ biểu tượng trên màn hình chính).
+
+Lưu ý: app cài trên màn hình chính có kho dữ liệu riêng, không dùng chung với tab Safari. Nếu đã học trong Safari trước khi cài, hãy **Sao lưu** trong Safari rồi **Khôi phục** trong app đã cài.
+
+**Android (Chrome)**
+
+1. Mở địa chỉ của Kotoba bằng Chrome.
+2. Bấm menu **⋮** → **Cài đặt ứng dụng** (hoặc **Thêm vào màn hình chính**), rồi **Cài đặt**.
+3. Mở Kotoba từ biểu tượng mới; thông báo nhắc học bật trong **Cài đặt → Nhắc học**.
+
+Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải lại** để cập nhật (app không tự tải lại giữa phiên học).
+
 ## Quyết định
 
 - tsconfig tách thành `tsconfig.json` (gốc tham chiếu), `tsconfig.app.json`, `tsconfig.node.json` theo mẫu Vite.
@@ -87,5 +108,9 @@ bin/e2e                # build + Playwright (Docker)
 - Thông báo cục bộ: kiểm tra khi app mở và mỗi lần quay lại app (`visibilitychange` → `visible`). Quyền đọc từ `Notification.permission` lúc gọi (cài đặt có thể còn bật sau khi người dùng chặn quyền). Số thẻ đếm như huy hiệu Học (tập đã chọn, chiều thẻ). "Đã báo hôm nay" tính theo ngày học (`dayStartsAt`), ghi `meta.lastNotifiedDay` sau khi báo thành công. Chờ service worker tối đa 10 giây; lỗi chỉ ghi `console.warn`; hai lần gọi chồng nhau dùng chung một lần chạy.
 - Hosting: `vercel.json` (framework `vite`, build `npm run build`, output `dist`) mang đúng các luật của `public/_headers` (giữ lại cho Cloudflare Pages/Netlify); `src/pwa/hosting.test.ts` bắt hai file khớp nhau và đúng CSP của TK §11. Không cần rewrites vì dùng HashRouter. `manifest.webmanifest` và `workbox-*.js` để cache mặc định của host (đã kiểm tra lại mỗi lần; file workbox có hash).
 - `npm run size`: gzip (mức 9) các file `<script type="module">` và `<link rel="modulepreload">` mà `dist/index.html` tải; thoát mã 1 khi tổng ≥ 1 MiB. Phần tính nằm ở `scripts/sizeLib.mjs` để Vitest kiểm thử.
+- iOS: thanh trạng thái `black-translucent`; `.app` đệm `env(safe-area-inset-top)` và `.app::before` tô dải cao bằng vùng an toàn trên bằng màu thanh điều hướng (chàm), nên chữ trắng của thanh trạng thái luôn đọc được ở cả hai chế độ sáng/tối. Thanh điều hướng, nội dung, toast và hộp thoại đệm thêm vùng an toàn trái/phải (tai thỏ khi xoay ngang). Có cả `apple-mobile-web-app-capable` và `mobile-web-app-capable`.
+- Màn hình khởi động iOS: 12 ảnh dọc cho các cỡ iPhone (SE 2/3 đến 16/17 Pro Max), nền trắng, biểu tượng ở giữa rộng 50%, PNG bảng màu (~2–5 KB mỗi ảnh, tổng 80 KB), tạo một lần bằng sharp từ `public/icons/icon.svg`. Không có ảnh tối hay ngang (iPhone mở app ở chiều dọc). Không precache (`globIgnores: ['splash/**']`): iOS tự tải ảnh lúc cài. `dict/**` cũng bỏ khỏi precache để dành cho từ điển giai đoạn 2. `src/pwa/ios.test.ts` kiểm tra mỗi thẻ `apple-touch-startup-image` trỏ tới file có đúng kích thước theo `media` và không có kênh trong suốt.
+- Gợi ý cài trên iOS (trang Học): chỉ hiện trên iPhone/iPad (kể cả iPadOS báo là Mac nhưng có cảm ứng) khi chưa chạy dạng app đã cài; đóng là ẩn hẳn (`meta.iosInstallHintDismissed`). Trong Chrome/Firefox/Edge trên iOS và trình duyệt trong app (Zalo, Facebook, Instagram, LINE, Google) hiện biến thể "mở trang này bằng Safari, …", vì Safari là cách thêm vào Màn hình chính chắc chắn trên mọi bản iOS.
+- Service worker: mỗi lần app quay lại màn hình (`visibilitychange` → `visible`) gọi `registration.update()` để app đã cài vẫn thấy bản mới (lỗi khi offline bỏ qua); toast "Có bản mới, tải lại?" chỉ hiện một cái dù được báo nhiều lần. `notifyIfDue` dừng sớm (trước khi đếm thẻ) khi đã báo hôm nay hoặc chưa tới giờ nhắc. Test dùng `src/test/pwa-register-stub.ts` thay cho module ảo `virtual:pwa-register` (alias trong `vitest.config.ts`).
 
 ## Tiêu chí hoàn thành

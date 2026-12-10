@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDb, setDb, type KotobaDB } from '../db/db'
 import { addNote } from '../db/notes'
-import { getMeta, saveSettings } from '../db/settings'
+import { getMeta, saveSettings, setMeta } from '../db/settings'
+import { loadQueue } from '../db/study'
 import { newId } from '../lib/ids'
 import { LAST_NOTIFIED_KEY, notifyIfDue, shouldNotifyOnOpen } from './notify'
+
+vi.mock('../db/study', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../db/study')>()
+  return { ...mod, loadQueue: vi.fn(mod.loadQueue) }
+})
 
 // TZ=Asia/Ho_Chi_Minh (test script): local times below are Vietnam time.
 const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime()
@@ -67,6 +73,7 @@ describe('notifyIfDue', () => {
     permission = 'granted'
     standalone = true
     showNotification.mockReset().mockResolvedValue(undefined)
+    vi.mocked(loadQueue).mockClear()
     vi.stubGlobal('Notification', {
       get permission() {
         return permission
@@ -137,5 +144,15 @@ describe('notifyIfDue', () => {
 
     await notifyIfDue()
     expect(showNotification).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not count the cards when already notified today or before the reminder time', async () => {
+    await setMeta(d, LAST_NOTIFIED_KEY, '2026-12-10')
+    await notifyIfDue()
+    await setMeta(d, LAST_NOTIFIED_KEY, '2026-12-09')
+    vi.setSystemTime(at(2026, 12, 10, 19, 0))
+    await notifyIfDue()
+    expect(loadQueue).not.toHaveBeenCalled()
+    expect(showNotification).not.toHaveBeenCalled()
   })
 })

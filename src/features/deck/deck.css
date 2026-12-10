@@ -670,6 +670,6 @@
 
   .note-preview {
     position: sticky;
-    top: calc(var(--nav-height) + var(--space-4));
+    top: calc(env(safe-area-inset-top) + var(--nav-height) + var(--space-4));
   }
 }

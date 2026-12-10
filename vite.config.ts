@@ -29,6 +29,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json,txt}'],
+        // dict/: phase 2 dictionary shards, fetched on demand. splash/: iOS fetches its one launch image at install.
+        globIgnores: ['**/node_modules/**/*', 'dict/**', 'splash/**'],
         navigateFallback: 'index.html',
         runtimeCaching: [
           {

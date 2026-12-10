@@ -158,6 +158,13 @@ describe('SettingsPage', () => {
     }
   })
 
+  it('explains that iPhone notifications need the home-screen app on iOS 16.4+', async () => {
+    renderPage()
+    expect(await screen.findByText(/Trên iPhone, thông báo chỉ hoạt động sau khi đã thêm Kotoba vào Màn hình chính/)).toHaveTextContent(
+      'iOS 16.4 trở lên',
+    )
+  })
+
   it('shows whether storage is persistent and can ask for it', async () => {
     const user = userEvent.setup()
     const persist = vi.fn(async () => true)

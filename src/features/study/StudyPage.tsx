@@ -14,6 +14,7 @@ import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import { toast } from '../../ui/toast-store'
 import DoneScreen from './DoneScreen'
+import IosInstallHint from './IosInstallHint'
 import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
 import StudyFilters from './StudyFilters'
@@ -187,6 +188,7 @@ export default function StudyPage() {
 
   return (
     <div className="page study-page">
+      <IosInstallHint />
       <StudyBanners cardsLeft={cardsLeft} />
       <header className="study-head">
         <h1 className="study-title">Học hôm nay</h1>
