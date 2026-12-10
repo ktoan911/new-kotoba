@@ -1,0 +1,423 @@
+/* Nhập từ (four-step wizard). Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.import-page {
+  max-width: var(--content-wide);
+}
+
+/* ---------- Step list and step body ---------- */
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.wizard-steps > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wizard-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  font-weight: 600;
+}
+
+.wizard-steps > li[data-done] .wizard-step-num {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+.wizard-steps > li[aria-current='step'] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.wizard-steps > li[aria-current='step'] .wizard-step-num {
+  border-color: var(--color-primary-bg);
+  background: var(--color-primary-bg);
+  color: var(--color-on-primary);
+}
+
+.wizard-title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-lg);
+}
+
+.wizard-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Step 1: source ---------- */
+
+.import-paste {
+  min-height: 12rem;
+  font-family: var(--font-ja), var(--font-ui);
+}
+
+.import-samples {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.import-samples > h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-md);
+}
+
+.import-samples > p {
+  margin: 0 0 var(--space-3);
+}
+
+/* ---------- Step 2: target ---------- */
+
+.import-found {
+  margin: 0;
+}
+
+.import-sub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2) calc(1.25rem + var(--space-2));
+}
+
+.deck-pick {
+  max-height: 18rem;
+  margin: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
+}
+
+.deck-pick .choice {
+  overflow-wrap: anywhere;
+}
+
+.deck-pick-note {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Step 3: preview ---------- */
+
+.pv-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.pv-summary-item {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.pv-summary-item > dt {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.pv-summary-item > dd {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pv-summary-item[data-kind='error'] {
+  border-color: var(--color-danger);
+}
+
+.pv-summary-item[data-kind='error'] > dd {
+  color: var(--color-danger);
+}
+
+.pv-errors {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+}
+
+.pv-errors > h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-md);
+}
+
+.pv-errors > ul {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.pv-choices {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.pv-count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.pv-grid {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* The header row is for wide screens; on phones each cell carries its own label. */
+.pv-row.pv-head {
+  display: none;
+}
+
+/* Fixed height, so only the rows in view are rendered (virtual list). */
+.pv-scroll {
+  position: relative;
+  height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom) - 12rem);
+  min-height: 20rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pv-space {
+  position: relative;
+  width: 100%;
+}
+
+.pv-space > .pv-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* Phone / tablet row: a small card, two cells per line. */
+.pv-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    'status status'
+    'word reading'
+    'meaning meaning'
+    'hanviet pos'
+    'jlpt tags'
+    'warnings warnings';
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pv-row[data-status='error'] {
+  box-shadow: inset 4px 0 0 var(--color-danger);
+}
+
+.pv-row[data-status='warning'] {
+  box-shadow: inset 4px 0 0 var(--color-warning-border);
+}
+
+.pv-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.pv-cell[data-col='status'] {
+  grid-area: status;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pv-cell[data-col='word'] {
+  grid-area: word;
+}
+
+.pv-cell[data-col='reading'] {
+  grid-area: reading;
+}
+
+.pv-cell[data-col='meaning'] {
+  grid-area: meaning;
+}
+
+.pv-cell[data-col='hanviet'] {
+  grid-area: hanviet;
+}
+
+.pv-cell[data-col='pos'] {
+  grid-area: pos;
+}
+
+.pv-cell[data-col='jlpt'] {
+  grid-area: jlpt;
+}
+
+.pv-cell[data-col='tags'] {
+  grid-area: tags;
+}
+
+.pv-cell[data-col='warnings'] {
+  grid-area: warnings;
+}
+
+.pv-label {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.pv-input {
+  padding: var(--space-1) var(--space-2);
+}
+
+.pv-where {
+  font-weight: 600;
+}
+
+.pv-status-ok {
+  border-color: var(--color-info-border);
+}
+
+.pv-status-warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.pv-status-error {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.pv-outcome {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.pv-fixed {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.pv-warnings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.pv-warnings > li + li {
+  margin-top: var(--space-1);
+}
+
+.pv-warnings:empty {
+  display: none;
+}
+
+.pv-suggest {
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3);
+}
+
+.pv-reason {
+  color: var(--color-text-muted);
+}
+
+.pv-none {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ---------- Step 4: result ---------- */
+
+.import-result {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-lg);
+}
+
+/* ---------- Wide screens: a real table, one line per row ---------- */
+
+@media (min-width: 768px) {
+  .pv-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .pv-row,
+  .pv-row.pv-head {
+    display: grid;
+    grid-template-columns:
+      7.5rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr)
+      minmax(0, 0.9fr) 5rem minmax(0, 0.9fr) minmax(0, 1.4fr);
+    grid-template-areas: none;
+    align-items: start;
+    gap: 0 var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .pv-row > .pv-cell {
+    grid-area: auto;
+  }
+
+  .pv-head {
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-sunken);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .pv-head > .pv-cell {
+    grid-area: auto;
+  }
+
+  .pv-label {
+    display: none;
+  }
+
+  .pv-cell[data-col='status'] {
+    gap: 0 var(--space-2);
+  }
+}
