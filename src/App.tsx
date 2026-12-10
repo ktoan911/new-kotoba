@@ -7,6 +7,7 @@ import StudyPage from './features/study/StudyPage'
 const DecksPage = lazy(() => import('./features/deck/DecksPage'))
 const NoteFormPage = lazy(() => import('./features/deck/NoteFormPage'))
 const ImportPage = lazy(() => import('./features/import/ImportPage'))
+const BrowsePage = lazy(() => import('./features/browse/BrowsePage'))
 const StatsPage = lazy(() => import('./features/stats/StatsPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const AboutPage = lazy(() => import('./features/about/AboutPage'))
@@ -23,6 +24,8 @@ export default function App() {
           <Route path="decks/:id" element={<DecksPage />} />
           <Route path="notes/new" element={<NoteFormPage />} />
           <Route path="notes/:id" element={<NoteFormPage />} />
+          <Route path="flashcards" element={<BrowsePage />} />
+          <Route path="flashcards/:deckId" element={<BrowsePage />} />
           <Route path="import" element={<ImportPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />

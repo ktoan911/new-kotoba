@@ -7,6 +7,7 @@ import { addExtraNew } from '../../db/study'
 import type { Settings } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
+import { ACTIVATES, shortcutsBlocked } from '../../lib/shortcuts'
 import { japaneseLines, speak } from '../../lib/speech'
 import { dayStart } from '../../lib/srs/day'
 import type { Rating } from '../../lib/srs/fsrs'
@@ -23,20 +24,11 @@ import StudyFilters from './StudyFilters'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
-/** Shortcuts are off while typing in a field or while a dialog or sheet is open. */
-function shortcutsBlocked(target: EventTarget | null): boolean {
-  if (document.querySelector('[aria-modal="true"], [role="dialog"], dialog[open]')) return true
-  return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null
-}
-
 /**
  * The same grade again within this time is a double press (a double tap, a bounced key): it would grade the
  * next card unseen, since cards can be graded before flipping. A different grade is deliberate and counts.
  */
 const DOUBLE_PRESS_MS = 350
-
-/** Space/Enter on these keeps its native meaning (press the button, follow the link). */
-const ACTIVATES = 'button, a[href], summary, [role="button"]'
 
 /**
  * Streak and today's reviews for the header and the done screen. The history before today is one live

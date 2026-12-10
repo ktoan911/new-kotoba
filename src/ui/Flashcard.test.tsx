@@ -137,11 +137,12 @@ describe('Flashcard — lật', () => {
     expect(card()).toHaveAccessibleName('Thẻ: mặt sau')
   })
 
-  it('lần click thứ hai của một double-click không lật thêm', () => {
+  it('hai lần chạm nhanh lật hai lần (lật qua lại tự do)', () => {
     render(<Harness />)
     fireEvent.click(card(), { detail: 1 })
-    fireEvent.click(card(), { detail: 2 })
     expect(card()).toHaveAccessibleName('Thẻ: mặt sau')
+    fireEvent.click(card(), { detail: 2 })
+    expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
   })
 
   it('vẫn lật khi vùng bôi đen nằm ngoài thẻ', async () => {

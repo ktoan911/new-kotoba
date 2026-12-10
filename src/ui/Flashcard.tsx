@@ -104,7 +104,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  * label of that side; released far or fast enough it flies out and calls `onLeft`/`onRight`, otherwise it
  * springs back. Vertical drags (scrolling), drags over text with a mouse (selecting) and taps that end a
  * selection do neither: whether text was selected is read at the press, since the browser clears the
- * selection before the click. The second click of a double-click does not flip again.
+ * selection before the click. A quick double tap flips twice: the
+ * owner flips back and forth freely.
  */
 export default function Flashcard({ front, back, flipped, onFlip, swipe, corner, cardRef, autoFocus }: FlashcardProps) {
   const rootRef = useRef<HTMLElement | null>(null)
@@ -245,8 +246,7 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
     }
     const selected = selectedAtPress.current
     selectedAtPress.current = false
-    // e.detail > 1: the second click of a double-click (which selects a word) is not another flip.
-    if (phase === 'flung' || selected || e.detail > 1) return
+    if (phase === 'flung' || selected) return
     const root = e.currentTarget
     const hit = (e.target as Element).closest(INTERACTIVE)
     if ((hit && root.contains(hit)) || selectionInside(root)) return

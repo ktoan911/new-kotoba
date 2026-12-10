@@ -68,6 +68,12 @@ describe('DecksPage', () => {
     expect((await getSettings(d)).selectedDeckIds).toEqual(['a1'])
   })
 
+  it('"Lật thẻ" links to the free flip-through of that deck', async () => {
+    renderAt('/decks')
+    const link = await screen.findByRole('link', { name: 'Lật thẻ N3 › Bài 5' })
+    expect(link).toHaveAttribute('href', '/flashcards/a1')
+  })
+
   it('an archived deck has no "Học" button and its menu offers "Bỏ lưu trữ"', async () => {
     const user = userEvent.setup()
     renderAt('/decks')

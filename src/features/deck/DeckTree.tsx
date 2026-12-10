@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { DeckWithCounts } from '../../db/decks'
 import { ancestorIds } from '../../lib/decks'
-import Button from '../../ui/Button'
+import Button, { LinkButton } from '../../ui/Button'
 import DeckMenu, { type DeckAction } from './DeckMenu'
 
 interface DeckTreeProps {
@@ -63,6 +63,9 @@ export default function DeckTree({ decks, selectedId, onStudy, onAction }: DeckT
                 Học
               </Button>
             )}
+            <LinkButton to={`/flashcards/${deck.id}`} className="deck-study" aria-label={`Lật thẻ ${deck.path}`}>
+              Lật thẻ
+            </LinkButton>
             <DeckMenu label={deck.path} archived={deck.archived} onAction={(a) => onAction(deck, a)} />
           </div>
           {children.has(deck.id) && renderList(deck.id, true)}
