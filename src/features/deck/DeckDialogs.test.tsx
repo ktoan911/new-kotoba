@@ -20,8 +20,8 @@ beforeEach(async () => {
     { id: 'a1', name: 'Bài 5', parentId: 'a', archived: false, createdAt: 0 },
     { id: 'b', name: 'N4', archived: false, createdAt: 0 },
   ])
-  await addNote(d, 'a', { word: '勉強', reading: 'べんきょう', meaning: 'học tập', tags: [], examples: [] })
-  await addNote(d, 'a1', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
+  await addNote(d, 'a', { front: '勉強', back: 'học tập' })
+  await addNote(d, 'a1', { front: '水', back: 'nước' })
 })
 
 async function decks(): Promise<{ all: DeckWithCounts[]; byId: (id: string) => DeckWithCounts }> {

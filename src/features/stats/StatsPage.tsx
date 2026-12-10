@@ -185,14 +185,9 @@ export default function StatsPage() {
                 <li key={note.id}>
                   <Link className="lapse-link" to={`/notes/${note.id}`}>
                     <span className="lapse-word" lang="ja">
-                      {note.word}
+                      {note.front}
                     </span>
-                    {note.reading && note.reading !== note.word && (
-                      <span className="lapse-reading" lang="ja">
-                        {note.reading}
-                      </span>
-                    )}
-                    <span className="lapse-meaning">{note.meaning}</span>
+                    <span className="lapse-meaning">{note.back}</span>
                     <span className="lapse-count">{lapses} lần quên</span>
                   </Link>
                 </li>

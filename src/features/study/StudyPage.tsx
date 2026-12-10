@@ -66,12 +66,10 @@ export default function StudyPage() {
   const { card, note, counts, flipped } = session
 
   const say = () => {
-    if (note && settings) speak(note.reading || note.word, 'ja-JP', settings.speechRate)
+    if (note && settings) speak(note.front, 'ja-JP', settings.speechRate)
   }
   const flip = () => {
-    if (flipped) return
-    session.flip()
-    if (settings?.autoPlayAudio) say()
+    if (!flipped) session.flip()
   }
   const rate = (r: Rating) => {
     setActed(true)
@@ -95,8 +93,10 @@ export default function StudyPage() {
       e.preventDefault()
       if (flipped) return
       flip()
-    } else if (key >= '1' && key <= '4' && key.length === 1) {
-      if (flipped) rate(Number(key) as Rating)
+    } else if (key === '1' || key === 'arrowleft') {
+      if (flipped) rate(1)
+    } else if (key === '2' || key === 'arrowright') {
+      if (flipped) rate(3)
     } else if (key === 'p') {
       if (flipped && hasVoice) say()
     } else if (key === 'e') {
@@ -139,10 +139,10 @@ export default function StudyPage() {
     body = (
       <EmptyState
         title="Kho từ đang trống"
-        body={<p>Nhập danh sách từ của bạn, hoặc bắt đầu ngay với 15 từ N5 có sẵn.</p>}
+        body={<p>Nhập thẻ của bạn, hoặc bắt đầu ngay với 15 từ N5 có sẵn.</p>}
         actions={
           <>
-            <LinkButton to="/import">Nhập từ</LinkButton>
+            <LinkButton to="/import">Nhập thẻ</LinkButton>
             <Button variant="primary" onClick={addSample} disabled={importing}>
               Dùng bộ mẫu N5
             </Button>
@@ -162,9 +162,8 @@ export default function StudyPage() {
         key={`${card.id}:${card.fsrs.reps}`}
         card={card}
         note={note}
-        showHanviet={settings.showHanviet}
+        showBackFirst={settings.showBackFirst}
         flipped={flipped}
-        forgotten={session.forgotten}
         previews={session.previews}
         focusOnShow={acted}
         onFlip={flip}

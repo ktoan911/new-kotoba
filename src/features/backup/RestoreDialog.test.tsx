@@ -21,8 +21,8 @@ beforeEach(() => {
 async function backupText(): Promise<string> {
   const src = createDb(`t-${newId()}`)
   await src.decks.add({ id: 'x', name: 'Từ sao lưu', archived: false, createdAt: 0 })
-  await addNote(src, 'x', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
-  await addNote(src, 'x', { word: '火', reading: 'ひ', meaning: 'lửa', tags: [], examples: [] })
+  await addNote(src, 'x', { front: '水', back: 'nước' })
+  await addNote(src, 'x', { front: '火', back: 'lửa' })
   return JSON.stringify(await exportBackup(src, new Date('2026-12-01T09:00:00+07:00').getTime()))
 }
 
@@ -43,7 +43,7 @@ describe('RestoreDialog', () => {
     expect(dialog).toHaveTextContent('01/12/2026')
     expect(within(dialog).getByText('1 tập')).toBeInTheDocument()
     expect(within(dialog).getByText('2 từ')).toBeInTheDocument()
-    expect(within(dialog).getByText('4 thẻ')).toBeInTheDocument()
+    expect(within(dialog).getByText('2 thẻ')).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Thay toàn bộ dữ liệu' }))
     expect(await screen.findByText('Đã khôi phục dữ liệu từ file sao lưu')).toBeInTheDocument()

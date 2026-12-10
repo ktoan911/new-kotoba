@@ -28,12 +28,10 @@ function renderPage() {
   )
 }
 
+/** A card whose back is `reading` and `meaning` on two lines. */
 const word = (w: string, reading: string, meaning: string, extra: Partial<NoteInput> = {}): NoteInput => ({
-  word: w,
-  reading,
-  meaning,
-  tags: [],
-  examples: [],
+  front: w,
+  back: `${reading}\n${meaning}`,
   ...extra,
 })
 
@@ -52,8 +50,8 @@ function count(label: string): string {
 }
 
 const card = () => screen.getByRole('region', { name: 'Thẻ đang học' })
-/** The Japanese word on the front of a recognize card. */
-const frontWord = () => card().querySelector('.char-grid')?.textContent ?? ''
+/** The text of the face shown first (the front, unless "Hiện mặt sau trước"). */
+const frontWord = () => card().querySelector('.card-front .card-text')?.textContent ?? ''
 const gradeButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
 const logs = () => d.reviewLogs.toArray()
 
@@ -88,10 +86,10 @@ afterEach(() => {
 })
 
 describe('StudyPage — kho trống và bộ mẫu', () => {
-  it('kho trống có nút Nhập từ và Dùng bộ mẫu N5; bấm bộ mẫu thì hiện thẻ đầu và ba số đếm', async () => {
+  it('kho trống có nút Nhập thẻ và Dùng bộ mẫu N5; bấm bộ mẫu thì hiện thẻ đầu và ba số đếm', async () => {
     const user = userEvent.setup()
     renderPage()
-    expect(await screen.findByRole('link', { name: 'Nhập từ' })).toHaveAttribute('href', '/import')
+    expect(await screen.findByRole('link', { name: 'Nhập thẻ' })).toHaveAttribute('href', '/import')
     await user.click(screen.getByRole('button', { name: 'Dùng bộ mẫu N5' }))
 
     await waitFor(() => expect(frontWord()).not.toBe(''))
@@ -109,42 +107,44 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
     await waitFor(() => expect(frontWord()).not.toBe(''))
   })
 
-  it('Space lật thẻ: mặt sau hiện nghĩa, bốn nút có nhãn khoảng', async () => {
+  it('Space lật thẻ: mặt sau hiện, hai nút Chưa thuộc / Đã thuộc có nhãn khoảng', async () => {
     const user = userEvent.setup()
     const word = frontWord()
-    const note = await d.notes.where('word').equals(word).first()
-    expect(screen.queryByText(note!.meaning)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Quên/ })).not.toBeInTheDocument()
+    const note = await d.notes.filter((n) => n.front === word).first()
+    expect(card().querySelector('.card-front .card-text')).toHaveAttribute('lang', 'ja')
+    expect(screen.queryByText(note!.back)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Chưa thuộc/ })).not.toBeInTheDocument()
 
     await user.keyboard(' ')
 
-    expect(await screen.findByText(note!.meaning)).toBeInTheDocument()
-    expect(gradeButton('Quên')).toHaveTextContent('1 ph')
-    expect(gradeButton('Khó')).toHaveTextContent('6 ph')
-    expect(gradeButton('Nhớ')).toHaveTextContent('10 ph')
-    expect(gradeButton('Dễ')).toHaveTextContent(/ngày/)
+    expect(await screen.findByText(note!.back)).toBeInTheDocument()
+    const buttons = within(screen.getByRole('group', { name: 'Chấm điểm' })).getAllByRole('button')
+    expect(buttons.map((b) => b.querySelector('.grade-label')?.textContent)).toEqual(['Chưa thuộc', 'Đã thuộc'])
+    expect(gradeButton('Chưa thuộc')).toHaveTextContent('1 ph')
+    expect(gradeButton('Đã thuộc')).toHaveTextContent('10 ph')
   })
 
-  it('1–4 không chấm khi chưa lật', async () => {
+  it('phím chấm không chấm khi chưa lật', async () => {
     const user = userEvent.setup()
     const word = frontWord()
-    await user.keyboard('3')
+    await user.keyboard('2')
+    await user.keyboard('{ArrowRight}')
     await act(() => new Promise((r) => setTimeout(r, 50)))
     expect(await logs()).toHaveLength(0)
     expect(frontWord()).toBe(word)
     expect(count('Mới')).toBe('10')
   })
 
-  it('nhấn 3 sang thẻ kế tiếp và Mới giảm 1; nhấn u quay lại thẻ trước, Mới như cũ', async () => {
+  it('nhấn 2 (Đã thuộc) sang thẻ kế tiếp và Mới giảm 1; nhấn u quay lại thẻ trước, Mới như cũ', async () => {
     const user = userEvent.setup()
     const first = frontWord()
     await user.keyboard(' ')
-    await screen.findByRole('button', { name: /^Nhớ/ })
-    await user.keyboard('3')
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    await user.keyboard('2')
 
     await waitFor(() => expect(count('Mới')).toBe('9'))
     expect(frontWord()).not.toBe(first)
-    expect(screen.queryByRole('button', { name: /^Nhớ/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Đã thuộc/ })).not.toBeInTheDocument()
     const [log] = await logs()
     expect(log.rating).toBe(3)
 
@@ -157,19 +157,40 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
   it('bấm nút chấm bằng chuột cũng chấm, chạm vào thẻ thì lật', async () => {
     const user = userEvent.setup()
     await user.click(card())
-    await user.click(await screen.findByRole('button', { name: /^Dễ/ }))
-    await waitFor(() => expect(count('Mới')).toBe('9'))
-    expect((await logs())[0].rating).toBe(4)
+    await user.click(await screen.findByRole('button', { name: /^Chưa thuộc/ }))
+    await waitFor(async () => expect(await logs()).toHaveLength(1))
+    expect((await logs())[0].rating).toBe(1)
+  })
+
+  it('← chấm Chưa thuộc (1), → chấm Đã thuộc (3), phím 1 cũng là Chưa thuộc, 3 và 4 không chấm', async () => {
+    const user = userEvent.setup()
+    await user.keyboard(' ')
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    await user.keyboard('3')
+    await user.keyboard('4')
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(await logs()).toHaveLength(0)
+    await user.keyboard('{ArrowRight}')
+    await waitFor(async () => expect(await logs()).toHaveLength(1))
+    await user.keyboard(' ')
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    await user.keyboard('{ArrowLeft}')
+    await waitFor(async () => expect(await logs()).toHaveLength(2))
+    await user.keyboard(' ')
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    await user.keyboard('1')
+    await waitFor(async () => expect(await logs()).toHaveLength(3))
+    expect((await logs()).sort((a, b) => a.reviewedAt - b.reviewedAt).map((l) => l.rating)).toEqual([3, 1, 1])
   })
 
   it('hai lần bấm nút chấm liền nhau chỉ chấm một lần', async () => {
     const user = userEvent.setup()
     const first = frontWord()
     await user.keyboard(' ')
-    const good = await screen.findByRole('button', { name: /^Nhớ/ })
+    const good = await screen.findByRole('button', { name: /^Đã thuộc/ })
     fireEvent.click(good)
     fireEvent.click(good)
-    fireEvent.keyDown(document.body, { key: '3' })
+    fireEvent.keyDown(document.body, { key: '2' })
 
     await waitFor(() => expect(count('Mới')).toBe('9'))
     expect(frontWord()).not.toBe(first)
@@ -185,17 +206,17 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
     document.body.append(dialog)
     try {
       await user.keyboard(' ')
-      expect(screen.queryByRole('button', { name: /^Nhớ/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Đã thuộc/ })).not.toBeInTheDocument()
     } finally {
       dialog.remove()
     }
     await user.keyboard(' ')
-    expect(await screen.findByRole('button', { name: /^Nhớ/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Đã thuộc/ })).toBeInTheDocument()
   })
 
   it('E mở trang sửa từ đang học', async () => {
     const user = userEvent.setup()
-    const note = await d.notes.where('word').equals(frontWord()).first()
+    const note = await d.notes.filter((n) => n.front === frontWord()).first()
     await user.keyboard('e')
     expect(await screen.findByText(`Trang /notes/${note!.id}`)).toBeInTheDocument()
   })
@@ -217,14 +238,14 @@ describe('StudyPage — thời gian', () => {
 
     vi.setSystemTime(new Date(2026, 11, 10, 3, 59))
     await user.keyboard(' ')
-    await user.keyboard('3')
+    await user.keyboard('2')
     await waitFor(() => expect(count('Mới')).toBe('1'))
 
     // Same day this would leave 0 new words; after 4:00 the 03:59 log belongs to yesterday.
     vi.setSystemTime(new Date(2026, 11, 10, 4, 1))
     await user.keyboard(' ')
-    await screen.findByRole('button', { name: /^Nhớ/ })
-    await user.keyboard('3')
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    await user.keyboard('2')
     await waitFor(async () => expect(await logs()).toHaveLength(2))
     await waitFor(() => expect(count('Mới')).toBe('1'))
   })
@@ -241,11 +262,11 @@ describe('StudyPage — thời gian', () => {
 
     vi.setSystemTime(t0 + 5 * 60_000)
     await user.keyboard(' ')
-    await user.keyboard('3')
+    await user.keyboard('2')
     await waitFor(() => expect(count('Mới')).toBe('1'))
     vi.setSystemTime(t0 + 5 * 60_000 + 4_000)
     await user.keyboard(' ')
-    await user.keyboard('3')
+    await user.keyboard('2')
     await waitFor(async () => expect(await logs()).toHaveLength(2))
 
     const durations = (await logs()).sort((a, b) => a.reviewedAt - b.reviewedAt).map((l) => l.durationMs)
@@ -262,7 +283,7 @@ describe('StudyPage — thời gian', () => {
     renderPage()
     await waitFor(() => expect(count('Mới')).toBe('1'))
     await user.keyboard(' ')
-    await user.keyboard('3')
+    await user.keyboard('2')
 
     const done = await screen.findByRole('region', { name: 'Xong bài hôm nay' })
     expect(within(done).getByText('済')).toBeInTheDocument()
@@ -277,57 +298,39 @@ describe('StudyPage — thời gian', () => {
 })
 
 describe('StudyPage — nội dung thẻ', () => {
-  it('mặt sau: Hán Việt (ẩn khi tắt), câu ví dụ tô đậm từ, chip chữ Hán không bấm được', async () => {
+  it('mặt trước là front (lang="ja"), mặt sau giữ xuống dòng; ảnh cũ hiện dưới mặt sau', async () => {
     await addDeck()
-    await addNote(
-      d,
-      'a',
-      word('学生', 'がくせい', 'học sinh', {
-        hanviet: 'HỌC SINH',
-        examples: [{ jp: '私は学生です。', vi: 'Tôi là sinh viên.' }],
-      }),
-    )
+    const note = await addNote(d, 'a', { front: '学生', back: 'がくせい\nhọc sinh' })
+    await d.notes.update(note.id, { image: 'data:image/png;base64,AAAA' })
     const user = userEvent.setup()
     renderPage()
     await waitFor(() => expect(frontWord()).toBe('学生'))
+    expect(within(card()).queryByRole('img')).not.toBeInTheDocument()
     await user.keyboard(' ')
-
-    expect(await screen.findByText('HỌC SINH')).toBeInTheDocument()
-    const bold = card().querySelector('b')
-    expect(bold).toHaveTextContent('学生')
-    expect(bold?.parentElement).toHaveTextContent('私は学生です。')
-    expect(screen.getByText('Tôi là sinh viên.')).toBeInTheDocument()
-    const chips = within(card()).getByRole('list', { name: 'Chữ Hán' })
-    expect(within(chips).getAllByRole('listitem').map((c) => c.textContent)).toEqual(['学', '生'])
-    expect(within(chips).queryAllByRole('button')).toHaveLength(0)
-    expect(within(chips).queryAllByRole('link')).toHaveLength(0)
-
-    await act(() => saveSettings(d, { showHanviet: false }))
-    await waitFor(() => expect(screen.queryByText('HỌC SINH')).not.toBeInTheDocument())
+    const back = card().querySelector('.card-back .card-text')!
+    expect(back.textContent).toBe('がくせい\nhọc sinh')
+    expect(back).toHaveClass('card-text-back')
+    expect(within(card()).getByRole('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
   })
 
-  it('mẹo nhớ chỉ có sau khi lật, đóng sẵn; thẻ vừa bấm Quên quay lại thì mẹo tự mở', async () => {
+  it('"Hiện mặt sau trước": thẻ mở ở mặt sau, lật ra mặt trước; lịch ôn như cũ', async () => {
     await addDeck()
-    await addNote(d, 'a', word('猫', 'ねこ', 'con mèo', { mnemonic: 'Mèo kêu "neko neko"' }))
+    await addNote(d, 'a', { front: '猫', back: 'con mèo' })
+    await saveSettings(d, { showBackFirst: true })
     const user = userEvent.setup()
     renderPage()
-    await waitFor(() => expect(frontWord()).toBe('猫'))
-    expect(screen.queryByText(/neko neko/)).not.toBeInTheDocument()
-
+    await waitFor(() => expect(frontWord()).toBe('con mèo'))
+    expect(card().querySelector('.card-front .card-text')).not.toHaveAttribute('lang')
     await user.keyboard(' ')
-    expect(await screen.findByText('Mẹo nhớ')).toBeVisible()
-    expect(screen.getByText(/neko neko/)).not.toBeVisible()
-
-    await user.keyboard('1')
+    const revealed = card().querySelector('.card-back .card-text')!
+    expect(revealed).toHaveTextContent('猫')
+    expect(revealed).toHaveAttribute('lang', 'ja')
+    await user.keyboard('2')
     await waitFor(async () => expect(await logs()).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Quên/ })).not.toBeInTheDocument())
-    // Learning card due in 1 min comes back at once (learn-ahead), with its mnemonic open on the back.
-    await user.keyboard(' ')
-    await screen.findByRole('button', { name: /^Quên/ })
-    expect(screen.getByText(/neko neko/)).toBeVisible()
+    expect((await logs())[0].rating).toBe(3)
   })
 
-  it('thẻ quên ≥ 6 lần có nhãn "Hay quên" và liên kết "Viết mẹo nhớ"', async () => {
+  it('thẻ quên ≥ 6 lần có nhãn "Hay quên"', async () => {
     await addDeck()
     const note = await addNote(d, 'a', word('猫', 'ねこ', 'con mèo'))
     const [c] = await d.cards.where('noteId').equals(note.id).toArray()
@@ -347,29 +350,25 @@ describe('StudyPage — nội dung thẻ', () => {
     })
     renderPage()
     expect(await screen.findByText('Hay quên')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Viết mẹo nhớ' })).toHaveAttribute(
-      'href',
-      `/notes/${note.id}?focus=mnemonic`,
-    )
   })
 
-  it('có giọng ja-JP: nút Phát âm, phím P và tự phát khi lật nếu bật', async () => {
+  it('có giọng ja-JP: nút Phát âm và phím P đọc mặt trước', async () => {
     const synth = stubVoices(['ja-JP'])
     await addDeck()
     await addNote(d, 'a', word('猫', 'ねこ', 'con mèo'))
-    await saveSettings(d, { autoPlayAudio: true, speechRate: 0.9 })
+    await saveSettings(d, { speechRate: 0.9 })
     const user = userEvent.setup()
     renderPage()
     await waitFor(() => expect(frontWord()).toBe('猫'))
     await user.keyboard(' ')
-    await screen.findByRole('button', { name: /^Nhớ/ })
-    expect(synth.speak).toHaveBeenCalledTimes(1)
-    expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: 'ねこ', lang: 'ja-JP', rate: 0.9 })
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
+    expect(synth.speak).not.toHaveBeenCalled()
 
     await user.keyboard('p')
-    expect(synth.speak).toHaveBeenCalledTimes(2)
+    expect(synth.speak).toHaveBeenCalledTimes(1)
+    expect(synth.speak.mock.calls[0][0]).toMatchObject({ text: '猫', lang: 'ja-JP', rate: 0.9 })
     await user.click(screen.getByRole('button', { name: 'Phát âm' }))
-    expect(synth.speak).toHaveBeenCalledTimes(3)
+    expect(synth.speak).toHaveBeenCalledTimes(2)
   })
 
   it('không có giọng ja-JP thì không có nút Phát âm', async () => {
@@ -380,7 +379,7 @@ describe('StudyPage — nội dung thẻ', () => {
     renderPage()
     await waitFor(() => expect(frontWord()).toBe('猫'))
     await user.keyboard(' ')
-    await screen.findByRole('button', { name: /^Nhớ/ })
+    await screen.findByRole('button', { name: /^Đã thuộc/ })
     expect(screen.queryByRole('button', { name: 'Phát âm' })).not.toBeInTheDocument()
   })
 })

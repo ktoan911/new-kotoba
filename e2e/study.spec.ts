@@ -4,7 +4,7 @@ import { navBadge, newCount, tabTo } from './helpers'
 // Default settings: 10 new words a day, so the 15-word N5 set starts with Mới = 10.
 const NEW_PER_DAY = 10
 
-test('học bộ mẫu N5 chỉ bằng bàn phím: Space lật, 3 chấm, U hoàn tác; số Mới, huy hiệu và tiêu đề tab theo ngay', async ({
+test('học bộ mẫu N5 chỉ bằng bàn phím: Space lật, 2 chấm Đã thuộc, U hoàn tác; số Mới, huy hiệu và tiêu đề tab theo ngay', async ({
   page,
 }) => {
   await page.goto('/')
@@ -24,12 +24,12 @@ test('học bộ mẫu N5 chỉ bằng bàn phím: Space lật, 3 chấm, U hoà
   await tabTo(page, 'Hiện đáp án')
   const words: string[] = []
   for (let i = 1; i <= 3; i++) {
-    words.push((await card.locator('.card-front .char-grid').textContent()) ?? '')
+    words.push((await card.locator('.card-front .card-text').textContent()) ?? '')
     await page.keyboard.press('Space')
     await expect(grades).toBeVisible()
-    await page.keyboard.press('3')
+    await page.keyboard.press('2')
 
-    // Nhớ on a New card moves it to a learning step that is not due yet: it leaves today's count at once,
+    // Đã thuộc on a New card moves it to a learning step that is not due yet: it leaves today's count at once,
     // in the header, the nav badge and the tab title, without a reload (a Dexie liveQuery that stopped
     // tracking froze the badge in Chromium only, which fake-indexeddb unit tests cannot catch).
     const left = String(NEW_PER_DAY - i)
@@ -46,6 +46,6 @@ test('học bộ mẫu N5 chỉ bằng bàn phím: Space lật, 3 chấm, U hoà
   await expect(newCount(page)).toHaveText(restored)
   await expect(navBadge(page)).toHaveText(restored)
   await expect(page).toHaveTitle(`(${restored}) Kotoba`)
-  await expect(card.locator('.card-front .char-grid')).toHaveText(words[2])
+  await expect(card.locator('.card-front .card-text')).toHaveText(words[2])
   await expect(page.getByText('Hôm nay 2/')).toBeVisible()
 })

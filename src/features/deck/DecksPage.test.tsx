@@ -43,7 +43,7 @@ beforeEach(async () => {
     { id: 'a1', name: 'Bài 5', parentId: 'a', archived: false, createdAt: 0 },
     { id: 'z', name: 'Cũ', archived: true, createdAt: 0 },
   ])
-  await addNote(d, 'a1', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
+  await addNote(d, 'a1', { front: '水', back: 'nước' })
 })
 
 afterEach(() => {

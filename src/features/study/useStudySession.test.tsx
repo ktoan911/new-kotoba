@@ -10,7 +10,7 @@ import { useStudySession } from './useStudySession'
 
 let d: KotobaDB
 
-const word = (w: string) => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
+const word = (w: string) => ({ front: w, back: `nghĩa ${w}` })
 
 async function startSession() {
   await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
@@ -105,31 +105,30 @@ describe('useStudySession', () => {
     expect(result.current.flipped).toBe(true)
   })
 
-  it('never shows a card of the note just graded (grade buries it)', async () => {
+  it('a grade shows the next review at once, and the counts follow', async () => {
     await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
     const n1 = await addNote(d, 'a', word('いぬ'))
     const n2 = await addNote(d, 'a', word('ねこ'))
-    // Every card is a review due now, the two cards of いぬ first.
-    const cards = await d.cards.toArray()
-    for (const c of cards) {
-      const order = (c.noteId === n1.id ? 0 : 10) + (c.kind === 'recognize' ? 0 : 1)
+    // Both cards are reviews due now, いぬ first.
+    for (const c of await d.cards.toArray()) {
+      const order = c.noteId === n1.id ? 0 : 10
       const reviewed = Date.now() - 4 * 86_400_000
       const fsrs = { ...c.fsrs, state: 2 as const, reps: 3, stability: 5, difficulty: 5, scheduled_days: 3 }
       await d.cards.update(c.id, { fsrs: { ...fsrs, last_review: reviewed, due: Date.now() - 60_000 + order } })
     }
     const { result } = renderHook(() => useStudySession())
     await waitFor(() => expect(result.current.card?.noteId).toBe(n1.id))
-    expect(result.current.counts.review).toBe(4)
+    expect(result.current.counts.review).toBe(2)
     act(() => result.current.flip())
     let pending!: Promise<void>
     act(() => {
       pending = result.current.rate(3)
     })
     expect(result.current.card?.noteId).toBe(n2.id)
-    expect(result.current.counts.review).toBe(2)
+    expect(result.current.counts.review).toBe(1)
     await act(() => pending)
     expect(result.current.card?.noteId).toBe(n2.id)
-    expect(result.current.counts.review).toBe(2)
+    expect(result.current.counts.review).toBe(1)
   })
 
   it('a grade that cannot be written shows a message and the queue from the DB, and grading goes on', async () => {

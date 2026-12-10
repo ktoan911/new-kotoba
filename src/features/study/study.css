@@ -210,25 +210,23 @@
   font-weight: 600;
 }
 
-.card-label-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  font-size: var(--fs-sm);
+.card-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.card-prompt {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--fs-sm);
-}
-
-.card-meaning-lg {
-  margin: 0;
+.card-text-front {
   padding: var(--space-4) 0;
-  font-size: var(--fs-xl);
+  font-family: var(--font-ja-display);
+  font-size: var(--fs-2xl);
   font-weight: 600;
   line-height: 1.35;
+}
+
+.card-text-back {
+  font-size: var(--fs-lg);
+  line-height: 1.5;
 }
 
 .card-back {
@@ -250,108 +248,10 @@
   margin: 0;
 }
 
-.card-reading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--fs-xl);
-}
-
-.card-pitch {
-  color: var(--color-text-muted);
-  font-size: var(--fs-xs);
-}
-
-.card-hanviet {
-  color: var(--color-text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.card-meaning {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-
-.card-pos,
-.card-muted {
-  color: var(--color-text-muted);
-  font-size: var(--fs-sm);
-}
-
 .card-image {
   max-width: min(100%, 16rem);
   height: auto;
   border-radius: var(--radius-md);
-}
-
-.card-examples {
-  align-self: stretch;
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-  text-align: left;
-}
-
-.card-examples > li {
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--color-grid-line);
-  background: var(--color-surface-sunken);
-}
-
-.card-examples > li + li {
-  margin-top: var(--space-2);
-}
-
-.card-examples b {
-  color: var(--color-accent);
-}
-
-.card-mnemonic {
-  align-self: stretch;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  text-align: left;
-}
-
-.card-mnemonic > summary {
-  display: flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.card-mnemonic > p {
-  padding: 0 var(--space-3) var(--space-3);
-}
-
-/* Kanji as chips; not clickable in phase 1 (the kanji page comes in phase 2). */
-.kanji-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.kanji-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--color-grid-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-grid-bg);
-  font-family: var(--font-ja-display);
-  font-size: var(--fs-lg);
 }
 
 .card-actions {
@@ -380,7 +280,7 @@
 
 .grade-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -406,22 +306,10 @@
   --grade-edge: var(--grade-again-bg);
 }
 
-.grade-hard {
-  --grade-fill: var(--grade-hard-bg);
-  --grade-text: var(--grade-hard-fg);
-  --grade-edge: var(--grade-hard-border);
-}
-
 .grade-good {
   --grade-fill: var(--grade-good-bg);
   --grade-text: var(--grade-good-fg);
   --grade-edge: var(--grade-good-bg);
-}
-
-.grade-easy {
-  --grade-fill: var(--grade-easy-bg);
-  --grade-text: var(--grade-easy-fg);
-  --grade-edge: var(--grade-easy-bg);
 }
 
 .grade-label {
@@ -539,8 +427,8 @@
     bottom: 0;
   }
 
-  .card-meaning-lg {
-    font-size: var(--fs-2xl);
+  .card-text-front {
+    font-size: calc(var(--fs-2xl) * 1.25);
   }
 }
 

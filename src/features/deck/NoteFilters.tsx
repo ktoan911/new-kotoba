@@ -1,20 +1,15 @@
-import type { Note } from '../../db/types'
 import { STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 
 /** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). */
 export type StatusFilter = NoteStatus | 'all' | 'leech'
-export type JlptFilter = NonNullable<Note['jlpt']> | 'all' | 'none'
 
 export interface Filters {
   status: StatusFilter
   /** '' = every tag */
   tag: string
-  jlpt: JlptFilter
 }
 
-export const NO_FILTERS: Filters = { status: 'all', tag: '', jlpt: 'all' }
-
-const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const
+export const NO_FILTERS: Filters = { status: 'all', tag: '' }
 
 interface NoteFiltersProps {
   query: string
@@ -25,7 +20,7 @@ interface NoteFiltersProps {
   tags: string[]
 }
 
-/** Search box (word, reading, meaning, Hán Việt; accents ignored) and the status, tag and JLPT filters. */
+/** Search box (front or back; Vietnamese accents ignored) and the status and tag filters. */
 export default function NoteFilters({ query, onQuery, filters, onFilters, tags }: NoteFiltersProps) {
   return (
     <div className="note-filters" role="search">
@@ -34,7 +29,7 @@ export default function NoteFilters({ query, onQuery, filters, onFilters, tags }
         <input
           type="search"
           className="input"
-          placeholder="Tìm từ, cách đọc, nghĩa, Hán Việt"
+          placeholder="Tìm ở mặt trước hoặc mặt sau"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
@@ -64,22 +59,6 @@ export default function NoteFilters({ query, onQuery, filters, onFilters, tags }
               {t}
             </option>
           ))}
-        </select>
-      </label>
-      <label className="field note-filter">
-        <span className="field-label">JLPT</span>
-        <select
-          className="input"
-          value={filters.jlpt}
-          onChange={(e) => onFilters({ ...filters, jlpt: e.target.value as JlptFilter })}
-        >
-          <option value="all">Tất cả</option>
-          {JLPT_LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
-          ))}
-          <option value="none">Không có</option>
         </select>
       </label>
     </div>

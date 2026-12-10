@@ -80,7 +80,6 @@ const LIBRARIES: [name: string, usedFor: string, license: string][] = [
   ['Dexie.js', 'Lưu dữ liệu trong IndexedDB', 'Apache-2.0'],
   ['dexie-react-hooks', 'Cập nhật màn hình khi dữ liệu đổi', 'Apache-2.0'],
   ['ts-fsrs', 'Lịch ôn FSRS', 'MIT'],
-  ['wanakana', 'Đổi romaji sang kana', 'MIT'],
   ['TanStack Virtual', 'Cuộn ảo bảng từ', 'MIT'],
   ['vite-plugin-pwa (Workbox)', 'Chạy offline, cài lên màn hình chính', 'MIT'],
 ]

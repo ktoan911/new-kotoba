@@ -180,6 +180,15 @@ export default function SettingsPage() {
         />
       </Section>
 
+      <Section title="Thẻ học">
+        <Check
+          label="Hiện mặt sau trước"
+          checked={s.showBackFirst}
+          onChange={(on) => void saveSetting({ showBackFirst: on })}
+        />
+        <p className="field-hint">Thẻ mở ra ở mặt sau; lật để xem mặt trước. Lịch ôn không đổi.</p>
+      </Section>
+
       <Section title="Thẻ hay quên">
         <Check
           label="Tự tạm ẩn thẻ hay quên (khi quên đến 8 lần)"
@@ -220,8 +229,8 @@ export default function SettingsPage() {
         <StorageStatus />
       </Section>
 
-      <Section title="Nhập từ">
-        <p>Thêm từ từ văn bản, file .txt, .csv hoặc .json, hoặc dùng bộ mẫu N5.</p>
+      <Section title="Nhập thẻ">
+        <p>Thêm thẻ từ văn bản hoặc file .txt, .csv, .tsv (mặt trước, mặt sau), hoặc dùng bộ mẫu N5.</p>
         <LinkButton to="/import">Mở trang Nhập</LinkButton>
       </Section>
 

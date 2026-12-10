@@ -57,7 +57,7 @@ async function tile(label: string): Promise<HTMLElement> {
 describe('StatsPage', () => {
   it('three days in a row that met the daily goal show a current streak of 3', async () => {
     await d.decks.add({ id: 'x', name: 'N5', archived: false, createdAt: 0 })
-    const note = await addNote(d, 'x', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
+    const note = await addNote(d, 'x', { front: '水', back: 'nước' })
     const card = (await d.cards.where('noteId').equals(note.id).first())!
     // The default goal is 5 reviews; yesterday and the two days before each got 5 (today none yet).
     const today = dayStart(Date.now(), 4)
@@ -92,7 +92,7 @@ describe('StatsPage', () => {
 
   it('lists the most forgotten words with a link to their edit form', async () => {
     await d.decks.add({ id: 'x', name: 'N5', archived: false, createdAt: 0 })
-    const note = await addNote(d, 'x', { word: '猫', reading: 'ねこ', meaning: 'con mèo', tags: [], examples: [] })
+    const note = await addNote(d, 'x', { front: '猫', back: 'con mèo' })
     await d.cards
       .where('noteId')
       .equals(note.id)
@@ -105,7 +105,7 @@ describe('StatsPage', () => {
     const list = await screen.findByRole('list', { name: '20 từ hay quên nhất' })
     const link = within(list).getByRole('link', { name: /猫/ })
     expect(link).toHaveAttribute('href', `/notes/${note.id}`)
-    expect(within(list).getByText('8 lần quên')).toBeInTheDocument()
+    expect(within(list).getByText('4 lần quên')).toBeInTheDocument()
   })
 
   it('an empty database shows how to get the first numbers', async () => {

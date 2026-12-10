@@ -1,10 +1,9 @@
 import type { Rating } from '../../lib/srs/fsrs'
 
-const GRADES: { rating: Rating; label: string; tone: string }[] = [
-  { rating: 1, label: 'Quên', tone: 'again' },
-  { rating: 2, label: 'Khó', tone: 'hard' },
-  { rating: 3, label: 'Nhớ', tone: 'good' },
-  { rating: 4, label: 'Dễ', tone: 'easy' },
+/** Two grades, as on Quizlet: "Chưa thuộc" is Again (1), "Đã thuộc" is Good (3) (spec §5.2). */
+const GRADES: { rating: Rating; label: string; tone: string; keys: string }[] = [
+  { rating: 1, label: 'Chưa thuộc', tone: 'again', keys: '1 ArrowLeft' },
+  { rating: 3, label: 'Đã thuộc', tone: 'good', keys: '2 ArrowRight' },
 ]
 
 interface GradeBarProps {
@@ -12,16 +11,16 @@ interface GradeBarProps {
   onRate: (r: Rating) => void
 }
 
-/** The four grade buttons with the interval each one leads to (§5). */
+/** The two grade buttons with the interval each one leads to. */
 export default function GradeBar({ previews, onRate }: GradeBarProps) {
   return (
     <div className="grade-bar" role="group" aria-label="Chấm điểm">
-      {GRADES.map(({ rating, label, tone }) => (
+      {GRADES.map(({ rating, label, tone, keys }) => (
         <button
           key={rating}
           type="button"
           className={`grade-btn grade-${tone}`}
-          aria-keyshortcuts={String(rating)}
+          aria-keyshortcuts={keys}
           onClick={() => onRate(rating)}
         >
           <span className="grade-label">{label}</span>

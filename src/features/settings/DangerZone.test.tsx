@@ -16,7 +16,7 @@ beforeEach(async () => {
   setDb(d)
   toast.clear()
   await d.decks.add({ id: 'x', name: 'N5', archived: false, createdAt: 0 })
-  await addNote(d, 'x', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
+  await addNote(d, 'x', { front: '水', back: 'nước' })
   await saveSettings(d, { newPerDay: 20 })
 })
 

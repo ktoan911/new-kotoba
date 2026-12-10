@@ -26,27 +26,20 @@ function renderTable() {
   )
 }
 
-const word = (w: string, reading: string, meaning: string, extra: Partial<NoteInput> = {}): NoteInput => ({
-  word: w,
-  reading,
-  meaning,
-  tags: [],
-  examples: [],
-  ...extra,
-})
+const card = (front: string, back: string, tags: string[] = []): NoteInput => ({ front, back, tags })
 
 async function seedThree() {
-  await addNote(d, 'a', word('勉強', 'べんきょう', 'học tập', { hanviet: 'MIỄN CƯỜNG', tags: ['bài 1'], jlpt: 'N5' }), 1)
-  await addNote(d, 'a', word('食べる', 'たべる', 'ăn', { jlpt: 'N4' }), 2)
-  await addNote(d, 'a', word('水', 'みず', 'nước'), 3)
+  await addNote(d, 'a', card('勉強', 'べんきょう\nMIỄN CƯỜNG\nhọc tập', ['bài 1']), 1)
+  await addNote(d, 'a', card('食べる', 'たべる · ăn'), 2)
+  await addNote(d, 'a', card('水', 'みず · nước'), 3)
 }
 
-const noteByWord = (w: string) => d.notes.filter((n) => n.word === w).first()
+const noteByWord = (w: string) => d.notes.filter((n) => n.front === w).first()
 
 const table = () => screen.getByRole('table', { name: 'Các từ trong tập' })
 /** Body rows (the header row excluded). */
 const bodyRows = () => within(table()).queryAllByRole('row').slice(1)
-const words = () => bodyRows().map((r) => r.querySelector('[data-col="word"]')?.textContent ?? '')
+const words = () => bodyRows().map((r) => r.querySelector('[data-col="front"]')?.textContent ?? '')
 
 beforeEach(async () => {
   // jsdom has no layout: give the table's scroll box a viewport height, as the stylesheet does in a browser.
@@ -69,11 +62,9 @@ describe('NoteTable — cuộn ảo', () => {
     const notes: Note[] = Array.from({ length: 10_000 }, (_, i) => ({
       id: `n${i}`,
       deckId: 'a',
-      word: `語${i}`,
-      reading: 'ご',
-      meaning: `nghĩa ${i}`,
+      front: `語${i}`,
+      back: `nghĩa ${i}`,
       tags: [],
-      examples: [],
       createdAt: i,
       updatedAt: i,
     }))
@@ -89,19 +80,28 @@ describe('NoteTable — cuộn ảo', () => {
 })
 
 describe('NoteTable — tìm, lọc, sắp xếp', () => {
-  it('shows each note with its reading, meaning, status, next review and lapses', async () => {
+  it('shows each note with its front, back, deck, status and next review', async () => {
     await seedThree()
     renderTable()
     await screen.findByText('勉強')
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.replace(/[▲▼]/g, ''))).toEqual([
+      '',
+      'Mặt trước',
+      'Mặt sau',
+      'Tập',
+      'Trạng thái',
+      'Lần ôn tới',
+    ])
     const row = bodyRows().find((r) => r.textContent?.includes('勉強'))!
-    expect(within(row).getByText('べんきょう')).toHaveAttribute('lang', 'ja')
-    expect(within(row).getByText('học tập')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: '勉強' })).toHaveAttribute('lang', 'ja')
+    expect(row.querySelector('[data-col="back"]')?.textContent).toBe('べんきょう\nMIỄN CƯỜNG\nhọc tập')
+    expect(row.querySelector('[data-col="deck"]')?.textContent).toBe('Bài 1')
     expect(within(row).getByText('Mới')).toBeInTheDocument()
     const study = await noteByWord('勉強')
     expect(within(row).getByRole('link', { name: '勉強' })).toHaveAttribute('href', `/notes/${study!.id}`)
   })
 
-  it('search ignores Vietnamese accents and case over word, reading, meaning and Hán Việt', async () => {
+  it('search matches the front or the back, ignoring Vietnamese accents and case', async () => {
     const user = userEvent.setup()
     await seedThree()
     renderTable()
@@ -123,7 +123,7 @@ describe('NoteTable — tìm, lọc, sắp xếp', () => {
     await waitFor(() => expect(words()).toHaveLength(3))
   })
 
-  it('filters by status, tag and JLPT', async () => {
+  it('filters by status and tag', async () => {
     const user = userEvent.setup()
     await seedThree()
     const water = await noteByWord('水')
@@ -137,10 +137,7 @@ describe('NoteTable — tìm, lọc, sắp xếp', () => {
 
     await user.selectOptions(screen.getByLabelText('Tag'), 'bài 1')
     await waitFor(() => expect(words()).toEqual(['勉強']))
-    await user.selectOptions(screen.getByLabelText('Tag'), 'Tất cả')
-
-    await user.selectOptions(screen.getByLabelText('JLPT'), 'N4')
-    await waitFor(() => expect(words()).toEqual(['食べる']))
+    expect(screen.queryByLabelText('JLPT')).not.toBeInTheDocument()
   })
 
   it('clicking a column header sorts by it and a second click reverses', async () => {
@@ -150,13 +147,13 @@ describe('NoteTable — tìm, lọc, sắp xếp', () => {
     await screen.findByText('勉強')
     expect(words()).toEqual(['勉強', '食べる', '水'])
 
-    await user.click(screen.getByRole('button', { name: 'Nghĩa' }))
-    expect(words()).toEqual(['食べる', '勉強', '水']) // ăn, học tập, nước
-    expect(screen.getByRole('columnheader', { name: 'Nghĩa' })).toHaveAttribute('aria-sort', 'ascending')
+    await user.click(screen.getByRole('button', { name: 'Mặt sau' }))
+    expect(words()).toEqual(['食べる', '勉強', '水']) // backs た…, べ…, み…
+    expect(screen.getByRole('columnheader', { name: 'Mặt sau' })).toHaveAttribute('aria-sort', 'ascending')
 
-    await user.click(screen.getByRole('button', { name: 'Nghĩa' }))
+    await user.click(screen.getByRole('button', { name: 'Mặt sau' }))
     expect(words()).toEqual(['水', '勉強', '食べる'])
-    expect(screen.getByRole('columnheader', { name: 'Nghĩa' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Mặt sau' })).toHaveAttribute('aria-sort', 'descending')
   })
 })
 
@@ -180,7 +177,7 @@ describe('NoteTable — chọn và Hay quên', () => {
     expect(screen.getByText('Đã chọn 3 từ')).toBeInTheDocument()
   })
 
-  it('a note with a card forgotten 6 times shows "Hay quên" with a "Viết mẹo nhớ" link, and can be filtered', async () => {
+  it('a card forgotten 6 times shows "Hay quên", and can be filtered', async () => {
     const user = userEvent.setup()
     await seedThree()
     const water = await noteByWord('水')
@@ -189,9 +186,8 @@ describe('NoteTable — chọn và Hay quên', () => {
     renderTable()
     await screen.findByText('勉強')
 
-    const row = (w: string) => bodyRows().find((r) => r.querySelector('[data-col="word"]')?.textContent === w)!
+    const row = (w: string) => bodyRows().find((r) => r.querySelector('[data-col="front"]')?.textContent === w)!
     await waitFor(() => expect(within(row('水')).getByText('Hay quên')).toBeInTheDocument())
-    expect(within(row('水')).getByRole('link', { name: 'Viết mẹo nhớ' })).toHaveAttribute('href', `/notes/${water!.id}?focus=mnemonic`)
     expect(within(row('勉強')).queryByText('Hay quên')).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'Hay quên')
@@ -267,7 +263,7 @@ describe('NoteTable — thao tác hàng loạt', () => {
       const row = bodyRows().find((r) => r.textContent?.includes('水'))!
       expect(within(row).getByText('Tạm ẩn')).toBeInTheDocument()
     })
-    expect((await d.cards.toArray()).filter((c) => c.suspended)).toHaveLength(2)
+    expect((await d.cards.toArray()).filter((c) => c.suspended)).toHaveLength(1)
 
     await user.click(screen.getByRole('checkbox', { name: 'Chọn 水' }))
     await user.click(screen.getByRole('button', { name: 'Bỏ tạm ẩn' }))

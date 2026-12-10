@@ -1,10 +1,10 @@
 import type { KotobaDB } from '../../db/db'
-import { loadPlanContext } from '../../db/importService'
+import { exportDeckTsv } from '../../db/importService'
 import type { Deck } from '../../db/types'
-import { ancestorIds, deckPath, subtreeIds } from '../../lib/decks'
+import { deckPath } from '../../lib/decks'
 import { downloadText } from '../../lib/download'
-import { exportDeckJson } from '../../lib/export/deckJson'
-import { exportFreeText } from '../../lib/export/freeText'
+
+export { deckTreeIds } from '../../lib/decks'
 
 /** A deck as lists and pickers show it. */
 export interface DeckOption {
@@ -21,18 +21,6 @@ export function deckOptions(decks: Deck[]): DeckOption[] {
     .sort((a, b) => collator.compare(a.path, b.path))
 }
 
-/**
- * The decks whose words belong to a deck in Kho từ: the subtree "Học" studies (archived subdecks left out),
- * or the whole subtree for an archived deck — the same rule as `listDecksWithCounts`' word count.
- */
-export function deckTreeIds(decks: Deck[], id: string): Set<string> {
-  const byId = new Map(decks.map((x) => [x.id, x]))
-  const deck = byId.get(id)
-  if (!deck) return new Set()
-  const archived = deck.archived || ancestorIds(decks, id).some((a) => byId.get(a)?.archived)
-  return subtreeIds(decks, [id], { includeArchived: archived })
-}
-
 /** A file name from a deck path: "N3 › Bài 5" → "N3-Bài-5" (letters with Vietnamese accents are kept). */
 export function fileSlug(path: string): string {
   const slug = path
@@ -43,15 +31,9 @@ export function fileSlug(path: string): string {
   return slug === '' ? 'tap' : slug
 }
 
-/** Exports the words Kho từ shows for the deck (its tree), oldest first, as JSON or free text. */
-export async function exportDeck(d: KotobaDB, deckId: string, format: 'json' | 'text'): Promise<void> {
-  const { decks, notes, readingsBlockNoteIds } = await loadPlanContext(d)
-  const tree = deckTreeIds(decks, deckId)
-  const words = notes.filter((n) => tree.has(n.deckId)).sort((a, b) => a.createdAt - b.createdAt)
-  const path = deckPath(decks, deckId)
-  if (format === 'json') {
-    downloadText(`${fileSlug(path)}.json`, exportDeckJson(path, words, readingsBlockNoteIds), 'application/json')
-  } else {
-    downloadText(`${fileSlug(path)}.txt`, exportFreeText(words, readingsBlockNoteIds), 'text/plain;charset=utf-8')
-  }
+/** Downloads the cards Kho từ shows for the deck (its tree), oldest first, as a `.tsv` file. */
+export async function exportDeck(d: KotobaDB, deckId: string): Promise<void> {
+  const decks = await d.decks.toArray()
+  const text = await exportDeckTsv(d, deckId)
+  downloadText(`${fileSlug(deckPath(decks, deckId))}.tsv`, text, 'text/tab-separated-values;charset=utf-8')
 }

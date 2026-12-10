@@ -488,39 +488,6 @@ textarea {
   margin-top: var(--space-2);
 }
 
-/* ---------- CharGrid: genkō yōshi squares ---------- */
-
-.char-grid {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 100%;
-  font-family: var(--font-ja-display);
-  line-height: 1;
-}
-
-.char-cell {
-  --cell: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--cell);
-  height: var(--cell);
-  margin: 0 0 -1px -1px;
-  border: 1px solid var(--color-grid-line);
-  background-color: var(--color-grid-bg);
-  background-image: var(--grid-guides);
-  font-size: calc(var(--cell) * 0.68);
-}
-
-.char-cell:first-child {
-  margin-left: 0;
-}
-
-.char-grid-lg .char-cell {
-  --cell: clamp(3.5rem, 17vw, 5.5rem);
-}
-
 /* ---------- Dialog ---------- */
 
 .dialog-backdrop {

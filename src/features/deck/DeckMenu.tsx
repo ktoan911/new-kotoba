@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 
-export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportJson' | 'exportText' | 'import' | 'delete'
+export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'import' | 'delete'
 
 interface DeckMenuProps {
   /** Deck path, for the button's accessible name. */
@@ -15,8 +15,7 @@ function items(archived: boolean): [DeckAction, string][] {
     ['newPerDay', 'Từ mới mỗi ngày'],
     ['merge', 'Gộp vào…'],
     ['archive', archived ? 'Bỏ lưu trữ' : 'Lưu trữ'],
-    ['exportJson', 'Xuất JSON'],
-    ['exportText', 'Xuất văn bản tự do'],
+    ['exportTsv', 'Xuất (.tsv)'],
     ['import', 'Nhập vào tập này'],
     ['delete', 'Xóa tập'],
   ]

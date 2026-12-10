@@ -4,12 +4,11 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { getDb } from '../../db/db'
 import type { Card, Note } from '../../db/types'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { normalizeVietnamese } from '../../lib/kana/normalize'
 import { LEECH_LAPSES, noteStatus, STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import EmptyState from '../../ui/EmptyState'
 import BulkBar from './BulkBar'
 import type { DeckOption } from './deckActions'
-import { formatDate } from '../../lib/format'
+import { formatDate, normalizeVietnamese } from '../../lib/format'
 import NoteFilters, { NO_FILTERS, type Filters } from './NoteFilters'
 
 interface NoteTableProps {
@@ -17,25 +16,26 @@ interface NoteTableProps {
   deckId: string
   /** Decks whose words the table lists (the deck and the subdecks Học studies). */
   deckIds: string[]
-  /** Every deck, for "Chuyển tập". */
+  /** Every deck, for "Chuyển tập" and the "Tập" column. */
   decks: DeckOption[]
 }
 
 interface Row {
   note: Note
+  /** Path of the note's deck. */
+  deck: string
   status: NoteStatus
-  /** Earliest due of the cards already being studied; undefined while all are New, or when suspended. */
+  /** Due of the card once it is being studied; undefined while New, or when suspended. */
   next?: number
-  lapses: number
-  /** A card has `lapses ≥ LEECH_LAPSES`: "Hay quên" with a link to write a mnemonic (TK §7.6). */
+  /** The card has `lapses ≥ LEECH_LAPSES`: "Hay quên" (TK §7.6). */
   leech: boolean
-  /** Meaning and Hán Việt, lower-cased without Vietnamese accents. */
-  vi: string
-  /** Word and readings, lower-cased. */
-  ja: string
+  /** Front and back, lower-cased. */
+  text: string
+  /** Front and back, lower-cased without Vietnamese accents. */
+  folded: string
 }
 
-type SortKey = 'word' | 'reading' | 'meaning' | 'status' | 'next' | 'lapses'
+type SortKey = 'front' | 'back' | 'deck' | 'status' | 'next'
 interface Sort {
   /** `created` = the order words were added, until a column header is clicked. */
   key: SortKey | 'created'
@@ -43,21 +43,19 @@ interface Sort {
 }
 
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'word', label: 'Từ' },
-  { key: 'reading', label: 'Cách đọc' },
-  { key: 'meaning', label: 'Nghĩa' },
+  { key: 'front', label: 'Mặt trước' },
+  { key: 'back', label: 'Mặt sau' },
+  { key: 'deck', label: 'Tập' },
   { key: 'status', label: 'Trạng thái' },
   { key: 'next', label: 'Lần ôn tới' },
-  { key: 'lapses', label: 'Số lần quên' },
 ]
 
 const SEARCH_DEBOUNCE_MS = 150
 /** Row heights; the CSS gives rows the same fixed height (one line on wide screens, two on phones). */
 const ROW_HEIGHT_WIDE = 48
 const ROW_HEIGHT_NARROW = 76
-/** A leech row has room for the "Hay quên" marker and the 44 px "Viết mẹo nhớ" link. */
-const LEECH_EXTRA_WIDE = 48
-const LEECH_EXTRA_NARROW = 48
+/** On phones a leech row has a third line for the "Hay quên" marker. */
+const LEECH_EXTRA_NARROW = 32
 
 const ja = new Intl.Collator('ja')
 const vi = new Intl.Collator('vi', { sensitivity: 'base', numeric: true })
@@ -66,12 +64,11 @@ const RANK: Record<NoteStatus, number> = { new: 0, learning: 1, young: 2, mature
 
 const COMPARE: Record<Sort['key'], (a: Row, b: Row) => number> = {
   created: (a, b) => a.note.createdAt - b.note.createdAt,
-  word: (a, b) => ja.compare(a.note.word, b.note.word),
-  reading: (a, b) => ja.compare(a.note.reading, b.note.reading),
-  meaning: (a, b) => vi.compare(a.note.meaning, b.note.meaning),
+  front: (a, b) => ja.compare(a.note.front, b.note.front),
+  back: (a, b) => vi.compare(a.note.back, b.note.back),
+  deck: (a, b) => vi.compare(a.deck, b.deck),
   status: (a, b) => RANK[a.status] - RANK[b.status],
   next: (a, b) => (a.next ?? Number.MAX_SAFE_INTEGER) - (b.next ?? Number.MAX_SAFE_INTEGER),
-  lapses: (a, b) => a.lapses - b.lapses,
 }
 
 /**
@@ -87,41 +84,37 @@ async function loadNotesAndCards(deckIds: string[]): Promise<[Note[], Card[]]> {
   return [perDeck.flat(), cards as Card[]]
 }
 
-function buildRows(notes: Note[], cards: Card[]): Row[] {
+function buildRows(notes: Note[], cards: Card[], deckPaths: Map<string, string>): Row[] {
   const byNote = new Map<string, Card[]>(notes.map((n) => [n.id, []]))
   for (const c of cards) byNote.get(c.noteId)?.push(c)
   return notes.map((note) => {
     const own = byNote.get(note.id) ?? []
-    const status = noteStatus(own)
     let next: number | undefined
-    let lapses = 0
     let leech = false
     for (const c of own) {
-      lapses += c.fsrs.lapses
       if (c.fsrs.lapses >= LEECH_LAPSES) leech = true
       if (!c.suspended && c.fsrs.state !== 0 && (next === undefined || c.fsrs.due < next)) next = c.fsrs.due
     }
+    const text = `${note.front}\n${note.back}`
     return {
       note,
-      status,
+      deck: deckPaths.get(note.deckId) ?? '',
+      status: noteStatus(own),
       next,
-      lapses,
       leech,
-      vi: normalizeVietnamese(`${note.meaning} | ${note.hanviet ?? ''}`),
-      ja: `${note.word} ${note.reading} ${note.readingDotted ?? ''}`.toLowerCase(),
+      text: text.toLowerCase(),
+      folded: normalizeVietnamese(text),
     }
   })
 }
 
+/** Search matches the front or the back, as typed or without Vietnamese accents. */
 function matches(row: Row, query: string, filters: Filters): boolean {
   if (filters.status === 'leech' ? !row.leech : filters.status !== 'all' && row.status !== filters.status) return false
   if (filters.tag !== '' && !row.note.tags.includes(filters.tag)) return false
-  if (filters.jlpt === 'none' ? row.note.jlpt !== undefined : filters.jlpt !== 'all' && row.note.jlpt !== filters.jlpt) {
-    return false
-  }
   if (query === '') return true
-  const viQuery = normalizeVietnamese(query)
-  return (viQuery !== '' && row.vi.includes(viQuery)) || row.ja.includes(query.toLowerCase())
+  const folded = normalizeVietnamese(query)
+  return row.text.includes(query.toLowerCase()) || (folded !== '' && row.folded.includes(folded))
 }
 
 /** One-line rows from here; below it (phones, and tablets beside the deck column) rows take two lines. */
@@ -151,7 +144,10 @@ export default function NoteTable({ deckId, deckIds, decks }: NoteTableProps) {
     return () => clearTimeout(timer)
   }, [query])
 
-  const rows = useMemo(() => (data ? buildRows(data[0], data[1]) : []), [data])
+  const rows = useMemo(
+    () => (data ? buildRows(data[0], data[1], new Map(decks.map((x) => [x.id, x.path]))) : []),
+    [data, decks],
+  )
   const tags = useMemo(() => [...new Set(rows.flatMap((r) => r.note.tags))].sort(vi.compare), [rows])
   const shown = useMemo(() => {
     const compare = COMPARE[sort.key]
@@ -262,13 +258,10 @@ interface VirtualRowsProps {
   onToggle: (id: string, on: boolean) => void
 }
 
-/** Only the rows in view (plus a few) are in the DOM, so 10 000 words scroll smoothly. */
+/** Only the rows in view (plus a few) are in the DOM, so 10 000 cards scroll smoothly. */
 function VirtualRows({ rows, wide, selected, onToggle }: VirtualRowsProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const heightOf = (row: Row) =>
-    wide
-      ? ROW_HEIGHT_WIDE + (row.leech ? LEECH_EXTRA_WIDE : 0)
-      : ROW_HEIGHT_NARROW + (row.leech ? LEECH_EXTRA_NARROW : 0)
+  const heightOf = (row: Row) => (wide ? ROW_HEIGHT_WIDE : ROW_HEIGHT_NARROW + (row.leech ? LEECH_EXTRA_NARROW : 0))
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual is the library the plan names
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -283,8 +276,7 @@ function VirtualRows({ rows, wide, selected, onToggle }: VirtualRowsProps) {
       <div className="note-space" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index]
-          const { note, status, next, lapses, leech } = row
-          const reading = note.readingDotted ?? note.reading
+          const { note, status, next, leech } = row
           return (
             <div
               key={item.key}
@@ -299,41 +291,30 @@ function VirtualRows({ rows, wide, selected, onToggle }: VirtualRowsProps) {
                 <label className="note-check-hit">
                   <input
                     type="checkbox"
-                    aria-label={`Chọn ${note.word}`}
+                    aria-label={`Chọn ${note.front}`}
                     checked={selected.has(note.id)}
                     onChange={(e) => onToggle(note.id, e.target.checked)}
                   />
                 </label>
               </div>
-              <div className="note-cell" data-col="word" role="cell">
+              <div className="note-cell" data-col="front" role="cell">
                 <Link to={`/notes/${note.id}`} lang="ja">
-                  {note.word}
+                  {note.front}
                 </Link>
               </div>
-              <div className="note-cell" data-col="reading" role="cell" lang="ja">
-                {reading}
+              <div className="note-cell" data-col="back" role="cell">
+                {note.back}
               </div>
-              <div className="note-cell" data-col="meaning" role="cell">
-                {note.meaning}
+              <div className="note-cell" data-col="deck" role="cell">
+                {row.deck}
               </div>
               <div className="note-cell" data-col="status" role="cell">
                 <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
-                {leech && (
-                  <>
-                    <span className="status status-leech">Hay quên</span>
-                    <Link className="note-mnemonic-link" to={`/notes/${note.id}?focus=mnemonic`}>
-                      Viết mẹo nhớ
-                    </Link>
-                  </>
-                )}
+                {leech && <span className="status status-leech">Hay quên</span>}
               </div>
               <div className="note-cell" data-col="next" role="cell">
                 <span className="note-cell-label">Ôn tới </span>
                 {next === undefined ? '—' : formatDate(next)}
-              </div>
-              <div className="note-cell" data-col="lapses" role="cell">
-                <span className="note-cell-label">Quên </span>
-                {lapses}
               </div>
             </div>
           )

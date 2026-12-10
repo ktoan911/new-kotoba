@@ -91,13 +91,12 @@
   font-weight: 600;
 }
 
-.lapse-reading {
-  color: var(--color-text-muted);
-}
-
 .lapse-meaning {
   flex: 1 1 8rem;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lapse-count {

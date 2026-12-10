@@ -30,8 +30,6 @@ export interface StudySession {
   reload(): Promise<void>
   /** The first queue load has not finished yet. */
   loading: boolean
-  /** The current card was rated Quên earlier in this session, or is relearning: open its mnemonic. */
-  forgotten: boolean
 }
 
 interface Loaded {
@@ -85,8 +83,8 @@ function previewsFor(card: Card | undefined, settings: Settings, now: number): R
 /**
  * Today's study session (TK §7.3–7.6, spec §9 "chấm điểm phản hồi dưới 50 ms").
  *
- * A grade shows the next card at once from the queue already in memory (`rest`): the note's other cards
- * are dropped as `grade` buries them, and counts follow. The write then runs in the background, in order
+ * A grade shows the next card at once from the queue already in memory (`rest`), and counts follow.
+ * The write then runs in the background, in order
  * with other writes, and is followed by one queue rebuild that brings limits, counts, learning cards
  * falling due and the 4:00 rollover up to date without replacing the card on screen. The rebuild is
  * waited for instead when the known queue runs out (learn-ahead, done screen), and after undo.
@@ -106,7 +104,6 @@ export function useStudySession(): StudySession {
   const turnSeq = useRef(0)
   // Writes (grades, undo) run one after another, in the order they were made.
   const writes = useRef<Promise<unknown>>(Promise.resolve())
-  const [forgottenIds, setForgottenIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const setLoaded = useCallback((next: Loaded) => {
     loadedRef.current = next
@@ -156,7 +153,6 @@ export function useStudySession(): StudySession {
       const now = Date.now()
       const { queue, nextLearningDue, notes, newIds } = await loadQueue(d, {
         deckIds: s.selectedDeckIds,
-        direction: s.cardDirection,
         now,
         settings: s,
       })
@@ -185,8 +181,8 @@ export function useStudySession(): StudySession {
     reload().catch(() => toast.show({ message: 'Không tải được thẻ cần học. Hãy tải lại trang.' }))
   }, [reload])
 
-  // Deck selection and direction decide the queue; the study mode does not.
-  const scope = settings && JSON.stringify([settings.selectedDeckIds, settings.cardDirection])
+  // The deck selection decides the queue.
+  const scope = settings && JSON.stringify(settings.selectedDeckIds)
   useEffect(() => {
     if (scope !== undefined) backgroundReload()
   }, [scope, backgroundReload])
@@ -243,12 +239,10 @@ export function useStudySession(): StudySession {
           now,
           durationMs: Math.min(Math.max(0, now - current.shownAt), MAX_DURATION_MS),
         })
-        if (r === 1) setForgottenIds((ids) => new Set(ids).add(graded.id))
       }
       const failure = 'Không lưu được lượt chấm. Hãy thử lại.'
 
-      // `grade` buries the note's other cards, except those in their learning steps.
-      const rest = current.rest.filter((c) => c.noteId !== graded.noteId || isLearning(c))
+      const rest = current.rest
       const next = rest[0]
       if (!next || !current.notes.has(next.noteId)) return exclusive(gradeIt, failure, turn)
 
@@ -299,6 +293,5 @@ export function useStudySession(): StudySession {
     nextLearningDue: loaded?.nextLearningDue,
     reload,
     loading: loaded === undefined,
-    forgotten: card !== undefined && (card.fsrs.state === 3 || forgottenIds.has(card.id)),
   }
 }

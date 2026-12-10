@@ -309,13 +309,13 @@
   width: 100%;
 }
 
-/* Phone / tablet row: two lines — word, reading, status / meaning, next review, lapses. */
+/* Phone / tablet row: two lines — front, deck, status / back, next review. */
 .note-row {
   display: grid;
-  grid-template-columns: var(--touch-min) auto minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--touch-min) minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'check word reading reading status'
-    'check meaning meaning next lapses';
+    'check front deck status'
+    'check back back next';
   align-items: center;
   column-gap: var(--space-2);
   padding-right: var(--space-2);
@@ -359,50 +359,49 @@
   cursor: pointer;
 }
 
-.note-cell[data-col='word'] {
-  grid-area: word;
+.note-cell[data-col='front'] {
+  grid-area: front;
   font-size: var(--fs-lg);
 }
 
-.note-cell[data-col='word'] > a {
+.note-cell[data-col='front'] > a {
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
 }
 
-.note-cell[data-col='word'] > a:hover {
+.note-cell[data-col='front'] > a:hover {
   text-decoration: underline;
 }
 
-.note-cell[data-col='reading'] {
-  grid-area: reading;
-  color: var(--color-text-muted);
+.note-cell[data-col='back'] {
+  grid-area: back;
 }
 
-.note-cell[data-col='meaning'] {
-  grid-area: meaning;
+.note-cell[data-col='deck'] {
+  grid-area: deck;
+  max-width: 8rem;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
 }
 
 .note-cell[data-col='status'] {
   grid-area: status;
 }
 
-/* "Hay quên" (TK §7.6): the marker and a 44 px "Viết mẹo nhớ" link share the status cell; on phones the
-   cell moves to a third line of the row. */
+/* "Hay quên" (TK §7.6): on phones the status cell, with the marker, moves to a third line of the row. */
 .note-row[data-leech] {
   grid-template-areas:
-    'check word reading reading reading'
-    'check meaning meaning next lapses'
-    'check status status status status';
+    'check front front deck'
+    'check back back next'
+    'check status status status';
 }
 
 .note-row[data-leech] .note-cell[data-col='status'] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  align-content: center;
   gap: 0 var(--space-2);
-  white-space: normal;
 }
 
 .status-leech {
@@ -410,27 +409,11 @@
   color: var(--color-danger);
 }
 
-.note-mnemonic-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch-min);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.note-cell[data-col='next'],
-.note-cell[data-col='lapses'] {
+.note-cell[data-col='next'] {
+  grid-area: next;
   color: var(--color-text-muted);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.note-cell[data-col='next'] {
-  grid-area: next;
-}
-
-.note-cell[data-col='lapses'] {
-  grid-area: lapses;
 }
 
 /* The header: sort buttons that wrap on narrow screens, one per column. */
@@ -514,9 +497,7 @@
   .note-row[data-leech],
   .note-row.note-head {
     display: grid;
-    grid-template-columns:
-      var(--touch-min) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr)
-      7.5rem 6.5rem 5.5rem;
+    grid-template-columns: var(--touch-min) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.8fr) 11rem 6.5rem;
     grid-template-areas: none;
     gap: 0 var(--space-2);
   }
@@ -525,8 +506,16 @@
     grid-area: auto;
   }
 
-  .note-cell[data-col='word'] {
+  .note-cell[data-col='front'] {
     font-size: var(--fs-md);
+  }
+
+  .note-cell[data-col='deck'] {
+    max-width: none;
+  }
+
+  .note-row[data-leech] .note-cell[data-col='status'] {
+    flex-wrap: nowrap;
   }
 
   .note-cell-label {

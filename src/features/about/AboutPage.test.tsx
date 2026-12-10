@@ -19,7 +19,6 @@ const LIBRARIES: [name: RegExp, license: RegExp][] = [
   [/^React$/, /MIT/],
   [/^Dexie/, /Apache-2\.0/],
   [/^ts-fsrs$/, /MIT/],
-  [/^wanakana$/, /MIT/],
   [/Workbox/, /MIT/],
 ]
 

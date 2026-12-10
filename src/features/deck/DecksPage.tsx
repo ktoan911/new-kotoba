@@ -71,10 +71,9 @@ export default function DecksPage() {
           toast.show({ message: 'Không lưu được thay đổi. Hãy thử lại.' })
         }
         return
-      case 'exportJson':
-      case 'exportText':
+      case 'exportTsv':
         try {
-          await exportDeck(getDb(), deck.id, action === 'exportJson' ? 'json' : 'text')
+          await exportDeck(getDb(), deck.id)
         } catch {
           toast.show({ message: 'Không xuất được tập. Hãy thử lại.' })
         }

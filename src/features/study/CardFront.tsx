@@ -1,55 +1,54 @@
-import { Link } from 'react-router-dom'
 import type { Card, Note } from '../../db/types'
 import { LEECH_LAPSES } from '../../lib/stats'
-import CharGrid from '../../ui/CharGrid'
 
+export type Face = 'front' | 'back'
+
+/** The text of one face: the front is Japanese (`lang="ja"`); the back may hold an old note's image. */
+export function FaceText({ note, face }: { note: Note; face: Face }) {
+  if (face === 'front') {
+    return (
+      <p className="card-text card-text-front" lang="ja">
+        {note.front}
+      </p>
+    )
+  }
+  return (
+    <>
+      <p className="card-text card-text-back">{note.back}</p>
+      {note.image && <img className="card-image" src={note.image} alt="Ảnh minh họa của thẻ" />}
+    </>
+  )
+}
 
 interface CardFrontProps {
   card: Card
   note: Note
+  /** The face shown first: the front, or the back with "Hiện mặt sau trước". */
+  face: Face
 }
 
-const PROMPT: Partial<Record<Card['kind'], string>> = {
-  recognize: 'Từ này nghĩa là gì?',
-  recall: 'Tiếng Nhật là gì?',
-  kanjiReadings: 'Chữ này có những cách đọc nào?',
-}
-
-function Labels({ card, note }: CardFrontProps) {
+function Labels({ card, note }: Omit<CardFrontProps, 'face'>) {
   const leech = card.fsrs.lapses >= LEECH_LAPSES
-  if (!note.jlpt && note.tags.length === 0 && card.fsrs.state !== 0 && !leech) return null
+  if (note.tags.length === 0 && card.fsrs.state !== 0 && !leech) return null
   return (
     <div className="card-labels">
-      {note.jlpt && <span className="card-label">{note.jlpt}</span>}
       {note.tags.map((t) => (
         <span key={t} className="card-label card-label-tag">
           {t}
         </span>
       ))}
-      {card.fsrs.state === 0 && <span className="card-label card-label-new">Từ mới</span>}
-      {leech && (
-        <>
-          <span className="card-label card-label-leech">Hay quên</span>
-          <Link className="card-label-link" to={`/notes/${note.id}?focus=mnemonic`}>
-            Viết mẹo nhớ
-          </Link>
-        </>
-      )}
+      {card.fsrs.state === 0 && <span className="card-label card-label-new">Thẻ mới</span>}
+      {leech && <span className="card-label card-label-leech">Hay quên</span>}
     </div>
   )
 }
 
-/** Front of the card: Japanese word (recognize), meaning (recall) or a kanji (kanjiReadings). */
-export default function CardFront({ card, note }: CardFrontProps) {
+/** The side of the card shown first, with its labels (tags, new, "Hay quên"). */
+export default function CardFront({ card, note, face }: CardFrontProps) {
   return (
     <div className="card-front">
       <Labels card={card} note={note} />
-      <p className="card-prompt">{PROMPT[card.kind] ?? PROMPT.recognize}</p>
-      {card.kind === 'recall' ? (
-        <p className="card-meaning-lg">{note.meaning}</p>
-      ) : (
-        <CharGrid text={note.word} size="lg" />
-      )}
+      <FaceText note={note} face={face} />
     </div>
   )
 }

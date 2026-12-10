@@ -18,6 +18,6 @@ test('sau lần tải đầu, tắt mạng rồi tải lại vẫn thấy thẻ 
   expect(await page.evaluate(() => navigator.onLine)).toBe(false)
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await page.getByRole('button', { name: 'Hiện đáp án' }).click()
-  await page.getByRole('button', { name: /^Nhớ/ }).click()
+  await page.getByRole('button', { name: /^Đã thuộc/ }).click()
   await expect(newCount(page)).toHaveText('9')
 })

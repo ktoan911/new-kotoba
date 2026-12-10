@@ -10,7 +10,7 @@ import RecoveryScreen from './RecoveryScreen'
 let d: KotobaDB
 let reload: ReturnType<typeof vi.fn>
 
-const word = (w: string) => ({ word: w, reading: w, meaning: `nghĩa ${w}`, tags: [], examples: [] })
+const word = (w: string) => ({ front: w, back: `nghĩa ${w}` })
 
 beforeEach(async () => {
   d = createDb(`t-${newId()}`)
@@ -52,7 +52,7 @@ describe('RecoveryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Thay toàn bộ dữ liệu bằng file này (2 từ)' }))
 
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect((await d.notes.toArray()).map((n) => n.word).sort()).toEqual(['とり', 'ねこ'])
+    expect((await d.notes.toArray()).map((n) => n.front).sort()).toEqual(['とり', 'ねこ'])
   })
 
   it('file hỏng báo lỗi và không đổi gì', async () => {

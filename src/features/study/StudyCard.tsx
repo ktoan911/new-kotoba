@@ -2,15 +2,15 @@ import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Card, Note } from '../../db/types'
 import type { Rating } from '../../lib/srs/fsrs'
 import CardBack from './CardBack'
-import CardFront from './CardFront'
+import CardFront, { type Face } from './CardFront'
 import GradeBar from './GradeBar'
 
 interface StudyCardProps {
   card: Card
   note: Note
-  showHanviet: boolean
+  /** "Hiện mặt sau trước": the back is shown first and the flip reveals the front. */
+  showBackFirst: boolean
   flipped: boolean
-  forgotten: boolean
   previews: Record<Rating, string>
   /** Focus "Hiện đáp án" when the card appears (after a grading or undo, not on page load). */
   focusOnShow: boolean
@@ -22,12 +22,11 @@ interface StudyCardProps {
 /** Clicks on these inside the card keep their own meaning instead of flipping it. */
 const OWN_CLICK = 'a, button, input, textarea, select, summary, label'
 
-/**
- * One card: front, back once flipped, then the grade bar.
- * Rendered with a key per showing of a card, so its local state (mnemonic) starts fresh.
- */
+/** One card: the first face, the other one once flipped, then the grade bar. Keyed per showing of a card. */
 export default function StudyCard(props: StudyCardProps) {
   const { card, note, flipped, focusOnShow, onFlip } = props
+  const first: Face = props.showBackFirst ? 'back' : 'front'
+  const second: Face = props.showBackFirst ? 'front' : 'back'
   const showButtonRef = useRef<HTMLButtonElement>(null)
   const backRef = useRef<HTMLDivElement>(null)
 
@@ -53,17 +52,8 @@ export default function StudyCard(props: StudyCardProps) {
         aria-label="Thẻ đang học"
         onClick={onCardClick}
       >
-        <CardFront card={card} note={note} />
-        {flipped && (
-          <CardBack
-            ref={backRef}
-            card={card}
-            note={note}
-            showHanviet={props.showHanviet}
-            forgotten={props.forgotten}
-            onSpeak={props.onSpeak}
-          />
-        )}
+        <CardFront card={card} note={note} face={first} />
+        {flipped && <CardBack ref={backRef} note={note} face={second} onSpeak={props.onSpeak} />}
       </section>
 
       <div className="study-controls">

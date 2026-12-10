@@ -20,8 +20,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "ts-fsrs": "^6.0.1",
-    "wanakana": "^5.3.1"
+    "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

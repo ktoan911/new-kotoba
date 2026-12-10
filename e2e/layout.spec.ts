@@ -13,7 +13,7 @@ test.use({ viewport: { width: WIDTH, height: 740 }, userAgent: IPHONE_UA, hasTou
 const ROUTES: { path: string; heading: string; loaded: (page: Page) => Locator }[] = [
   { path: '/', heading: 'Học hôm nay', loaded: (p) => p.getByRole('region', { name: 'Thẻ đang học' }) },
   { path: '/decks', heading: 'Kho từ', loaded: (p) => p.getByRole('link', { name: /^Mẫu N5 15 từ/ }) },
-  { path: '/import', heading: 'Nhập từ', loaded: (p) => p.getByLabel('Dán văn bản hoặc nội dung file') },
+  { path: '/import', heading: 'Nhập thẻ', loaded: (p) => p.getByLabel('Dán văn bản hoặc nội dung file') },
   { path: '/stats', heading: 'Thống kê', loaded: (p) => p.getByRole('heading', { name: 'Lịch học 1 năm' }) },
   { path: '/settings', heading: 'Cài đặt', loaded: (p) => p.getByText('Mọi thay đổi được lưu ngay.') },
   { path: '/about', heading: 'Giới thiệu', loaded: (p) => p.getByRole('table', { name: /Nguồn dữ liệu từ điển/ }) },
@@ -38,7 +38,7 @@ test('360×740: không route nào tràn ngang khi có dữ liệu mẫu', async 
     await expectNoHorizontalOverflow(page, path)
   }
 
-  // The deck's word table, and a flipped card with the four grade buttons.
+  // The deck's word table, and a flipped card with the two grade buttons.
   await page.goto('/#/decks')
   await page.getByRole('link', { name: /^Mẫu N5/ }).click()
   await expect(page.locator('.note-count')).toHaveText('15 từ')
