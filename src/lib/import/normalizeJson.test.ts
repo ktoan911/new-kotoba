@@ -87,6 +87,14 @@ describe('normalizeJson', () => {
     expect(bad?.warnings.some((w) => w.message.includes('thiếu nghĩa'))).toBe(true);
   });
 
+  it('reports missing word with index (§11: skipped, numbered)', () => {
+    const r = normalizeJson('[{"word":"a","meaning":"x"},{"reading":"ねこ","meaning":"con mèo"}]');
+    const bad = r.items[1];
+    expect(bad?.status).toBe('error');
+    expect(bad?.index).toBe(2);
+    expect(bad?.warnings.some((w) => w.code === 'missing-word' && w.message.includes('thiếu từ'))).toBe(true);
+  });
+
   it('reports broken JSON in Vietnamese without items', () => {
     const r = normalizeJson('[{"word": ');
     expect(r.fatal?.startsWith('File JSON bị lỗi')).toBe(true);
