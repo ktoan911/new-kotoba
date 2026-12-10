@@ -13,6 +13,7 @@ bin/n npm test         # kiểm thử đơn vị
 bin/n npm run lint
 bin/n npm run typecheck
 bin/n npm run build
+bin/n npm run size     # JS tải lần đầu (gzip) phải < 1 MiB, chạy sau build
 bin/e2e                # build + Playwright (Docker)
 ```
 
@@ -80,5 +81,11 @@ bin/e2e                # build + Playwright (Docker)
 - Vùng nguy hiểm: nút "Xóa" chỉ bật khi ô gõ, sau khi chuẩn hóa NFC, đúng bằng `XÓA` (không bỏ khoảng trắng, không đổi hoa thường); xong hiện toast "Đã xóa toàn bộ dữ liệu".
 - Thống kê: một lần đọc `loadStats` trong truy vấn sống (mọi lần đọc bắt đầu trước `await`), số liệu dẫn xuất ghi nhớ bằng `useMemo`. Ô số: chuỗi hiện tại/dài nhất, tỉ lệ nhớ 30 ngày so với mục tiêu ("—" khi chưa có lượt ôn Review), thời gian học hôm nay, tổng số từ, số từ đã thuộc (đúng sáu ô của TK §9/§6.5; không có ô "cần ôn hôm nay", vì số đó đã ở huy hiệu "Học hôm nay" với đúng phạm vi tập và giới hạn). Kho trống (không có từ và không có lượt ôn trong năm) hiện trạng thái trống với "Học hôm nay" và "Nhập từ". Lịch nhiệt: cột là tuần (thứ Hai trên cùng), 5 mức theo phần tư của ngày nhiều nhất; trên điện thoại cuộn ngang trong khung riêng và mở ở các tuần gần nhất. Màu biểu đồ là token `--chart-bar`, `--heat-0…4` (theme tối đảo độ sáng: ít = tối, nhiều = sáng). "20 từ hay quên nhất" xếp theo tổng `lapses` các thẻ của từ, bấm mở form sửa.
 - Kiểu dáng form dùng chung (`.field`, `.input`, `.choice`, `.form-error`, `.file-pick`, `.status`) nằm ở `src/styles/forms.css`; định dạng ngày/số ở `src/lib/format.ts`, `downloadText` ở `src/lib/download.ts`, tên trạng thái từ (`STATUS_LABELS`) ở `src/lib/stats.ts`, để các màn hình không import chéo thư mục của nhau.
+- PWA: đăng ký service worker qua `virtual:pwa-register` trong `src/pwa/registerSW.ts` với `injectRegister: false`, nên `index.html` sau build không có script inline (CSP `script-src 'self'`). Toast "Có bản mới, tải lại?" không tự tắt; lần cài đầu hiện toast 4 giây "Đã sẵn sàng dùng ngoại tuyến". Precache theo `globPatterns` (gồm `samples/*.json`, `samples/*.txt` để tải bộ mẫu khi offline); `includeManifestIcons: false` vì icon đã nằm trong `globPatterns`.
+- Google Fonts: CSS dùng `StaleWhileRevalidate` (theo brief Task 17; TK §11 ghi `CacheFirst` cho cả hai), file font dùng `CacheFirst` 1 năm, tối đa 30 file, nhận cả phản hồi opaque.
+- Icon: chữ こ trong một ô giấy kẻ genkō yōshi (`public/icons/icon.svg`, chỉ dùng hình vẽ, không phông). PNG tạo một lần bằng `bin/n npx @vite-pwa/assets-generator --preset minimal-2023 public/icons/icon.svg` (192, 512, maskable 512, apple-touch 180); bỏ `pwa-64x64.png` và `favicon.ico`, favicon dùng `icon.svg`.
+- Thông báo cục bộ: kiểm tra khi app mở và mỗi lần quay lại app (`visibilitychange` → `visible`). Quyền đọc từ `Notification.permission` lúc gọi (cài đặt có thể còn bật sau khi người dùng chặn quyền). Số thẻ đếm như huy hiệu Học (tập đã chọn, chiều thẻ). "Đã báo hôm nay" tính theo ngày học (`dayStartsAt`), ghi `meta.lastNotifiedDay` sau khi báo thành công. Chờ service worker tối đa 10 giây; lỗi chỉ ghi `console.warn`; hai lần gọi chồng nhau dùng chung một lần chạy.
+- Hosting: `vercel.json` (framework `vite`, build `npm run build`, output `dist`) mang đúng các luật của `public/_headers` (giữ lại cho Cloudflare Pages/Netlify); `src/pwa/hosting.test.ts` bắt hai file khớp nhau và đúng CSP của TK §11. Không cần rewrites vì dùng HashRouter. `manifest.webmanifest` và `workbox-*.js` để cache mặc định của host (đã kiểm tra lại mỗi lần; file workbox có hash).
+- `npm run size`: gzip (mức 9) các file `<script type="module">` và `<link rel="modulepreload">` mà `dist/index.html` tải; thoát mã 1 khi tổng ≥ 1 MiB. Phần tính nằm ở `scripts/sizeLib.mjs` để Vitest kiểm thử.
 
 ## Tiêu chí hoàn thành

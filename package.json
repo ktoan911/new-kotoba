@@ -10,7 +10,8 @@
     "test": "TZ=Asia/Ho_Chi_Minh vitest run",
     "test:watch": "TZ=Asia/Ho_Chi_Minh vitest",
     "lint": "eslint .",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "size": "node scripts/size.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.32",

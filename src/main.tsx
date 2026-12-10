@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import ErrorBoundary from './ui/ErrorBoundary'
+import { notifyIfDue } from './pwa/notify'
+import { registerServiceWorker } from './pwa/registerSW'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/forms.css'
@@ -13,3 +15,11 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+registerServiceWorker()
+
+// TK §10: "time to study" notification when the installed app opens or comes back to the foreground.
+void notifyIfDue()
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void notifyIfDue()
+})
