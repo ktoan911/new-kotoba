@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createDb, setDb, type KotobaDB } from '../db/db'
 import { addNote } from '../db/notes'
@@ -19,6 +19,16 @@ function Probe() {
  * first run: Dexie can attribute such reads to the live query and hide a missing subscription.
  */
 const pause = () => new Promise((r) => setTimeout(r, 200))
+
+/** Waits for live-query emissions instead of asserting after a fixed delay (slow CI runners). */
+const WAIT = { timeout: 3000, interval: 20 }
+
+/** The card of one kind of the note for `w`. */
+async function cardOf(w: string, kind: 'recognize' | 'recall') {
+  const note = await d.notes.filter((n) => n.word === w).first()
+  const card = await d.cards.where('noteId').equals(note!.id).filter((c) => c.kind === kind).first()
+  return card!
+}
 
 /** Grades one New card as Easy: its word leaves today's queue, the other word stays. */
 async function gradeAny() {
@@ -81,23 +91,31 @@ describe('useDueCount', () => {
     await addNote(d, 'a', word('ねこ'))
     await addNote(d, 'a', word('いぬ'))
     const seen: number[] = []
+    // A re-run with an unchanged result emits the same number again; compare the distinct values.
+    const distinct = () => seen.filter((n, i) => n !== seen[i - 1])
+    const emitted = (expected: number[]) => vi.waitFor(() => expect(distinct()).toEqual(expected), WAIT)
     const sub = liveQuery(countDue).subscribe((n) => seen.push(n))
-    await pause()
-    expect(seen).toEqual([2])
+    try {
+      await vi.waitFor(() => expect(seen).toEqual([2]), WAIT)
 
-    await gradeAny()
-    await pause()
-    expect(seen).toEqual([2, 1])
+      await pause()
+      // Easy on ねこ buries its other card, so ねこ leaves today's queue and いぬ stays.
+      await grade(d, (await cardOf('ねこ', 'recognize')).id, 4, { durationMs: 1 })
+      await emitted([2, 1])
 
-    // After a settings write re-runs the query, it must still follow gradings (it froze in Chromium).
-    await saveSettings(d, { cardDirection: 'ja-vi' })
-    await pause()
-    const [newCard] = await d.cards.filter((c) => c.kind === 'recognize' && c.fsrs.state === 0).toArray()
-    await grade(d, newCard.id, 4, { durationMs: 1 })
-    await pause()
-    sub.unsubscribe()
-    // A re-run with an unchanged result emits the same number again.
-    expect(seen.filter((n, i) => n !== seen[i - 1])).toEqual([2, 1, 0])
+      // After a settings write re-runs the query, it must still follow gradings (it froze in Chromium).
+      const runs = seen.length
+      await saveSettings(d, { cardDirection: 'ja-vi' })
+      await vi.waitFor(() => expect(seen.length).toBeGreaterThan(runs), WAIT)
+      expect(distinct()).toEqual([2, 1])
+
+      // Grade the card the badge still counts (a random New recognize card could be ねこ's buried one).
+      await pause()
+      await grade(d, (await cardOf('いぬ', 'recognize')).id, 4, { durationMs: 1 })
+      await emitted([2, 1, 0])
+    } finally {
+      sub.unsubscribe()
+    }
   })
 
   it('chỉ đếm các tập đang chọn trong cài đặt', async () => {
