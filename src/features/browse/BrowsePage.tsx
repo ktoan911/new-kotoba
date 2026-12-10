@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { loadBrowseNotes } from '../../db/browse'
 import { getDb } from '../../db/db'
@@ -9,6 +9,9 @@ import { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Flashcard from '../../ui/Flashcard'
 import Icon from '../../ui/icons'
+import KanjiButton from '../kanji/KanjiButton'
+import KanjiSheet from '../kanji/KanjiSheet'
+import SelectionChip from '../kanji/SelectionChip'
 import { FaceText } from '../study/CardFront'
 import '../study/study.css'
 import './browse.css'
@@ -33,6 +36,9 @@ function Browse({ deckId }: { deckId: string | undefined }) {
   const [round, setRound] = useState(0)
   const [index, setIndex] = useState(0)
   const [turned, setTurned] = useState(false)
+  const cardRef = useRef<HTMLElement>(null)
+  // The text looked up in the kanji sheet; null while it is closed.
+  const [lookup, setLookup] = useState<string | null>(null)
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `round` only asks for a new random order
   const order = useMemo(() => (notes && shuffled ? shuffle(notes) : notes), [notes, shuffled, round])
@@ -103,6 +109,7 @@ function Browse({ deckId }: { deckId: string | undefined }) {
       </div>
     )
     const { showBackFirst } = settings
+    const backShown = turned !== showBackFirst
     body = (
       <>
         <div className="study-stage">
@@ -120,11 +127,15 @@ function Browse({ deckId }: { deckId: string | undefined }) {
                 <FaceText note={note} face="back" />
               </>
             }
-            flipped={turned !== showBackFirst}
+            flipped={backShown}
             onFlip={flip}
             swipe={{ onLeft: next, onRight: prev, leftLabel: 'Tiếp', rightLabel: 'Trước' }}
+            corner={<KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />}
+            cardRef={cardRef}
           />
         </div>
+        <SelectionChip cardRef={cardRef} onOpen={setLookup} />
+        <KanjiSheet text={lookup ?? ''} open={lookup !== null} onClose={() => setLookup(null)} />
         <div className="browse-nav">
           <button type="button" className="btn btn-secondary" onClick={prev} disabled={at === 0} aria-keyshortcuts="ArrowLeft">
             <Icon name="prev" />

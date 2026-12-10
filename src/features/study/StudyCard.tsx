@@ -1,7 +1,11 @@
+import { useRef, useState } from 'react'
 import type { Card, Note } from '../../db/types'
 import type { Rating } from '../../lib/srs/fsrs'
 import Flashcard from '../../ui/Flashcard'
 import Icon from '../../ui/icons'
+import KanjiButton from '../kanji/KanjiButton'
+import KanjiSheet from '../kanji/KanjiSheet'
+import SelectionChip from '../kanji/SelectionChip'
 import { FaceText, Labels } from './CardFront'
 import GradeBar from './GradeBar'
 
@@ -21,9 +25,15 @@ interface StudyCardProps {
   onSpeak?: () => void
 }
 
-/** One showing of a card: the flashcard (tap to flip, swipe to grade) and the two grade buttons. */
+/**
+ * One showing of a card: the flashcard (tap to flip, swipe to grade), the two grade buttons and the kanji
+ * lookup (the 漢 corner button, the chip over a selection and the sheet, which is modal).
+ */
 export default function StudyCard({ card, note, showBackFirst, flipped, previews, focusOnShow, onFlip, onRate, onSpeak }: StudyCardProps) {
+  const cardRef = useRef<HTMLElement>(null)
+  const [lookup, setLookup] = useState<string | null>(null)
   const labels = <Labels card={card} note={note} />
+  const backShown = flipped !== showBackFirst
   return (
     <>
       <div className="study-stage">
@@ -40,20 +50,26 @@ export default function StudyCard({ card, note, showBackFirst, flipped, previews
               <FaceText note={note} face="back" />
             </>
           }
-          flipped={flipped !== showBackFirst}
+          flipped={backShown}
           onFlip={onFlip}
           swipe={{ onLeft: () => onRate(1), onRight: () => onRate(3), leftLabel: 'Chưa thuộc', rightLabel: 'Đã thuộc' }}
           corner={
-            onSpeak && (
-              <button type="button" className="icon-btn" aria-label="Phát âm" aria-keyshortcuts="P" onClick={onSpeak}>
-                <Icon name="speaker" />
-              </button>
-            )
+            <>
+              {onSpeak && (
+                <button type="button" className="icon-btn" aria-label="Phát âm" aria-keyshortcuts="P" onClick={onSpeak}>
+                  <Icon name="speaker" />
+                </button>
+              )}
+              <KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />
+            </>
           }
+          cardRef={cardRef}
           autoFocus={focusOnShow}
         />
       </div>
       <GradeBar previews={previews} onRate={onRate} />
+      <SelectionChip cardRef={cardRef} onOpen={setLookup} />
+      <KanjiSheet text={lookup ?? ''} open={lookup !== null} onClose={() => setLookup(null)} />
     </>
   )
 }

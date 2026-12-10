@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
@@ -7,7 +7,16 @@ import { addNote } from '../../db/notes'
 import { saveSettings } from '../../db/settings'
 import { newId } from '../../lib/ids'
 import * as shuffleLib from '../../lib/shuffle'
+import type { KanjiEntry } from '../../lib/kanji/dict'
 import BrowsePage from './BrowsePage'
+
+vi.mock('../../lib/kanji/dict', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/kanji/dict')>()),
+  loadKanjiDict: async () =>
+    new Map<string, KanjiEntry>([
+      ['水', { char: '水', hanViet: ['thủy'], on: ['スイ'], kun: ['みず'], meanings: ['water'], strokes: 4 }],
+    ]),
+}))
 
 let d: KotobaDB
 
@@ -136,5 +145,24 @@ describe('BrowsePage', () => {
     fireEvent.click(card())
     expect(await d.reviewLogs.count()).toBe(0)
     expect(await d.cards.toArray()).toEqual(before)
+  })
+
+  it('the 漢 button looks up the shown face; while the sheet is open ←, → and Space do nothing', async () => {
+    await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
+    await addNote(d, 'a', { front: '水', back: 'みず · nước' }, 1)
+    await addNote(d, 'a', { front: 'ねこ', back: 'con mèo' }, 2)
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('1 / 2')
+    await user.click(within(card()).getByRole('button', { name: 'Tra các chữ Hán trên thẻ' }))
+    const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
+    expect(await within(sheet).findByText('THỦY')).toBeInTheDocument()
+    await user.keyboard('{ArrowRight} {ArrowLeft}')
+    expect(counter()).toHaveTextContent('1 / 2')
+    expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
+    await user.keyboard('{Escape}')
+    await user.keyboard('{ArrowRight}')
+    expect(counter()).toHaveTextContent('2 / 2')
+    expect(within(card()).queryByRole('button', { name: 'Tra các chữ Hán trên thẻ' })).not.toBeInTheDocument()
   })
 })

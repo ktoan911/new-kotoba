@@ -1,0 +1,158 @@
+/* Kanji lookup (spec §5.5): the "Tra Hán tự" chip over a selection and the sheet. Only tokens.css values. */
+
+/* ---------- Chip: floats by the selection (mouse) or docks at the card's bottom edge (touch) ---------- */
+
+.kanji-chip {
+  position: fixed;
+  /* Over the card and the toasts, under a dialog. */
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: var(--shadow-primary);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: fade-in var(--dur-fast) var(--ease);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.kanji-chip:hover {
+  background: var(--color-primary-hover);
+}
+
+.kanji-chip .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- Sheet: one block per kanji ---------- */
+
+.kanji-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.kanji-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.kanji-char {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 5rem;
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  font-family: var(--font-ja);
+  font-size: 3.25rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.kanji-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.kanji-hanviet {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+}
+
+.kanji-readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+}
+
+.kanji-readings-label {
+  min-width: 2.5rem;
+  padding: 0.0625rem var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+.kanji-reading {
+  padding: 0.0625rem var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  font-family: var(--font-ja);
+  font-size: var(--fs-sm);
+}
+
+.kanji-meanings {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+}
+
+.kanji-strokes,
+.kanji-missing {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.kanji-missing {
+  margin-top: var(--space-4);
+  font-size: var(--fs-sm);
+}
+
+.kanji-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-4);
+}
+
+.kanji-error p {
+  margin: 0;
+}
+
+@media (max-width: 359px) {
+  .kanji-item {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .kanji-char {
+    width: 4rem;
+    height: 4rem;
+    font-size: 2.5rem;
+  }
+}

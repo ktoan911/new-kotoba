@@ -8,7 +8,18 @@ import { getMeta, getSettings, saveSettings } from '../../db/settings'
 import { clearUndo } from '../../db/study'
 import { newId } from '../../lib/ids'
 import { dayKey } from '../../lib/srs/day'
+import type { KanjiEntry } from '../../lib/kanji/dict'
 import StudyPage from './StudyPage'
+
+// The kanji sheet reads this small dictionary instead of fetching public/data/kanji.json.
+vi.mock('../../lib/kanji/dict', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/kanji/dict')>()),
+  loadKanjiDict: async () =>
+    new Map<string, KanjiEntry>([
+      ['学', { char: '学', hanViet: ['học'], on: ['ガク'], kun: ['まな.ぶ'], meanings: ['study'], strokes: 8 }],
+      ['生', { char: '生', hanViet: ['sinh'], on: ['セイ'], kun: ['い.きる'], meanings: ['life'], strokes: 5 }],
+    ]),
+}))
 
 let d: KotobaDB
 
@@ -501,6 +512,99 @@ describe('StudyPage — nội dung thẻ', () => {
     renderPage()
     await waitFor(() => expect(shownText()).toBe('猫'))
     expect(screen.queryByRole('button', { name: 'Phát âm' })).not.toBeInTheDocument()
+  })
+})
+
+describe('StudyPage — tra Hán tự', () => {
+  beforeEach(async () => {
+    await addDeck()
+    await addNote(d, 'a', word('学生', 'がくせい', 'học sinh'))
+  })
+
+  /** Selects characters [from, to) of the front text, as a mouse drag or a long press would. */
+  function selectFront(from: number, to: number) {
+    act(() => {
+      const text = card().querySelector('.fc-face-front .card-text')!.firstChild!
+      const range = document.createRange()
+      range.setStart(text, from)
+      range.setEnd(text, to)
+      const sel = document.getSelection()!
+      sel.removeAllRanges()
+      sel.addRange(range)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+  }
+
+  it('nút 漢 tra mọi chữ Hán của mặt đang hiện; mặt không có kanji thì không có nút', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() => expect(shownText()).toBe('学生'))
+    await user.click(within(card()).getByRole('button', { name: 'Tra các chữ Hán trên thẻ' }))
+    const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
+    expect(await within(sheet).findByText('HỌC')).toBeInTheDocument()
+    expect(within(sheet).getByText('SINH')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(within(card()).getByRole('button', { name: 'Lật thẻ' }))
+    expect(card()).toHaveAccessibleName('Thẻ: mặt sau')
+    expect(within(card()).queryByRole('button', { name: 'Tra các chữ Hán trên thẻ' })).not.toBeInTheDocument()
+  })
+
+  it('khi bảng mở: thẻ nằm dưới lớp phủ (inert), Space, ←, →, 1, 2 không lật không chấm; Esc đóng rồi phím tắt chạy lại', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() => expect(shownText()).toBe('学生'))
+    const opener = within(card()).getByRole('button', { name: 'Tra các chữ Hán trên thẻ' })
+    await user.click(opener)
+    await screen.findByText('HỌC')
+
+    // The page behind the sheet is inert: no tap or swipe reaches the card.
+    const cardEl = document.querySelector<HTMLElement>('.fc')!
+    expect(cardEl.closest('[inert]')).not.toBeNull()
+    for (const key of [' ', '{ArrowLeft}', '{ArrowRight}', '1', '2', '{Enter}']) await user.keyboard(key)
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(cardEl).toHaveAccessibleName('Thẻ: mặt trước')
+    expect(await logs()).toHaveLength(0)
+
+    await user.keyboard('{Escape}')
+    expect(cardEl.closest('[inert]')).toBeNull()
+    expect(opener).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    await waitFor(async () => expect(await ratings()).toEqual([3]))
+  })
+
+  it('bôi đen kanji trên thẻ hiện nút "Tra Hán tự"; bấm nút mở bảng chữ đã chọn, không lật, không chấm', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() => expect(shownText()).toBe('学生'))
+    expect(screen.queryByRole('button', { name: 'Tra Hán tự' })).not.toBeInTheDocument()
+
+    await waitFor(() => expect(count('Mới')).toBe('1'))
+    selectFront(0, 1)
+    await user.click(await screen.findByRole('button', { name: 'Tra Hán tự' }))
+    const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
+    expect(await within(sheet).findByText('HỌC')).toBeInTheDocument()
+    expect(within(sheet).queryByText('SINH')).not.toBeInTheDocument()
+    expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(await logs()).toHaveLength(0)
+
+    // The selection is let go once the sheet opens, so the chip does not come back over the card.
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Tra Hán tự' })).not.toBeInTheDocument()
+    expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
+  })
+
+  it('bôi đen chỉ kana thì không có nút "Tra Hán tự"', async () => {
+    await d.notes.clear()
+    await d.cards.clear()
+    await addNote(d, 'a', word('ねこ', 'ねこ', 'con mèo'))
+    renderPage()
+    await waitFor(() => expect(shownText()).toBe('ねこ'))
+    selectFront(0, 2)
+    expect(screen.queryByRole('button', { name: 'Tra Hán tự' })).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('button', { name: 'Tra các chữ Hán trên thẻ' })).not.toBeInTheDocument()
   })
 })
 
