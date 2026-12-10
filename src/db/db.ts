@@ -25,7 +25,7 @@ const STORES_V1 = {
 
 const STORES_V2 = { ...STORES_V1, notes: 'id, deckId, [word+reading], updatedAt, *tags, jlpt, [deckId+createdAt]' }
 
-const STORES_V3 = {
+export const STORES_V3 = {
   decks: 'id, parentId, name',
   notes: 'id, deckId, [deckId+front], updatedAt, *tags, [deckId+createdAt]',
   cards: 'id, noteId, fsrs.due, fsrs.state, suspended',
