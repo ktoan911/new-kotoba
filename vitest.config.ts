@@ -11,7 +11,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
-    // e2e/*.spec.ts are Playwright tests (bin/e2e).
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // e2e/*.spec.ts and perf/*.spec.ts are Playwright tests (bin/e2e).
+    exclude: [...configDefaults.exclude, 'e2e/**', 'perf/**'],
   },
 })
