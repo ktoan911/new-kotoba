@@ -112,6 +112,38 @@ describe('Flashcard — lật', () => {
     expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
   })
 
+  it('chữ được bôi đen lúc bấm xuống thì cú chạm đó không lật, dù trình duyệt đã bỏ vùng chọn trước click', () => {
+    render(<Harness />)
+    const text = screen.getByText('猫').firstChild!
+    const selection = vi.spyOn(window, 'getSelection').mockReturnValue({
+      isCollapsed: false,
+      rangeCount: 1,
+      anchorNode: text,
+      focusNode: text,
+      toString: () => '猫',
+      removeAllRanges: () => {},
+    } as unknown as Selection)
+    const press = { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 100 }
+    fireEvent.pointerDown(card(), press)
+    // The browser collapses the selection on mousedown: at click time nothing is selected any more.
+    selection.mockReturnValue({ isCollapsed: true, rangeCount: 0, toString: () => '' } as unknown as Selection)
+    fireEvent.pointerUp(card(), press)
+    fireEvent.click(card())
+    expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
+    // The next tap, with nothing selected, flips.
+    fireEvent.pointerDown(card(), press)
+    fireEvent.pointerUp(card(), press)
+    fireEvent.click(card())
+    expect(card()).toHaveAccessibleName('Thẻ: mặt sau')
+  })
+
+  it('lần click thứ hai của một double-click không lật thêm', () => {
+    render(<Harness />)
+    fireEvent.click(card(), { detail: 1 })
+    fireEvent.click(card(), { detail: 2 })
+    expect(card()).toHaveAccessibleName('Thẻ: mặt sau')
+  })
+
   it('vẫn lật khi vùng bôi đen nằm ngoài thẻ', async () => {
     const user = userEvent.setup()
     const outside = document.createTextNode('ngoài')
@@ -198,6 +230,47 @@ describe('Flashcard — vuốt', () => {
     fireEvent.pointerUp(el, { pointerId: 1, clientX: 180, clientY: 100 })
     act(() => vi.advanceTimersByTime(500))
     expect(onRight).toHaveBeenCalledTimes(1)
+  })
+
+  it('ngón thứ hai chạm vào giữa lúc vuốt không làm thẻ kẹt giữa chừng', () => {
+    vi.useFakeTimers()
+    const onRight = vi.fn()
+    render(<Harness onRight={onRight} />)
+    sizeCard()
+    const el = card()
+    const finger = (id: number, primary: boolean, x: number) => ({
+      pointerId: id,
+      pointerType: 'touch',
+      isPrimary: primary,
+      button: 0,
+      clientX: x,
+      clientY: 100,
+    })
+    fireEvent.pointerDown(el, finger(1, true, 100))
+    fireEvent.pointerMove(el, finger(1, true, 130))
+    fireEvent.pointerMove(el, finger(1, true, 150))
+    expect(el).toHaveClass('is-dragging')
+    fireEvent.pointerDown(el, finger(2, false, 300))
+    fireEvent.pointerMove(el, finger(1, true, 400))
+    fireEvent.pointerUp(el, finger(2, false, 300))
+    expect(el).toHaveClass('is-dragging')
+    fireEvent.pointerUp(el, finger(1, true, 400))
+    act(() => vi.advanceTimersByTime(1000))
+    // dx 300 on a 400 px card: the first finger's swipe still grades, and the card ends at rest.
+    expect(onRight).toHaveBeenCalledTimes(1)
+    expect(el.className).toBe('fc is-swipeable')
+    expect(el.style.getPropertyValue('--fc-dx')).toBe('0')
+  })
+
+  it('sau khi bật về, thẻ trở lại trạng thái nghỉ (không còn is-returning)', () => {
+    vi.useFakeTimers()
+    render(<Harness />)
+    sizeCard()
+    drag(50)
+    expect(card()).toHaveClass('is-returning')
+    act(() => vi.advanceTimersByTime(500))
+    expect(card().className).toBe('fc is-swipeable')
+    expect(card().style.getPropertyValue('--fc-dx')).toBe('0')
   })
 
   it('không có swipe thì kéo không làm gì, và cũng không lật', () => {

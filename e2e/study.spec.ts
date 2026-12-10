@@ -107,6 +107,37 @@ test('bằng chuột: chạm lật qua lại, nút chấm, kéo thẻ sang phả
   await expect(card).toHaveAccessibleName('Thẻ: mặt trước')
 })
 
+test('bôi đen chữ trên thẻ bằng chuột không lật; bấm lên chữ bên cạnh để bỏ vùng chọn cũng không lật; chạm lần nữa thì lật', async ({
+  page,
+}) => {
+  await loadSampleN5(page)
+  const card = studyCard(page)
+  // The glyphs of the front word (the <p> spans the card's width; the text sits in the middle).
+  const text = await frontText(page).evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el.firstChild!)
+    const r = range.getBoundingClientRect()
+    return { left: r.left, right: r.right, y: r.top + r.height / 2 }
+  })
+  // Select the first half of the word…
+  const middle = (text.left + text.right) / 2
+  await page.mouse.move(text.left + 2, text.y)
+  await page.mouse.down()
+  await page.mouse.move(middle - 2, text.y, { steps: 6 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).not.toBe('')
+  await expect(card).toHaveAccessibleName('Thẻ: mặt trước')
+  await expect(newCount(page)).toHaveText(String(NEW_PER_DAY))
+
+  // …then click its other half: that only clears the selection. The browser clears it on mousedown, before
+  // the click event, so the card must remember that something was selected when the press began.
+  await page.mouse.click(text.right - 4, text.y)
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
+  await expect(card).toHaveAccessibleName('Thẻ: mặt trước')
+  await card.click({ position: { x: 30, y: 80 } })
+  await expect(card).toHaveAccessibleName('Thẻ: mặt sau')
+})
+
 test.describe('360×640', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
 

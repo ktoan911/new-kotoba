@@ -45,6 +45,8 @@ const FLING_VELOCITY = 0.5
 const FLING_MIN_DX = 60
 /** How long the card takes to fly out before the grade; matches `.fc.is-flung` in flashcard.css. */
 export const FLING_MS = 220
+/** The spring back of `.fc.is-returning` (flashcard.css), after which the card is at rest again. */
+const RETURN_MS = 360
 /** Velocity is measured over the last part of the drag only. */
 const VELOCITY_WINDOW_MS = 100
 
@@ -101,7 +103,8 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  * (a crossfade under reduced motion). With `swipe`, a horizontal drag moves and tilts it and fades in the
  * label of that side; released far or fast enough it flies out and calls `onLeft`/`onRight`, otherwise it
  * springs back. Vertical drags (scrolling), drags over text with a mouse (selecting) and taps that end a
- * selection do neither.
+ * selection do neither: whether text was selected is read at the press, since the browser clears the
+ * selection before the click. The second click of a double-click does not flip again.
  */
 export default function Flashcard({ front, back, flipped, onFlip, swipe, corner, cardRef, autoFocus }: FlashcardProps) {
   const rootRef = useRef<HTMLElement | null>(null)
@@ -112,7 +115,10 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
   const drag = useRef<Drag | null>(null)
   // The last press moved beyond the tap slop: the click that follows it is not a flip.
   const moved = useRef(false)
+  // Text in the card was selected when the last press began: its click only ends the selection.
+  const selectedAtPress = useRef(false)
   const flingTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'rest' | 'dragging' | 'returning' | 'flung'>('rest')
 
@@ -129,18 +135,37 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
     if (liveRef.current) liveRef.current.textContent = `${flipped ? 'Mặt sau' : 'Mặt trước'}: ${spokenText(face)}`
   }, [flipped])
 
-  useEffect(() => () => clearTimeout(flingTimer.current), [])
+  useEffect(
+    () => () => {
+      clearTimeout(flingTimer.current)
+      clearTimeout(restTimer.current)
+    },
+    [],
+  )
+
+  /** Back to the middle with the spring transition, then at rest (no raised z-index, no transition). */
+  const springBack = () => {
+    setPhase('returning')
+    setDx(0)
+    clearTimeout(restTimer.current)
+    restTimer.current = setTimeout(() => setPhase((p) => (p === 'returning' ? 'rest' : p)), RETURN_MS)
+  }
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    // A second finger while the first one swipes, or any non-primary touch: it neither starts a gesture nor
+    // ends the one under way.
+    const active = drag.current
+    if ((active && active.pointerId !== e.pointerId && active.mode === 'swipe') || (e.pointerType === 'touch' && !e.isPrimary)) return
     moved.current = false
     drag.current = null
-    // A second finger, a right or middle button, or a press while the card flies out: not a gesture.
-    if ((e.pointerType === 'touch' && !e.isPrimary) || e.button !== 0 || phase === 'flung') return
     const root = e.currentTarget
+    selectedAtPress.current = selectionInside(root)
+    // A right or middle button, or a press while the card flies out: not a gesture.
+    if (e.button !== 0 || phase === 'flung') return
     const target = e.target as Element
     const hit = target.closest(INTERACTIVE)
     if (hit && root.contains(hit)) return
-    const selecting = selectionInside(root) || (e.pointerType === 'mouse' && overText(target, e.clientX, e.clientY))
+    const selecting = selectedAtPress.current || (e.pointerType === 'mouse' && overText(target, e.clientX, e.clientY))
     drag.current = {
       pointerId: e.pointerId,
       x0: e.clientX,
@@ -171,8 +196,7 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
     // A long press that turned into a text selection (touch) is not a swipe after all.
     if (selectionInside(e.currentTarget)) {
       d.mode = 'ignore'
-      setPhase('returning')
-      setDx(0)
+      springBack()
       return
     }
     d.samples.push({ x: e.clientX, t: e.timeStamp })
@@ -210,8 +234,7 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
     if (!cancelled && (far || quick)) {
       fling(ddx > 0 ? 1 : -1, d.width)
     } else {
-      setPhase('returning')
-      setDx(0)
+      springBack()
     }
   }
 
@@ -220,7 +243,10 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
       moved.current = false
       return
     }
-    if (phase === 'flung') return
+    const selected = selectedAtPress.current
+    selectedAtPress.current = false
+    // e.detail > 1: the second click of a double-click (which selects a word) is not another flip.
+    if (phase === 'flung' || selected || e.detail > 1) return
     const root = e.currentTarget
     const hit = (e.target as Element).closest(INTERACTIVE)
     if ((hit && root.contains(hit)) || selectionInside(root)) return
@@ -243,6 +269,7 @@ export default function Flashcard({ front, back, flipped, onFlip, swipe, corner,
       onPointerMove={onPointerMove}
       onPointerUp={(e) => endDrag(e, false)}
       onPointerCancel={(e) => endDrag(e, true)}
+      onLostPointerCapture={(e) => endDrag(e, true)}
       onDragStart={(e) => e.preventDefault()}
     >
       <div className="fc-inner">
