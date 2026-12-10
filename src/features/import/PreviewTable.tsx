@@ -125,6 +125,13 @@ const PreviewRow = memo(function PreviewRow({ item, pos, label, reason, onEdit, 
         <span className="pv-where">{where}</span>
         <span className={`status pv-status-${item.status}`}>{STATUS_LABELS[item.status]}</span>
         {label && <span className="pv-outcome">{label}</span>}
+        {item.status === 'error' && item.source.trim() !== '' && (
+          // The original text, so a row the parser could not split can be fixed by hand.
+          <span className="pv-source">
+            <span className="pv-source-label">Nội dung gốc: </span>
+            <span lang="ja">{item.source}</span>
+          </span>
+        )}
       </div>
       {text('word', 'Từ', true, block ? 'gõ chữ Hán' : undefined)}
       {text('reading', 'Cách đọc', true, block ? 'ngăn bằng 、' : undefined)}

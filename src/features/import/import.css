@@ -328,6 +328,16 @@
   font-size: var(--fs-sm);
 }
 
+.pv-source {
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pv-source-label {
+  color: var(--color-text-muted);
+}
+
 .pv-fixed {
   display: flex;
   align-items: center;

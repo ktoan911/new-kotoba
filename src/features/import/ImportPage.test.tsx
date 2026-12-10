@@ -113,6 +113,31 @@ describe('ImportPage — văn bản tự do vào tập mới', () => {
     expect((await getSettings(d)).selectedDeckIds).toEqual([deck!.id])
   })
 
+  it('an unparseable line shows its source text in the error row; Tシャツ is read as a word', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await toPreviewInNewDeck(user, 'Bài 1 từ vựng\nTシャツ,ティーシャツ áo phông', 'Bài 1')
+
+    expect(bodyRows()).toHaveLength(2)
+    const [bad, tshirt] = bodyRows()
+    expect(within(bad).getByText('Lỗi')).toBeInTheDocument()
+    const source = within(bad).getByText('Bài 1 từ vựng')
+    expect(source).toHaveAttribute('lang', 'ja')
+    expect(within(tshirt).getByRole('textbox', { name: 'Từ (Dòng 2)' })).toHaveValue('Tシャツ')
+    expect(within(tshirt).queryByText('Lỗi')).not.toBeInTheDocument()
+    expect(within(tshirt).queryByText(/Bài 1/)).not.toBeInTheDocument()
+  })
+
+  it('a JSON entry that is not an object shows its source in the error row', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await toPreviewInNewDeck(user, '[["猫", "mèo"], {"word": "犬", "reading": "いぬ", "meaning": "chó"}]', 'Bài 2')
+
+    const [bad] = bodyRows()
+    expect(within(bad).getByText('Lỗi')).toBeInTheDocument()
+    expect(within(bad).getByText('["猫","mèo"]')).toHaveAttribute('lang', 'ja')
+  })
+
   it('a broken JSON paste shows the error and does not reach step 2', async () => {
     const user = userEvent.setup()
     renderAt()

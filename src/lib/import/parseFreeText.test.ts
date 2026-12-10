@@ -186,8 +186,17 @@ describe('parseFreeText — word lines', () => {
     expect(x.meaning).toBe('ねこmèo con');
   });
 
-  it('flags a word containing Latin letters as unparseable', () => {
-    const x = only('abc猫,ねこ mèo');
+  it('accepts Latin letters in a word that also has kana or kanji', () => {
+    const t = only('Tシャツ,ティーシャツ áo phông');
+    expect(t.status).toBe('ok');
+    expect(t.word).toBe('Tシャツ');
+    expect(t.reading).toBe('ティーシャツ');
+    expect(t.meaning).toBe('áo phông');
+    expect(only('Ｊリーグ,じぇいりーぐ giải bóng đá Nhật').word).toBe('Jリーグ');
+  });
+
+  it('flags a word with Vietnamese letters as unparseable', () => {
+    const x = only('猫mèo,ねこ');
     expect(x.status).toBe('error');
     expect(codes(x)).toContain('unparseable');
     expect(x.word).toBe('');

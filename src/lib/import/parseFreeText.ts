@@ -121,7 +121,8 @@ function lineItem(line: string, index: number): ImportItem {
   const item = newItem(index, line, 'word');
   const [word, afterWord] = splitToken(cleanText(line));
   let rest = afterWord;
-  if (!isJapanese(word) || /\p{Script=Latin}/u.test(word)) {
+  // Latin letters are fine next to kana or kanji (Tシャツ, Jリーグ); Vietnamese letters are not.
+  if (!isJapanese(word) || /\p{Script=Latin}/u.test(word.replace(/[A-Za-z]/g, ''))) {
     item.warnings.push(warn(item, 'unparseable', 'không tách được từ tiếng Nhật ở dòng này, hãy sửa tay'));
     return recomputeStatus(item);
   }
