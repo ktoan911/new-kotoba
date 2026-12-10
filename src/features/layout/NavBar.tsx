@@ -11,9 +11,7 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Học hôm nay', glyph: '学', match: ['/'] },
-  { to: '/practice', label: 'Luyện tập', glyph: '練', match: ['/practice'] },
-  { to: '/lookup', label: 'Tra từ', glyph: '辞', match: ['/lookup'] },
+  { to: '/', label: 'Học', glyph: '学', match: ['/'] },
   { to: '/decks', label: 'Kho từ', glyph: '庫', match: ['/decks', '/notes'] },
   { to: '/stats', label: 'Thống kê', glyph: '計', match: ['/stats'] },
   { to: '/settings', label: 'Cài đặt', glyph: '設', match: ['/settings', '/import', '/about'] },
@@ -27,7 +25,7 @@ function badgeText(n: number): string {
   return n > 99 ? '99+' : String(n)
 }
 
-/** Six-tab navigation (TK §9): bottom bar on phones, top bar from 768 px. Also owns the tab title. */
+/** Four-tab navigation (TK §9): bottom bar on phones, top bar from 768 px. Also owns the tab title. */
 export default function NavBar({ dueCount }: { dueCount: number }) {
   const { pathname } = useLocation()
 

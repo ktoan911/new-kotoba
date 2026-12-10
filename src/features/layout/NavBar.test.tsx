@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import NavBar from './NavBar'
 
-const LABELS = ['Học hôm nay', 'Luyện tập', 'Tra từ', 'Kho từ', 'Thống kê', 'Cài đặt']
+const LABELS = ['Học', 'Kho từ', 'Thống kê', 'Cài đặt']
 
 function renderNav(dueCount: number, path = '/') {
   return render(
@@ -18,10 +18,10 @@ describe('NavBar', () => {
     document.title = ''
   })
 
-  it('có đúng sáu liên kết theo thứ tự', () => {
+  it('có đúng bốn liên kết theo thứ tự', () => {
     renderNav(0)
     const links = within(screen.getByRole('navigation')).getAllByRole('link')
-    expect(links).toHaveLength(6)
+    expect(links).toHaveLength(4)
     links.forEach((link, i) => expect(link).toHaveAccessibleName(new RegExp(`^${LABELS[i]}`)))
   })
 
@@ -30,27 +30,27 @@ describe('NavBar', () => {
     const hrefs = within(screen.getByRole('navigation'))
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/', '/practice', '/lookup', '/decks', '/stats', '/settings'])
+    expect(hrefs).toEqual(['/', '/decks', '/stats', '/settings'])
   })
 
   it('huy hiệu hiện số thẻ còn lại và tiêu đề tab có số', () => {
     renderNav(12)
-    const study = screen.getByRole('link', { name: /^Học hôm nay/ })
+    const study = screen.getByRole('link', { name: /^Học/ })
     expect(within(study).getByText('12')).toBeInTheDocument()
-    expect(study).toHaveAccessibleName('Học hôm nay, còn 12 thẻ')
+    expect(study).toHaveAccessibleName('Học, còn 12 thẻ')
     expect(document.title).toBe('(12) Kotoba')
   })
 
   it('không có huy hiệu và tiêu đề là "Kotoba" khi hết thẻ', () => {
     renderNav(0)
-    expect(screen.getByRole('link', { name: /^Học hôm nay/ })).toHaveAccessibleName('Học hôm nay')
+    expect(screen.getByRole('link', { name: /^Học/ })).toHaveAccessibleName('Học')
     expect(document.title).toBe('Kotoba')
   })
 
   it('đánh dấu mục đang mở, kể cả trang con', () => {
     renderNav(0, '/notes/abc')
     expect(screen.getByRole('link', { name: 'Kho từ' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: /^Học hôm nay/ })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: /^Học/ })).not.toHaveAttribute('aria-current')
   })
 
   it('Nhập và Giới thiệu thuộc mục Cài đặt', () => {

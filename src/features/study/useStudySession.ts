@@ -5,7 +5,6 @@ import { grade, loadQueue, undo as undoGrade, undoDepth } from '../../db/study'
 import type { Card, Note, Settings } from '../../db/types'
 import { setSessionDueCount } from '../../hooks/sessionDueCount'
 import { useSettings } from '../../hooks/useLiveQuery'
-import { matchesMeaning, matchesReading, splitReadings } from '../../lib/kana/normalize'
 import { formatInterval } from '../../lib/srs/format'
 import { createScheduler, type Rating } from '../../lib/srs/fsrs'
 import type { QueueCounts } from '../../lib/srs/queue'
@@ -26,8 +25,6 @@ export interface StudySession {
   undo(): Promise<void>
   canUndo: boolean
   previews: Record<Rating, string>
-  suggestedRating?: Rating
-  submitTyped(text: string): void
   done: boolean
   nextLearningDue?: number
   reload(): Promise<void>
@@ -85,18 +82,6 @@ function previewsFor(card: Card | undefined, settings: Settings, now: number): R
   }
 }
 
-/** Whether a typed answer is right for this card (TK §9 "Chế độ gõ"). */
-export function isTypedAnswerCorrect(card: Card, note: Note, text: string): boolean {
-  switch (card.kind) {
-    case 'recognize':
-      return matchesMeaning(text, note.meaning)
-    case 'kanjiReadings':
-      return matchesReading(text, splitReadings(note.reading))
-    default:
-      return matchesReading(text, [...splitReadings(note.reading), note.word])
-  }
-}
-
 /**
  * Today's study session (TK §7.3–7.6, spec §9 "chấm điểm phản hồi dưới 50 ms").
  *
@@ -111,7 +96,6 @@ export function useStudySession(): StudySession {
   const [loaded, setLoadedState] = useState<Loaded>()
   const loadedRef = useRef<Loaded>(undefined)
   const [flipped, setFlipped] = useState(false)
-  const [typed, setTyped] = useState<{ text: string; correct: boolean }>()
   // Undo, or a grade at the end of the known queue, is running: other grades and undos are dropped.
   const busy = useRef(false)
   const loadSeq = useRef(0)
@@ -155,7 +139,6 @@ export function useStudySession(): StudySession {
         ...extra,
       })
       setFlipped(false)
-      setTyped(undefined)
     },
     [setLoaded],
   )
@@ -248,7 +231,6 @@ export function useStudySession(): StudySession {
   const card = loaded?.card
   const note = loaded?.note
   const turn = loaded?.turn
-  const typedText = typed?.text
 
   const rate = useCallback(
     async (r: Rating) => {
@@ -260,7 +242,6 @@ export function useStudySession(): StudySession {
         await grade(getDb(), graded.id, r, {
           now,
           durationMs: Math.min(Math.max(0, now - current.shownAt), MAX_DURATION_MS),
-          typedAnswer: typedText,
         })
         if (r === 1) setForgottenIds((ids) => new Set(ids).add(graded.id))
       }
@@ -291,7 +272,7 @@ export function useStudySession(): StudySession {
         await load('reconcile').catch(() => toast.show({ message: 'Không tải được thẻ cần học. Hãy tải lại trang.' }))
       }
     },
-    [exclusive, enqueue, load, reload, show, turn, typedText],
+    [exclusive, enqueue, load, reload, show, turn],
   )
 
   const undo = useCallback(
@@ -304,14 +285,6 @@ export function useStudySession(): StudySession {
 
   const flip = useCallback(() => setFlipped(true), [])
 
-  const submitTyped = useCallback(
-    (text: string) => {
-      if (!card || !note) return
-      setTyped({ text, correct: isTypedAnswerCorrect(card, note, text) })
-    },
-    [card, note],
-  )
-
   return {
     card,
     note,
@@ -322,8 +295,6 @@ export function useStudySession(): StudySession {
     undo,
     canUndo: loaded?.canUndo ?? false,
     previews: loaded?.previews ?? NO_PREVIEWS,
-    suggestedRating: typed === undefined ? undefined : typed.correct ? 3 : 1,
-    submitTyped,
     done,
     nextLearningDue: loaded?.nextLearningDue,
     reload,

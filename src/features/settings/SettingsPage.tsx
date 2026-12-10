@@ -1,32 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { getDb } from '../../db/db'
-import { ensureCardsForEnabledKinds } from '../../db/notes'
-import type { CardKind, Settings } from '../../db/types'
+import type { Settings } from '../../db/types'
 import { useSettings } from '../../hooks/useLiveQuery'
 import Button, { LinkButton } from '../../ui/Button'
-import { toast } from '../../ui/toast-store'
 import BackupSection from './BackupSection'
 import DangerZone from './DangerZone'
 import ReminderSection from './ReminderSection'
 import { NumberField, RangeField, saveSetting, StepsField } from './SettingFields'
 import './settings.css'
 
-/** The word card kinds of phase 1; at least one must stay on, or a word would have no card to study. */
-const WORD_KINDS: { kind: CardKind; label: string }[] = [
-  { kind: 'recognize', label: 'Nhận ra: nhìn chữ Nhật, nhớ nghĩa' },
-  { kind: 'recall', label: 'Nhớ ra: nhìn nghĩa, nhớ chữ Nhật' },
-]
-
 const THEMES: { value: Settings['theme']; label: string }[] = [
   { value: 'auto', label: 'Theo hệ thống' },
   { value: 'light', label: 'Sáng' },
   { value: 'dark', label: 'Tối' },
-]
-
-const FURIGANA: { value: Settings['furiganaMode']; label: string }[] = [
-  { value: 'auto', label: 'Tự động' },
-  { value: 'always', label: 'Luôn hiện' },
-  { value: 'never', label: 'Không hiện' },
 ]
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
@@ -54,27 +39,6 @@ function Check({ checked, onChange, label, disabled }: CheckProps) {
       {label}
     </label>
   )
-}
-
-const WORD_KIND_IDS = WORD_KINDS.map((k) => k.kind)
-
-/**
- * Turns one word kind on or off, computed from the stored settings (two quick clicks must not undo each
- * other). Turning off the last word kind is refused. Turning one on creates its cards for every word.
- */
-async function setKind(kind: CardKind, on: boolean): Promise<void> {
-  await saveSetting((current) => {
-    const next = WORD_KIND_IDS.filter((k) => (k === kind ? on : current.enabledKinds.includes(k)))
-    if (next.length === 0) return {}
-    const others = current.enabledKinds.filter((k) => !WORD_KIND_IDS.includes(k))
-    return { enabledKinds: [...next, ...others] }
-  })
-  if (!on) return
-  try {
-    await ensureCardsForEnabledKinds(getDb())
-  } catch {
-    toast.show({ message: 'Không tạo được thẻ cho kiểu vừa bật. Hãy thử lại.' })
-  }
 }
 
 type Persisted = boolean | 'unknown'
@@ -149,8 +113,6 @@ export default function SettingsPage() {
     )
   }
 
-  const kindsOn = WORD_KINDS.filter((k) => s.enabledKinds.includes(k.kind)).length
-
   return (
     <div className="page settings-page">
       <h1 className="page-title">Cài đặt</h1>
@@ -218,23 +180,7 @@ export default function SettingsPage() {
         />
       </Section>
 
-      <Section title="Kiểu thẻ">
-        <fieldset className="choices">
-          <legend className="field-label">Kiểu thẻ được bật</legend>
-          {WORD_KINDS.map(({ kind, label }) => {
-            const on = s.enabledKinds.includes(kind)
-            return (
-              <Check
-                key={kind}
-                label={label}
-                checked={on}
-                disabled={on && kindsOn === 1}
-                onChange={(next) => void setKind(kind, next)}
-              />
-            )
-          })}
-          <p className="field-hint">Phải bật ít nhất một kiểu. Bật thêm kiểu nào thì mọi từ có thêm thẻ kiểu đó.</p>
-        </fieldset>
+      <Section title="Thẻ hay quên">
         <Check
           label="Tự tạm ẩn thẻ hay quên (khi quên đến 8 lần)"
           checked={s.leechAutoSuspend}
@@ -258,11 +204,6 @@ export default function SettingsPage() {
             </label>
           ))}
         </fieldset>
-        <Check
-          label="Tự phát âm khi lật thẻ"
-          checked={s.autoPlayAudio}
-          onChange={(on) => void saveSetting({ autoPlayAudio: on })}
-        />
         <RangeField
           field="speechRate"
           label="Tốc độ giọng đọc"
@@ -273,32 +214,6 @@ export default function SettingsPage() {
           digits={1}
           suffix="×"
         />
-        <Check
-          label="Hiện âm Hán Việt"
-          checked={s.showHanviet}
-          onChange={(on) => void saveSetting({ showHanviet: on })}
-        />
-        <div className="field">
-          <label className="field-label" htmlFor="furigana">
-            Furigana
-          </label>
-          <select
-            id="furigana"
-            className="input input-short"
-            value={s.furiganaMode}
-            aria-describedby="furigana-hint"
-            onChange={(e) => void saveSetting({ furiganaMode: e.target.value as Settings['furiganaMode'] })}
-          >
-            {FURIGANA.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <p className="field-hint" id="furigana-hint">
-            Được lưu lại, sẽ dùng khi thẻ có furigana ở bản sau.
-          </p>
-        </div>
       </Section>
 
       <Section title="Lưu trữ trên máy">

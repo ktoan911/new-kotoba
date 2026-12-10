@@ -15,10 +15,10 @@ describe('App', () => {
     window.location.hash = ''
   })
 
-  it('mở Học hôm nay mặc định, có thanh điều hướng và tiêu đề tab', async () => {
+  it('mở màn Học mặc định, có thanh điều hướng và tiêu đề tab', async () => {
     render(<App />)
-    expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(6)
-    expect(screen.getByRole('link', { name: /^Học hôm nay/ })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(4)
+    expect(screen.getByRole('link', { name: /^Học/ })).toHaveAttribute('aria-current', 'page')
     await waitFor(() => expect(document.title).toBe('Kotoba'))
   })
 
@@ -46,16 +46,11 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Giới thiệu' })).toBeInTheDocument()
   })
 
-  it('Tra từ là trạng thái trống của giai đoạn 2', () => {
-    window.location.hash = '#/lookup'
+  it.each(['#/practice', '#/lookup'])('%s quay về màn Học', async (hash) => {
+    window.location.hash = hash
     render(<App />)
-    expect(screen.getByText('Tính năng này có ở giai đoạn 2')).toBeInTheDocument()
-  })
-
-  it('Luyện tập là trạng thái trống của giai đoạn 3', () => {
-    window.location.hash = '#/practice'
-    render(<App />)
-    expect(screen.getByText('Tính năng này có ở giai đoạn 3')).toBeInTheDocument()
+    await waitFor(() => expect(window.location.hash).toBe('#/'))
+    expect(screen.getByRole('link', { name: /^Học/ })).toHaveAttribute('aria-current', 'page')
   })
 
   it('route lạ quay về Học hôm nay', async () => {

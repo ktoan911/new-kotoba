@@ -4,8 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exportBackup, restoreBackup, wipeAll } from '../../db/backup'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
-import { addNote } from '../../db/notes'
-import { getMeta, getSettings, saveSettings } from '../../db/settings'
+import { getMeta, getSettings } from '../../db/settings'
 import { newId } from '../../lib/ids'
 import Toaster from '../../ui/Toast'
 import { toast } from '../../ui/toast-store'
@@ -77,29 +76,6 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Nhập số nguyên từ 0 đến 200')
     await new Promise((r) => setTimeout(r, 600))
     expect((await getSettings(d)).newPerDay).toBe(10)
-  })
-
-  it('turning a card kind on creates its cards; the last word kind cannot be turned off', async () => {
-    const user = userEvent.setup()
-    await saveSettings(d, { enabledKinds: ['recognize'] })
-    await d.decks.add({ id: 'x', name: 'N5', archived: false, createdAt: 0 })
-    const note = await addNote(d, 'x', { word: '水', reading: 'みず', meaning: 'nước', tags: [], examples: [] })
-    renderPage()
-    const recognize = await screen.findByRole('checkbox', { name: /^Nhận ra/ })
-    const recall = screen.getByRole('checkbox', { name: /^Nhớ ra/ })
-    expect(recognize).toBeChecked()
-    expect(recognize).toBeDisabled()
-    expect(recall).not.toBeChecked()
-
-    await user.click(recall)
-    await waitFor(async () => expect((await getSettings(d)).enabledKinds).toEqual(['recognize', 'recall']))
-    await waitFor(async () =>
-      expect((await d.cards.where('noteId').equals(note.id).toArray()).map((c) => c.kind).sort()).toEqual([
-        'recall',
-        'recognize',
-      ]),
-    )
-    expect(recognize).toBeEnabled()
   })
 
   it('the retention slider explains itself and saves', async () => {
@@ -183,19 +159,12 @@ describe('SettingsPage', () => {
     }
   })
 
-  it('two quick card-kind clicks both apply to the stored value (no lost update)', async () => {
+  it('has no controls for card kinds, furigana, Hán Việt or auto-audio', async () => {
     renderPage()
-    const recognize = await screen.findByRole('checkbox', { name: /^Nhận ra/ })
-    const recall = screen.getByRole('checkbox', { name: /^Nhớ ra/ })
-    // Both clicks land before the first save's echo re-renders the page.
-    fireEvent.click(recognize)
-    fireEvent.click(recall)
-    // Turning recognize off is kept; turning recall off too is refused, since one kind must stay on.
-    await waitFor(async () => expect((await getSettings(d)).enabledKinds).toEqual(['recall']))
-    await new Promise((r) => setTimeout(r, 100))
-    expect((await getSettings(d)).enabledKinds).toEqual(['recall'])
-    expect(recall).toBeChecked()
-    expect(recall).toBeDisabled()
+    await screen.findByRole('spinbutton', { name: 'Từ mới mỗi ngày' })
+    expect(screen.queryByText('Kiểu thẻ')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /^Nhận ra|^Nhớ ra|Hán Việt|Tự phát âm/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Furigana' })).not.toBeInTheDocument()
   })
 
   it('fields follow a wipe and then a restore while the page stays open', async () => {

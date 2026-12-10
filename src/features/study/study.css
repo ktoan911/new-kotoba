@@ -143,27 +143,6 @@
   flex: none;
 }
 
-.study-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.study-field > label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.study-field > select {
-  min-height: var(--touch-min);
-  width: 100%;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-}
-
 /* ---------- The card ---------- */
 
 .study-card {
@@ -383,62 +362,6 @@
   margin-top: var(--space-2);
 }
 
-/* ---------- Type mode ---------- */
-
-.type-answer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-  text-align: left;
-}
-
-.type-answer-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.type-answer-row {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.type-answer-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  font-size: var(--fs-lg);
-}
-
-.type-answer-input[data-result='right'] {
-  border-color: var(--grade-easy-bg);
-}
-
-.type-answer-input[data-result='wrong'] {
-  border-color: var(--color-danger);
-}
-
-.type-answer-kana {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--fs-lg);
-}
-
-.type-answer-result {
-  min-height: 1.6em;
-  margin: 0;
-  color: var(--color-danger);
-  font-weight: 700;
-}
-
-.type-answer-result.is-right {
-  color: var(--grade-easy-bg);
-}
-
 /* ---------- Show answer / grade bar: kept in thumb reach above the bottom tab bar ---------- */
 
 .study-controls {
@@ -509,28 +432,6 @@
 .grade-interval {
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-}
-
-/* The answer typed suggests this grade: a ring in the text colour and a "Gợi ý" tab above. */
-.grade-btn[data-suggested='true'] {
-  box-shadow:
-    0 0 0 2px var(--color-bg),
-    0 0 0 4px var(--color-text);
-}
-
-.grade-suggested {
-  position: absolute;
-  top: -0.85rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
 }
 
 /* ---------- Done: the 済 hanko ---------- */

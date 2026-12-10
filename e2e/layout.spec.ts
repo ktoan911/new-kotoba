@@ -12,8 +12,6 @@ test.use({ viewport: { width: WIDTH, height: 740 }, userAgent: IPHONE_UA, hasTou
 /** Each route with something that only renders once its data has loaded (not the "Đang tải…" state). */
 const ROUTES: { path: string; heading: string; loaded: (page: Page) => Locator }[] = [
   { path: '/', heading: 'Học hôm nay', loaded: (p) => p.getByRole('region', { name: 'Thẻ đang học' }) },
-  { path: '/practice', heading: 'Luyện tập', loaded: (p) => p.getByText('Tính năng này có ở giai đoạn 3') },
-  { path: '/lookup', heading: 'Tra từ', loaded: (p) => p.getByText('Tính năng này có ở giai đoạn 2') },
   { path: '/decks', heading: 'Kho từ', loaded: (p) => p.getByRole('link', { name: /^Mẫu N5 15 từ/ }) },
   { path: '/import', heading: 'Nhập từ', loaded: (p) => p.getByLabel('Dán văn bản hoặc nội dung file') },
   { path: '/stats', heading: 'Thống kê', loaded: (p) => p.getByRole('heading', { name: 'Lịch học 1 năm' }) },

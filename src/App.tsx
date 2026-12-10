@@ -1,8 +1,6 @@
 import { lazy } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './features/layout/AppLayout'
-import LookupPage from './features/lookup/LookupPage'
-import PracticePage from './features/practice/PracticePage'
 import StudyPage from './features/study/StudyPage'
 
 // Heavy screens load on demand to keep the first JS download small (§2).
@@ -19,8 +17,8 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<StudyPage />} />
-          <Route path="practice" element={<PracticePage />} />
-          <Route path="lookup" element={<LookupPage />} />
+          <Route path="practice" element={<Navigate to="/" replace />} />
+          <Route path="lookup" element={<Navigate to="/" replace />} />
           <Route path="decks" element={<DecksPage />} />
           <Route path="decks/:id" element={<DecksPage />} />
           <Route path="notes/new" element={<NoteFormPage />} />

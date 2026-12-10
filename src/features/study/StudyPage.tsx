@@ -19,7 +19,6 @@ import IosInstallHint from './IosInstallHint'
 import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
 import StudyFilters from './StudyFilters'
-import { TYPE_INPUT_ID } from './TypeAnswer'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
@@ -86,9 +85,6 @@ export default function StudyPage() {
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat || shortcutsBlocked(e.target)) return
     const key = e.key.toLowerCase()
-    // Type mode before the back is shown: letters belong to the answer, even if the field lost focus.
-    // An undo here would silently revert a grading from an earlier visit (the undo stack outlives the page).
-    if (settings?.studyMode === 'type' && card && !flipped && /^[a-z]$/.test(key)) return
     if (key === 'u') {
       if (session.canUndo) undo()
       return
@@ -98,12 +94,7 @@ export default function StudyPage() {
       if (e.target instanceof Element && e.target.closest(ACTIVATES)) return
       e.preventDefault()
       if (flipped) return
-      // Type mode checks the typed answer first; until then Space/Enter go back to the field.
-      if (settings?.studyMode === 'type' && session.suggestedRating === undefined) {
-        document.getElementById(TYPE_INPUT_ID)?.focus()
-      } else {
-        flip()
-      }
+      flip()
     } else if (key >= '1' && key <= '4' && key.length === 1) {
       if (flipped) rate(Number(key) as Rating)
     } else if (key === 'p') {
@@ -171,16 +162,13 @@ export default function StudyPage() {
         key={`${card.id}:${card.fsrs.reps}`}
         card={card}
         note={note}
-        mode={settings.studyMode}
         showHanviet={settings.showHanviet}
         flipped={flipped}
         forgotten={session.forgotten}
         previews={session.previews}
-        suggestedRating={session.suggestedRating}
         focusOnShow={acted}
         onFlip={flip}
         onRate={rate}
-        onSubmitTyped={session.submitTyped}
         onSpeak={hasVoice ? say : undefined}
       />
     )

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote, type NoteInput } from '../../db/notes'
 import { getMeta, getSettings, saveSettings } from '../../db/settings'
-import { clearUndo, grade, undoDepth } from '../../db/study'
+import { clearUndo } from '../../db/study'
 import { newId } from '../../lib/ids'
 import { dayKey } from '../../lib/srs/day'
 import StudyPage from './StudyPage'
@@ -201,84 +201,6 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
   })
 })
 
-describe('StudyPage — chế độ gõ', () => {
-  beforeEach(async () => {
-    await addDeck()
-    await addNote(d, 'a', word('勉強', 'べんきょう', 'học, học tập'))
-    await saveSettings(d, { studyMode: 'type', cardDirection: 'vi-ja' })
-  })
-
-  it('gõ benkyou cho thẻ recall: hiện kana, đọc "Đúng" và gợi ý Nhớ', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    expect(await screen.findByText('học, học tập')).toBeInTheDocument()
-    const input = screen.getByRole('textbox', { name: /Gõ cách đọc/ })
-    await user.type(input, 'benkyou')
-    expect(screen.getByText('べんきょう')).toBeInTheDocument()
-
-    await user.keyboard('{Enter}')
-    const live = card().querySelector('[aria-live="polite"]')
-    await waitFor(() => expect(live).toHaveTextContent('Đúng'))
-    expect(screen.queryByRole('button', { name: /^Nhớ/ })).not.toBeInTheDocument()
-
-    await user.keyboard('{Enter}')
-    const good = await screen.findByRole('button', { name: /^Nhớ/ })
-    expect(good).toHaveAttribute('data-suggested', 'true')
-    expect(gradeButton('Quên')).not.toHaveAttribute('data-suggested')
-    expect(good).toHaveFocus()
-
-    await user.keyboard('{Enter}')
-    await waitFor(async () => expect(await logs()).toHaveLength(1))
-    expect((await logs())[0]).toMatchObject({ rating: 3, typedAnswer: 'benkyou' })
-  })
-
-  it('gõ sai thì đọc "Sai" và gợi ý Quên', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const input = await screen.findByRole('textbox', { name: /Gõ cách đọc/ })
-    await user.type(input, 'taberu{Enter}')
-    await waitFor(() => expect(card().querySelector('[aria-live="polite"]')).toHaveTextContent('Sai'))
-    await user.keyboard('{Enter}')
-    expect(await screen.findByRole('button', { name: /^Quên/ })).toHaveAttribute('data-suggested', 'true')
-    expect(gradeButton('Nhớ')).not.toHaveAttribute('data-suggested')
-  })
-
-  it('thẻ đầu tiên: ô nhập có focus ngay, U không hoàn tác lượt chấm cũ dù ô mất focus', async () => {
-    const other = await addNote(d, 'a', word('学校', 'がっこう', 'trường học'))
-    const [otherCard] = await d.cards.where('noteId').equals(other.id).toArray()
-    await grade(d, otherCard.id, 4, { durationMs: 1 })
-    expect(undoDepth()).toBe(1)
-    const user = userEvent.setup()
-    renderPage()
-    expect(await screen.findByText('học, học tập')).toBeInTheDocument()
-    const input = screen.getByRole('textbox', { name: /Gõ cách đọc/ })
-    await waitFor(() => expect(input).toHaveFocus())
-
-    await user.keyboard('ue')
-    expect(input).toHaveValue('ue')
-    input.blur()
-    fireEvent.keyDown(document.body, { key: 'u' })
-    fireEvent.keyDown(document.body, { key: 'e' })
-    await act(() => new Promise((r) => setTimeout(r, 50)))
-
-    expect(undoDepth()).toBe(1)
-    expect(await logs()).toHaveLength(1)
-    expect(screen.getByText('học, học tập')).toBeInTheDocument()
-    expect(screen.queryByText(/^Trang /)).not.toBeInTheDocument()
-  })
-
-  it('phím tắt không chạy khi đang gõ trong ô nhập', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const input = await screen.findByRole('textbox', { name: /Gõ cách đọc/ })
-    await user.type(input, 'u 3e')
-    expect(input).toHaveValue('u 3e')
-    expect(screen.queryByRole('button', { name: /^Nhớ/ })).not.toBeInTheDocument()
-    expect(screen.getByText('học, học tập')).toBeInTheDocument()
-    expect(await logs()).toHaveLength(0)
-  })
-})
-
 describe('StudyPage — thời gian', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -464,7 +386,7 @@ describe('StudyPage — nội dung thẻ', () => {
 })
 
 describe('StudyPage — bộ lọc và dải nhắc', () => {
-  it('chọn tập, kiểu ôn và chiều thẻ lưu vào cài đặt', async () => {
+  it('chọn tập lưu vào cài đặt; không còn ô chọn kiểu ôn hay chiều thẻ', async () => {
     await addDeck('a', 'Bài 1')
     await addDeck('b', 'Bài 2')
     await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
@@ -475,14 +397,12 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
 
     await user.click(screen.getByText('Tùy chọn học'))
     expect(screen.getByRole('checkbox', { name: 'Tất cả các tập' })).toBeChecked()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Kiểu ôn' }), 'Gõ đáp án')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Chiều thẻ' }), 'Việt → Nhật')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Bài 2' }))
 
     await waitFor(() => expect(count('Mới')).toBe('1'))
     const s = await getSettings(d)
-    expect(s).toMatchObject({ studyMode: 'type', cardDirection: 'vi-ja', selectedDeckIds: ['b'] })
-    expect(await screen.findByText('con mèo')).toBeInTheDocument()
+    expect(s).toMatchObject({ selectedDeckIds: ['b'] })
     expect(screen.getByRole('checkbox', { name: 'Tất cả các tập' })).not.toBeChecked()
   })
 
