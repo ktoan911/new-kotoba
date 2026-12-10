@@ -20,6 +20,16 @@ export function useMinuteTick(): number {
   return tick
 }
 
+/** The current time, refreshed once a minute (time-based UI such as the reminder and the day rollover). */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), TICK_MS)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
 /** Current settings, or `undefined` while the first read is pending. */
 export function useSettings(): Settings | undefined {
   return useLiveQuery(() => getSettings(getDb()), [])

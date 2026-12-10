@@ -1,7 +1,7 @@
 import { getDb } from '../../db/db'
 import { needsBackupReminder } from '../../db/backup'
 import { getSettings, setMeta } from '../../db/settings'
-import { useLiveQuery, useMinuteTick } from '../../hooks/useLiveQuery'
+import { useLiveQuery, useNow } from '../../hooks/useLiveQuery'
 import { forecast, overloadWarning } from '../../lib/stats'
 import { dayKey, reminderAt } from '../../lib/srs/day'
 import Banner from '../../ui/Banner'
@@ -44,9 +44,8 @@ async function bannerState(): Promise<BannerState> {
 export default function StudyBanners({ cardsLeft }: { cardsLeft: number }) {
   const state = useLiveQuery(bannerState, [])
   // The reminder appears when its time passes while the app sits open, not only on the next DB change.
-  useMinuteTick()
+  const now = useNow()
   if (!state) return null
-  const now = Date.now()
   const today = dayKey(now, state.dayStartsAt)
   // Compared within the study day: at 01:00 it is still yesterday's study day, whose reminder has passed.
   const past = now >= reminderAt(now, state.dayStartsAt, state.reminderTime)
