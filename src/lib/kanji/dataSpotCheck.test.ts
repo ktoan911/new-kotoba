@@ -15,6 +15,8 @@ const FIRST_READING: [char: string, hanViet: string][] = [
   ['電', 'điện'], ['行', 'hành'], ['水', 'thủy'], ['火', 'hỏa'], ['山', 'sơn'], ['川', 'xuyên'], ['月', 'nguyệt'],
   ['木', 'mộc'], ['金', 'kim'], ['土', 'thổ'], ['先', 'tiên'], ['語', 'ngữ'], ['話', 'thoại'], ['書', 'thư'],
   ['見', 'kiến'], ['会', 'hội'],
+  // A kokuji KANJIDIC2 reads "đèn"; the override sets it right.
+  ['畑', 'điền'],
 ]
 
 /** Old and new tone placement compare equal: thuỷ = thủy, hoả = hỏa, hoà = hòa. */
