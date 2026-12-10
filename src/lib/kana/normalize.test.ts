@@ -19,6 +19,12 @@ describe('normalizeKanaAnswer', () => {
     expect(normalizeKanaAnswer(' べん　きょう。')).toBe('べんきょう');
     expect(normalizeKanaAnswer('かか.える')).toBe('かかえる');
   });
+  it('giữ dấu trường âm ー ở mọi kiểu gõ, NFKC trước', () => {
+    expect(normalizeKanaAnswer('コーヒー')).toBe('こーひー');
+    expect(normalizeKanaAnswer('ko-hi-')).toBe('こーひー');
+    expect(normalizeKanaAnswer('ｺｰﾋｰ')).toBe('こーひー');
+    expect(normalizeKanaAnswer('ＧＡＫＫＯＵ')).toBe('がっこう');
+  });
 });
 
 describe('matchesReading', () => {
@@ -35,6 +41,25 @@ describe('matchesReading', () => {
   it('đáp án rỗng không khớp', () => {
     expect(matchesReading('', [''])).toBe(false);
   });
+  // Katakana words with ー are stored with the mark; romaji "-" and hiragana "ー" must match them (§5).
+  it.each([
+    ['コーヒー', ['ko-hi-', 'こーひー', 'コーヒー', 'kouhii']],
+    ['ラーメン', ['ra-men', 'らーめん', 'ラーメン', 'raamen']],
+    ['テーブル', ['te-buru', 'てーぶる', 'テーブル']],
+    ['スーパー', ['su-pa-', 'すーぱー', 'スーパー']],
+  ])('khớp từ katakana có trường âm %s', (target, inputs) => {
+    for (const input of inputs) expect(matchesReading(input, [target]), input).toBe(true)
+  })
+  it('trường âm không khớp với một từ khác', () => {
+    expect(matchesReading('ko-ha-', ['コーヒー'])).toBe(false)
+    expect(matchesReading('kohi', ['コーヒー'])).toBe(false)
+  })
+  it('romaji toàn góc và katakana nửa độ rộng', () => {
+    expect(matchesReading('ｂｅｎｋｙｏｕ', ['べんきょう'])).toBe(true)
+    expect(matchesReading('ｋｏ－ｈｉ－', ['コーヒー'])).toBe(true)
+    expect(matchesReading('ｺｰﾋｰ', ['コーヒー'])).toBe(true)
+    expect(matchesReading('ﾍﾞﾝｷｮｳ', ['べんきょう'])).toBe(true)
+  })
   it('splitReadings tách theo 、 / ,', () => {
     expect(splitReadings('a、b/c, d')).toEqual(['a', 'b', 'c', 'd']);
   });

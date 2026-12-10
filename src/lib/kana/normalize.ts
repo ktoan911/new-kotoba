@@ -1,11 +1,22 @@
-import { toHiragana, toKana } from 'wanakana';
+import { toHiragana, toKana, toKatakana } from 'wanakana';
 
 // Dấu câu/khoảng trắng bị bỏ (kể cả toàn góc); giữ ' vì romaji dùng n' cho ん.
 const STRIP_KANA = /[\s.,;:!?"()[\]{}、。，．！？；：「」『』（）・]/g;
 const STRIP_EDGE_PUNCT = /^[\s\p{P}]+|[\s\p{P}]+$/gu;
 
+/**
+ * Hiragana form of a typed answer or a stored reading. NFKC first, so full-width romaji and half-width
+ * katakana compare like their usual forms. The long-vowel mark ー is kept on every side: wanakana would
+ * otherwise turn it into a vowel only when the source is katakana, so ko-hi- / こーひー would never match
+ * the stored コーヒー.
+ */
 export function normalizeKanaAnswer(input: string): string {
-  return toHiragana(input.toLowerCase().replace(STRIP_KANA, ''));
+  return toHiragana(input.normalize('NFKC').toLowerCase().replace(STRIP_KANA, ''), { convertLongVowelMark: false });
+}
+
+/** ー written out as the vowel it lengthens (こーひー → こうひい), so kouhii and raamen also match. */
+function expandLongVowels(hiragana: string): string {
+  return toHiragana(toKatakana(hiragana));
 }
 
 export function splitReadings(s: string): string[] {
@@ -18,7 +29,11 @@ export function splitReadings(s: string): string[] {
 export function matchesReading(input: string, targets: string[]): boolean {
   const n = normalizeKanaAnswer(input);
   if (n === '') return false;
-  return targets.some((t) => normalizeKanaAnswer(t) === n);
+  const expanded = expandLongVowels(n);
+  return targets.some((t) => {
+    const nt = normalizeKanaAnswer(t);
+    return nt === n || expandLongVowels(nt) === expanded;
+  });
 }
 
 export function normalizeVietnamese(s: string): string {
