@@ -57,7 +57,7 @@ export async function loadQueue(
     ])
     const refs = new Map<string, NoteRef>()
     noteKeys.forEach((key, i) => {
-      const [deckId, createdAt] = key as [string, number]
+      const [deckId, createdAt] = key as unknown as [string, number]
       const id = noteIds[i] as string
       refs.set(id, { id, deckId, createdAt })
     })

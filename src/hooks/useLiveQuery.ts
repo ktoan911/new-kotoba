@@ -4,6 +4,7 @@ import { getDb } from '../db/db'
 import { getSettings, withDefaults } from '../db/settings'
 import { loadQueue } from '../db/study'
 import type { Settings } from '../db/types'
+import { useSessionDueCount } from './sessionDueCount'
 
 /** Re-runs the query whenever the tables it read change (Dexie liveQuery). */
 export { useLiveQuery }
@@ -70,8 +71,15 @@ export function countDueSafe(): Promise<number> {
   )
 }
 
-/** Cards left today in the user's selected decks and direction: New + Learning + Review, as Học shows. */
+/**
+ * Cards left today in the user's selected decks and direction: New + Learning + Review, as Học shows.
+ * While Học is open its session already knows the number, so the badge takes it from there and this
+ * live query reads nothing (and so never re-runs on a grade): one queue build per grade, not two.
+ */
 export function useDueCount(): number {
   const tick = useMinuteTick()
-  return useLiveQuery(countDueSafe, [tick], 0)
+  const session = useSessionDueCount()
+  const fromSession = session !== undefined
+  const counted = useLiveQuery(() => (fromSession ? Promise.resolve(0) : countDueSafe()), [tick, fromSession], 0)
+  return session ?? counted
 }

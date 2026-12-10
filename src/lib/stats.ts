@@ -29,12 +29,8 @@ function keyDay(key: string): number {
 /** Study-day number of a timestamp; consecutive study days differ by exactly 1. */
 const studyDay = (ts: number, dayStartsAt: number) => keyDay(dayKey(ts, dayStartsAt))
 
-export function computeStreak(
-  logs: ReviewLog[],
-  minDailyGoal: number,
-  now: number,
-  dayStartsAt: number,
-): { current: number; longest: number } {
+/** Study days (`studyDay` numbers) with at least `minDailyGoal` SRS reviews. */
+export function goalDays(logs: ReviewLog[], minDailyGoal: number, dayStartsAt: number): Set<number> {
   const perDay = new Map<number, number>()
   for (const l of logs) {
     if (l.mode !== 'srs') continue
@@ -43,7 +39,31 @@ export function computeStreak(
   }
   const met = new Set<number>()
   for (const [day, n] of perDay) if (n >= minDailyGoal) met.add(day)
+  return met
+}
 
+/**
+ * Days in a row with the goal met, up to today. An unfinished today does not break the streak: it then
+ * counts back from yesterday. `met` may hold only the days before today, with `todayMet` given apart.
+ */
+export function currentStreak(met: ReadonlySet<number>, todayMet: boolean, now: number, dayStartsAt: number): number {
+  const today = studyDay(now, dayStartsAt)
+  let day = today - 1
+  let current = todayMet || met.has(today) ? 1 : 0
+  while (met.has(day)) {
+    current++
+    day--
+  }
+  return current
+}
+
+export function computeStreak(
+  logs: ReviewLog[],
+  minDailyGoal: number,
+  now: number,
+  dayStartsAt: number,
+): { current: number; longest: number } {
+  const met = goalDays(logs, minDailyGoal, dayStartsAt)
   let longest = 0
   for (const day of met) {
     if (met.has(day - 1)) continue // not the start of a run
@@ -51,16 +71,7 @@ export function computeStreak(
     while (met.has(day + len)) len++
     longest = Math.max(longest, len)
   }
-
-  // An unfinished today does not break the streak: count back from yesterday instead.
-  const today = studyDay(now, dayStartsAt)
-  let day = met.has(today) ? today : today - 1
-  let current = 0
-  while (met.has(day)) {
-    current++
-    day--
-  }
-  return { current, longest }
+  return { current: currentStreak(met, false, now, dayStartsAt), longest }
 }
 
 /** Share of review-state answers that were not "Again" within the last `days` days; null without data. */

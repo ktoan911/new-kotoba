@@ -2,14 +2,15 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { importSampleN5 } from '../../db/importService'
-import { getSettings } from '../../db/settings'
+import { countReviewsSince, loadGoalDaysBefore } from '../../db/progress'
 import { addExtraNew } from '../../db/study'
+import type { Settings } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
-import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
+import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
 import { speak } from '../../lib/speech'
 import { dayStart } from '../../lib/srs/day'
 import type { Rating } from '../../lib/srs/fsrs'
-import { computeStreak } from '../../lib/stats'
+import { currentStreak } from '../../lib/stats'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import { toast } from '../../ui/toast-store'
@@ -33,18 +34,23 @@ function shortcutsBlocked(target: EventTarget | null): boolean {
 /** Space/Enter on these keeps its native meaning (press the button, follow the link). */
 const ACTIVATES = 'button, a[href], summary, [role="button"]'
 
-/** Streak and today's reviews for the header and the done screen. */
-async function loadProgress() {
-  const d = getDb()
-  const now = Date.now()
-  // Both reads start before the first await, so the live query observes them (see StudyBanners).
-  const [s, logs] = await Promise.all([getSettings(d), d.reviewLogs.where('mode').equals('srs').toArray()])
-  const from = dayStart(now, s.dayStartsAt)
-  return {
-    streak: computeStreak(logs, s.minDailyGoal, now, s.dayStartsAt).current,
-    today: logs.filter((l) => l.reviewedAt >= from).length,
-    goal: s.minDailyGoal,
-  }
+/**
+ * Streak and today's reviews for the header and the done screen. The history before today is one live
+ * query that a grade does not re-run (it adds a log after `from`); only today's count follows each grade.
+ * `now` is refreshed every minute, so both move on at the 4:00 rollover.
+ */
+function useProgress(settings: Settings | undefined) {
+  const now = useNow()
+  const dayStartsAt = settings?.dayStartsAt
+  const goal = settings?.minDailyGoal
+  const from = dayStartsAt === undefined ? undefined : dayStart(now, dayStartsAt)
+  const history = useLiveQuery(
+    () => (from === undefined || goal === undefined ? undefined : loadGoalDaysBefore(getDb(), from, goal, dayStartsAt!)),
+    [from, goal, dayStartsAt],
+  )
+  const today = useLiveQuery(() => (from === undefined ? undefined : countReviewsSince(getDb(), from)), [from])
+  if (history === undefined || today === undefined || goal === undefined || dayStartsAt === undefined) return undefined
+  return { streak: currentStreak(history, today >= goal, now, dayStartsAt), today, goal }
 }
 
 export default function StudyPage() {
@@ -53,7 +59,7 @@ export default function StudyPage() {
   const navigate = useNavigate()
   const hasVoice = useHasVoice('ja-JP')
   const noteCount = useLiveQuery(() => getDb().notes.count(), [])
-  const progress = useLiveQuery(loadProgress, [])
+  const progress = useProgress(settings)
   const [importing, setImporting] = useState(false)
   // Focus follows the session only once the learner has acted, never on page load.
   const [acted, setActed] = useState(false)
