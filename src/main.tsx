@@ -4,9 +4,12 @@ import App from './App'
 import ErrorBoundary from './ui/ErrorBoundary'
 import { notifyIfDue } from './pwa/notify'
 import { registerServiceWorker } from './pwa/registerSW'
+import { enableWebFonts } from './styles/fonts'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/forms.css'
+
+enableWebFonts()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
