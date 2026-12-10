@@ -80,6 +80,9 @@ export default function StudyPage() {
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat || shortcutsBlocked(e.target)) return
     const key = e.key.toLowerCase()
+    // Type mode before the back is shown: letters belong to the answer, even if the field lost focus.
+    // An undo here would silently revert a grading from an earlier visit (the undo stack outlives the page).
+    if (settings?.studyMode === 'type' && card && !flipped && /^[a-z]$/.test(key)) return
     if (key === 'u') {
       if (session.canUndo) undo()
       return

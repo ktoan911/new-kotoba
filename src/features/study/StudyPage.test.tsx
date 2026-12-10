@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote, type NoteInput } from '../../db/notes'
 import { getMeta, getSettings, saveSettings } from '../../db/settings'
-import { clearUndo } from '../../db/study'
+import { clearUndo, grade, undoDepth } from '../../db/study'
 import { newId } from '../../lib/ids'
 import { dayKey } from '../../lib/srs/day'
 import StudyPage from './StudyPage'
@@ -241,6 +241,30 @@ describe('StudyPage — chế độ gõ', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('button', { name: /^Quên/ })).toHaveAttribute('data-suggested', 'true')
     expect(gradeButton('Nhớ')).not.toHaveAttribute('data-suggested')
+  })
+
+  it('thẻ đầu tiên: ô nhập có focus ngay, U không hoàn tác lượt chấm cũ dù ô mất focus', async () => {
+    const other = await addNote(d, 'a', word('学校', 'がっこう', 'trường học'))
+    const [otherCard] = await d.cards.where('noteId').equals(other.id).toArray()
+    await grade(d, otherCard.id, 4, { durationMs: 1 })
+    expect(undoDepth()).toBe(1)
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('học, học tập')).toBeInTheDocument()
+    const input = screen.getByRole('textbox', { name: /Gõ cách đọc/ })
+    await waitFor(() => expect(input).toHaveFocus())
+
+    await user.keyboard('ue')
+    expect(input).toHaveValue('ue')
+    input.blur()
+    fireEvent.keyDown(document.body, { key: 'u' })
+    fireEvent.keyDown(document.body, { key: 'e' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+
+    expect(undoDepth()).toBe(1)
+    expect(await logs()).toHaveLength(1)
+    expect(screen.getByText('học, học tập')).toBeInTheDocument()
+    expect(screen.queryByText(/^Trang /)).not.toBeInTheDocument()
   })
 
   it('phím tắt không chạy khi đang gõ trong ô nhập', async () => {

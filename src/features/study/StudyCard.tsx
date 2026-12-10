@@ -15,7 +15,7 @@ interface StudyCardProps {
   forgotten: boolean
   previews: Record<Rating, string>
   suggestedRating?: Rating
-  /** Focus the first control when the card appears (after a grading or undo, not on page load). */
+  /** Flip mode: focus "Hiện đáp án" when the card appears (after a grading or undo, not on page load). */
   focusOnShow: boolean
   onFlip: () => void
   onRate: (r: Rating) => void
@@ -36,10 +36,11 @@ export default function StudyCard(props: StudyCardProps) {
   const backRef = useRef<HTMLDivElement>(null)
   const typeMode = mode === 'type'
 
+  // Type mode: the answer field takes focus as soon as the card appears, also on page load, so the first
+  // letters typed never reach the U / E shortcuts. Flip mode moves focus only once the learner has acted.
   useEffect(() => {
-    if (!focusOnShow) return
     if (typeMode) document.getElementById(TYPE_INPUT_ID)?.focus()
-    else showButtonRef.current?.focus()
+    else if (focusOnShow) showButtonRef.current?.focus()
   }, [focusOnShow, typeMode])
 
   // In flip mode the revealed back takes focus, so screen readers read the answer. In type mode the
