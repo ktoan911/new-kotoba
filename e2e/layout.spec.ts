@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { loadSampleN5 } from './helpers'
+import { loadSampleN5, studyCard } from './helpers'
 
 const WIDTH = 360
 
@@ -11,7 +11,7 @@ test.use({ viewport: { width: WIDTH, height: 740 }, userAgent: IPHONE_UA, hasTou
 
 /** Each route with something that only renders once its data has loaded (not the "Đang tải…" state). */
 const ROUTES: { path: string; heading: string; loaded: (page: Page) => Locator }[] = [
-  { path: '/', heading: 'Học hôm nay', loaded: (p) => p.getByRole('region', { name: 'Thẻ đang học' }) },
+  { path: '/', heading: 'Học hôm nay', loaded: (p) => studyCard(p) },
   { path: '/decks', heading: 'Kho từ', loaded: (p) => p.getByRole('link', { name: /^Mẫu N5 15 từ/ }) },
   { path: '/import', heading: 'Nhập thẻ', loaded: (p) => p.getByLabel('Dán văn bản hoặc nội dung file') },
   { path: '/stats', heading: 'Thống kê', loaded: (p) => p.getByRole('heading', { name: 'Lịch học 1 năm' }) },
@@ -45,7 +45,8 @@ test('360×740: không route nào tràn ngang khi có dữ liệu mẫu', async 
   await expectNoHorizontalOverflow(page, '/decks/:id')
 
   await page.goto('/#/')
-  await page.getByRole('button', { name: 'Hiện đáp án' }).click()
+  await page.getByRole('button', { name: 'Lật thẻ' }).click()
+  await expect(studyCard(page)).toHaveAccessibleName('Thẻ: mặt sau')
   await expect(page.getByRole('group', { name: 'Chấm điểm' })).toBeVisible()
   await expectNoHorizontalOverflow(page, '/ (mặt sau thẻ)')
 })

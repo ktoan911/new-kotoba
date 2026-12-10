@@ -1,18 +1,32 @@
 /* "Học hôm nay". Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
 
-.study-page {
+/*
+ * The page fills the screen between the top and the bottom tab bar, and the card takes what the header and
+ * the grade buttons leave, so on a 360×640 phone everything shows without scrolling. With banners on top
+ * the card shrinks down to its minimum before the page scrolls.
+ */
+/* `.page.study-page`: base.css (with `.page`) loads after this file. */
+.page.study-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-height: calc(100dvh - env(safe-area-inset-top) - var(--nav-height) - env(safe-area-inset-bottom) - var(--space-5));
+  padding-top: var(--space-4);
 }
 
-/* ---------- Header: title, three counts, streak and goal, undo ---------- */
+/* ---------- Header: title and tools, progress bar, count chips ---------- */
 
 .study-head {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.study-head-top {
+  display: flex;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .study-title {
@@ -20,64 +34,81 @@
   font-size: var(--fs-lg);
 }
 
-.study-undo {
-  grid-column: 2;
-  grid-row: 1;
-  padding: 0 var(--space-3);
+.study-tools {
+  display: flex;
+  gap: var(--space-1);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.study-progress {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.study-progress-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--gradient-brand);
+  transition: width 400ms var(--ease);
+}
+
+.study-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .study-counts {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Label first for screen readers ("Mới 10"), number on top visually. */
-.study-count {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  min-width: 3rem;
+.study-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  padding: 0.125rem var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.6;
 }
 
 .study-count-num {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  line-height: 1.1;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.study-count-label {
+.study-count-review {
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.study-count-new {
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-warning-border);
+}
+
+.study-streak {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 
-.study-count-new .study-count-num {
-  color: var(--color-link);
-}
-
-.study-count-learning .study-count-num {
-  color: var(--color-accent-strong);
-}
-
-.study-count-review .study-count-num {
-  color: var(--grade-easy-bg);
-}
-
-.study-progress {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-  text-align: right;
-}
-
-/* ---------- Options: decks, study mode, direction ---------- */
+/* ---------- Options: which decks ---------- */
 
 .study-options {
   border: 1px solid var(--color-border);
@@ -91,11 +122,13 @@
   align-items: baseline;
   gap: 0 var(--space-2);
   min-height: var(--touch-min);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: inherit;
   cursor: pointer;
 }
 
 .study-options-title {
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -106,14 +139,10 @@
 }
 
 .study-options-body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
   padding: 0 var(--space-3) var(--space-3);
 }
 
 .study-decks {
-  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   max-height: 14rem;
@@ -145,69 +174,56 @@
 
 /* ---------- The card ---------- */
 
-.study-card {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-  text-align: center;
-}
-
-.study-card.is-tappable {
-  cursor: pointer;
-}
-
-/* The flip: the card turns edge-on and back while the answer appears (one of the two animations). */
-.study-card.is-flipped {
-  animation: card-flip 0.32s ease-in-out;
-}
-
-@keyframes card-flip {
-  0% {
-    transform: perspective(1200px) rotateY(0);
-  }
-  50% {
-    transform: perspective(1200px) rotateY(90deg);
-  }
-  100% {
-    transform: perspective(1200px) rotateY(0);
-  }
-}
-
-.card-front {
+.study-stage {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
+  flex: 1 1 auto;
+  min-height: 10.5rem;
+  max-height: 34rem;
 }
 
+.study-stage > .fc {
+  flex: 1 1 auto;
+}
+
+/* In the card's top band, left of the corner buttons (speaker, 漢), so they never push the text down. */
 .card-labels {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  right: calc(2 * var(--touch-min) + var(--space-3));
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  max-height: 3.5rem;
+  overflow: hidden;
+}
+
+.study-card .card-labels {
+  position: static;
+  justify-content: center;
+  max-height: none;
+  margin-bottom: var(--space-3);
 }
 
 .card-label {
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  font-weight: 600;
+  line-height: 1.7;
 }
 
 .card-label-new {
-  border-color: var(--color-accent-strong);
-  color: var(--color-accent-strong);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
 }
 
 .card-label-leech {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-  font-weight: 600;
+  background: var(--color-danger-bg);
+  color: var(--color-on-danger);
 }
 
 .card-text {
@@ -216,120 +232,125 @@
   overflow-wrap: anywhere;
 }
 
+/* The front: big Japanese, smaller as it gets longer (data-size from CardFront.tsx). */
 .card-text-front {
-  padding: var(--space-4) 0;
-  font-family: var(--font-ja-display);
-  font-size: var(--fs-2xl);
+  font-family: var(--font-ja);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
 }
 
-.card-text-back {
+.card-text-front[data-size='xl'] {
+  font-size: clamp(3rem, 15vw, 4.5rem);
+  line-height: 1.15;
+}
+
+.card-text-front[data-size='lg'] {
+  font-size: clamp(2.25rem, 10vw, 3.25rem);
+}
+
+.card-text-front[data-size='md'] {
+  font-size: clamp(1.625rem, 7vw, 2.25rem);
+}
+
+.card-text-front[data-size='sm'] {
   font-size: var(--fs-lg);
   line-height: 1.5;
 }
 
-.card-back {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--color-grid-line);
+.card-text-back {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  line-height: 1.55;
 }
 
-/* Focused by script when revealed, so screen readers read it; it is not a control. */
-.card-back:focus {
-  outline: none;
-}
-
-.card-back p {
-  margin: 0;
+.card-text-back[data-size='md'] {
+  font-size: var(--fs-body);
+  text-align: start;
 }
 
 .card-image {
+  display: block;
   max-width: min(100%, 16rem);
   height: auto;
+  margin: var(--space-3) auto 0;
   border-radius: var(--radius-md);
 }
 
-.card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
+/* ---------- Grade buttons ---------- */
 
-/* ---------- Show answer / grade bar: kept in thumb reach above the bottom tab bar ---------- */
-
-.study-controls {
-  position: sticky;
-  z-index: 5;
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  padding: var(--space-3) 0;
-  background: var(--color-bg);
-}
-
-.study-show {
-  width: 100%;
-  min-height: 3.5rem;
-  font-size: var(--fs-lg);
-}
-
+/* Above the card's resting shadow (the transformed card paints over in-flow siblings otherwise). */
 .grade-bar {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
-.grade-btn {
-  position: relative;
-  display: flex;
+/* `.grade-bar .grade-btn`: over `.btn`, which loads later. */
+.grade-bar .grade-btn {
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 3.75rem;
-  padding: var(--space-1);
-  border: 2px solid var(--grade-edge);
-  border-radius: var(--radius-md);
-  background: var(--grade-fill);
-  color: var(--grade-text);
+  gap: 0;
+  min-height: 3.25rem;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-card);
   line-height: 1.25;
-  cursor: pointer;
-}
-
-.grade-again {
-  --grade-fill: var(--grade-again-bg);
-  --grade-text: var(--grade-again-fg);
-  --grade-edge: var(--grade-again-bg);
-}
-
-.grade-good {
-  --grade-fill: var(--grade-good-bg);
-  --grade-text: var(--grade-good-fg);
-  --grade-edge: var(--grade-good-bg);
 }
 
 .grade-label {
-  font-size: var(--fs-md);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 
 .grade-interval {
   font-size: var(--fs-xs);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+/* ---------- Note form preview (NoteFormPage, until its own restyle): the card unfolded ---------- */
+
+.study-card {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.study-card .card-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.study-card .card-back {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-border-strong);
 }
 
 /* ---------- Done: the 済 hanko ---------- */
 
 .done {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--space-3);
-  padding: var(--space-5) 0;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-card);
+  background-color: var(--color-card);
+  background-image: radial-gradient(
+    90% 60% at 50% 0%,
+    color-mix(in srgb, var(--color-primary) 12%, transparent) 0%,
+    transparent 70%
+  );
+  box-shadow: var(--shadow-card);
   text-align: center;
 }
 
@@ -338,18 +359,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 7.5rem;
-  height: 7.5rem;
-  border: 0.375rem solid var(--color-stamp);
-  border-radius: 22%;
-  color: var(--color-stamp);
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 28%;
+  background: var(--gradient-brand);
+  color: var(--color-on-brand);
+  box-shadow: var(--shadow-primary);
   transform: rotate(-8deg);
   animation: hanko-stamp 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
 
 .hanko-char {
-  font-family: var(--font-ja-display);
-  font-size: 4rem;
+  font-family: var(--font-ja);
+  font-size: 2.75rem;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -379,9 +402,39 @@
 }
 
 .done-facts {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.done-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 7rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.done-fact-num {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.done-fact-label {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.done-next {
+  margin: 0;
+  color: var(--color-text-muted);
 }
 
 .done-actions {
@@ -391,49 +444,58 @@
   gap: var(--space-3);
 }
 
-/* ---------- Wider screens ---------- */
+/* ---------- Wider screens: a centred column, a taller card ---------- */
 
 @media (min-width: 768px) {
-  .study-head {
-    grid-template-columns: auto 1fr auto auto;
+  /* A centred column; the card has a comfortable height of its own instead of filling the window. */
+  .page.study-page {
+    max-width: 44rem;
+    min-height: 0;
+    gap: var(--space-3);
+    padding-top: var(--space-5);
+  }
+
+  /* What the header, the banners and the buttons leave of a 1280×800 window, between 16 and 30 rem. */
+  .study-stage {
+    flex: none;
+    height: clamp(16rem, calc(100dvh - 31rem), 30rem);
+  }
+
+  .done {
+    flex: none;
   }
 
   .study-title {
     font-size: var(--fs-xl);
   }
 
-  .study-counts {
-    justify-content: center;
+  .grade-bar .grade-btn {
+    min-height: 3.75rem;
   }
 
-  .study-undo {
-    grid-column: 4;
+  .card-text-front[data-size='xl'] {
+    font-size: 5.5rem;
   }
 
-  .study-options-body {
-    grid-template-columns: 2fr 1fr 1fr;
-    align-items: start;
+  .card-text-front[data-size='lg'] {
+    font-size: 4rem;
   }
 
-  .study-decks {
-    grid-column: auto;
+  .card-text-front[data-size='md'] {
+    font-size: 2.75rem;
   }
 
-  .study-card {
-    padding: var(--space-6);
+  .hanko {
+    width: 7rem;
+    height: 7rem;
   }
 
-  .study-controls {
-    bottom: 0;
-  }
-
-  .card-text-front {
-    font-size: calc(var(--fs-2xl) * 1.25);
+  .hanko-char {
+    font-size: 3.5rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .study-card.is-flipped,
   .hanko {
     animation: none;
   }

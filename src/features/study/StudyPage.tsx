@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { importSampleN5 } from '../../db/importService'
 import { countReviewsSince, loadGoalDaysBefore } from '../../db/progress'
@@ -7,14 +7,15 @@ import { addExtraNew } from '../../db/study'
 import type { Settings } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
-import { speak } from '../../lib/speech'
+import { japaneseLines, speak } from '../../lib/speech'
 import { dayStart } from '../../lib/srs/day'
 import type { Rating } from '../../lib/srs/fsrs'
 import { currentStreak } from '../../lib/stats'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
-import DoneScreen from './DoneScreen'
+import DoneScreen, { EXTRA_NEW } from './DoneScreen'
 import IosInstallHint from './IosInstallHint'
 import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
@@ -22,13 +23,17 @@ import StudyFilters from './StudyFilters'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
-const EXTRA_NEW = 5
-
-/** Shortcuts are off while typing in a field or while a dialog is open. */
+/** Shortcuts are off while typing in a field or while a dialog or sheet is open. */
 function shortcutsBlocked(target: EventTarget | null): boolean {
-  if (document.querySelector('[aria-modal="true"]')) return true
+  if (document.querySelector('[aria-modal="true"], [role="dialog"], dialog[open]')) return true
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null
 }
+
+/**
+ * The same grade again within this time is a double press (a double tap, a bounced key): it would grade the
+ * next card unseen, since cards can be graded before flipping. A different grade is deliberate and counts.
+ */
+const DOUBLE_PRESS_MS = 350
 
 /** Space/Enter on these keeps its native meaning (press the button, follow the link). */
 const ACTIVATES = 'button, a[href], summary, [role="button"]'
@@ -62,20 +67,26 @@ export default function StudyPage() {
   const [importing, setImporting] = useState(false)
   // Focus follows the session only once the learner has acted, never on page load.
   const [acted, setActed] = useState(false)
+  const lastGrade = useRef<{ rating: Rating; at: number }>(undefined)
 
   const { card, note, counts, flipped } = session
 
+  // The Japanese of the face on screen, read by the speaker button and P.
+  const backShown = settings !== undefined && flipped !== settings.showBackFirst
+  const sayable = note && settings && hasVoice ? japaneseLines(backShown ? note.back : note.front) : ''
   const say = () => {
-    if (note && settings) speak(note.front, 'ja-JP', settings.speechRate)
-  }
-  const flip = () => {
-    if (!flipped) session.flip()
+    if (sayable && settings) speak(sayable, 'ja-JP', settings.speechRate)
   }
   const rate = (r: Rating) => {
+    const now = Date.now()
+    const last = lastGrade.current
+    if (last && last.rating === r && now - last.at >= 0 && now - last.at < DOUBLE_PRESS_MS) return
+    lastGrade.current = { rating: r, at: now }
     setActed(true)
     void session.rate(r)
   }
   const undo = () => {
+    lastGrade.current = undefined
     setActed(true)
     void session.undo()
   }
@@ -83,7 +94,7 @@ export default function StudyPage() {
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat || shortcutsBlocked(e.target)) return
     const key = e.key.toLowerCase()
-    if (key === 'u') {
+    if (key === 'u' || key === 'z') {
       if (session.canUndo) undo()
       return
     }
@@ -91,14 +102,15 @@ export default function StudyPage() {
     if (key === ' ' || key === 'enter') {
       if (e.target instanceof Element && e.target.closest(ACTIVATES)) return
       e.preventDefault()
-      if (flipped) return
-      flip()
+      session.flip()
     } else if (key === '1' || key === 'arrowleft') {
-      if (flipped) rate(1)
+      e.preventDefault()
+      rate(1)
     } else if (key === '2' || key === 'arrowright') {
-      if (flipped) rate(3)
+      e.preventDefault()
+      rate(3)
     } else if (key === 'p') {
-      if (flipped && hasVoice) say()
+      say()
     } else if (key === 'e') {
       navigate(`/notes/${note.id}`)
     }
@@ -133,6 +145,8 @@ export default function StudyPage() {
   }
 
   const cardsLeft = counts.new + counts.learning + counts.review
+  const reviewedToday = progress?.today ?? 0
+  const progressMax = reviewedToday + cardsLeft
 
   let body
   if (noteCount === 0) {
@@ -166,9 +180,9 @@ export default function StudyPage() {
         flipped={flipped}
         previews={session.previews}
         focusOnShow={acted}
-        onFlip={flip}
+        onFlip={session.flip}
         onRate={rate}
-        onSpeak={hasVoice ? say : undefined}
+        onSpeak={sayable ? say : undefined}
       />
     )
   } else {
@@ -177,6 +191,7 @@ export default function StudyPage() {
         streak={progress?.streak ?? 0}
         reviewsToday={progress?.today ?? 0}
         nextLearningDue={session.nextLearningDue}
+        unseenNew={session.unseenNew}
         onMoreNew={moreNew}
       />
     )
@@ -187,32 +202,60 @@ export default function StudyPage() {
       <IosInstallHint />
       <StudyBanners cardsLeft={cardsLeft} />
       <header className="study-head">
-        <h1 className="study-title">Học hôm nay</h1>
-        <ul className="study-counts" aria-label="Thẻ còn lại hôm nay">
-          <li className="study-count study-count-new">
-            <span className="study-count-label">Mới</span>
-            <span className="study-count-num">{counts.new}</span>
-          </li>
-          <li className="study-count study-count-learning">
-            <span className="study-count-label">Đang học</span>
-            <span className="study-count-num">{counts.learning}</span>
-          </li>
-          <li className="study-count study-count-review">
-            <span className="study-count-label">Cần ôn</span>
-            <span className="study-count-num">{counts.review}</span>
-          </li>
-        </ul>
-        {progress && (
-          <p className="study-progress">
-            <span>Chuỗi {progress.streak} ngày</span>
-            <span>
-              Hôm nay {progress.today}/{progress.goal} lượt
-            </span>
-          </p>
+        <div className="study-head-top">
+          <h1 className="study-title">Học hôm nay</h1>
+          <div className="study-tools">
+            {card && note && (
+              <Link className="icon-btn" to={`/notes/${note.id}`} aria-label="Sửa thẻ" title="Sửa thẻ (E)" aria-keyshortcuts="E">
+                <Icon name="edit" />
+              </Link>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={undo}
+              disabled={!session.canUndo}
+              aria-label="Hoàn tác"
+              title="Hoàn tác (U)"
+              aria-keyshortcuts="U Z"
+            >
+              <Icon name="undo" />
+            </button>
+          </div>
+        </div>
+        {noteCount !== 0 && (
+          <>
+            <div
+              className="study-progress"
+              role="progressbar"
+              aria-label="Tiến độ hôm nay"
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, progressMax)}
+              aria-valuenow={reviewedToday}
+              aria-valuetext={`Đã ôn ${reviewedToday} lượt, còn ${cardsLeft} thẻ`}
+            >
+              <span
+                className="study-progress-fill"
+                style={{ width: `${progressMax === 0 ? 0 : (100 * reviewedToday) / progressMax}%` }}
+              />
+            </div>
+            <div className="study-meta">
+              <ul className="study-counts" aria-label="Thẻ còn lại hôm nay">
+                <li className="study-chip study-count-review">
+                  <span className="study-count-label">Ôn:</span> <span className="study-count-num">{counts.review + counts.learning}</span>
+                </li>
+                <li className="study-chip study-count-new">
+                  <span className="study-count-label">Mới:</span> <span className="study-count-num">{counts.new}</span>
+                </li>
+              </ul>
+              {progress && (
+                <p className="study-streak">
+                  Hôm nay {progress.today}/{progress.goal} · chuỗi {progress.streak} ngày
+                </p>
+              )}
+            </div>
+          </>
         )}
-        <Button variant="ghost" className="study-undo" onClick={undo} disabled={!session.canUndo} aria-keyshortcuts="U">
-          Hoàn tác
-        </Button>
       </header>
       {settings && noteCount !== 0 && <StudyFilters settings={settings} />}
       {body}

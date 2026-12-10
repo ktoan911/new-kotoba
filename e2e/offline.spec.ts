@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loadSampleN5, newCount } from './helpers'
+import { loadSampleN5, newCount, studyCard } from './helpers'
 
 test('sau lần tải đầu, tắt mạng rồi tải lại vẫn thấy thẻ và chấm được', async ({ page, context }) => {
   await page.goto('/')
@@ -13,11 +13,10 @@ test('sau lần tải đầu, tắt mạng rồi tải lại vẫn thấy thẻ 
   await context.setOffline(true)
   await page.reload()
 
-  const card = page.getByRole('region', { name: 'Thẻ đang học' })
-  await expect(card).toBeVisible()
+  await expect(studyCard(page)).toBeVisible()
   expect(await page.evaluate(() => navigator.onLine)).toBe(false)
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
-  await page.getByRole('button', { name: 'Hiện đáp án' }).click()
+  await page.getByRole('button', { name: 'Lật thẻ' }).click()
   await page.getByRole('button', { name: /^Đã thuộc/ }).click()
   await expect(newCount(page)).toHaveText('9')
 })

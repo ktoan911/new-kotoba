@@ -33,6 +33,8 @@ export interface QueueResult {
   nextLearningDue?: number
   /** Cards of the queue counted as New (the rest are Learning by state, or Review). */
   newIds: ReadonlySet<string>
+  /** New cards in scope left out by today's limits ("Học thêm 10 từ mới" can bring them in). */
+  unseenNew: number
 }
 
 const LEARN_AHEAD_MS = 20 * 60_000
@@ -110,5 +112,6 @@ export function buildQueue(input: QueueInput): QueueResult {
     counts: { new: newCards.length, learning: learningInQueue, review: dueReviews.length },
     nextLearningDue: learning[learningInQueue]?.fsrs.due,
     newIds: new Set(newCards.map((c) => c.id)),
+    unseenNew: newCandidates.length - newCards.length,
   }
 }

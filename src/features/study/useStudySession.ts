@@ -20,6 +20,7 @@ export interface StudySession {
   note?: Note
   counts: QueueCounts
   flipped: boolean
+  /** Shows the other face; flips back and forth without limit. */
   flip(): void
   rate(r: Rating): Promise<void>
   undo(): Promise<void>
@@ -27,6 +28,8 @@ export interface StudySession {
   previews: Record<Rating, string>
   done: boolean
   nextLearningDue?: number
+  /** New cards in scope that today's limits left out. */
+  unseenNew: number
   reload(): Promise<void>
   /** The first queue load has not finished yet. */
   loading: boolean
@@ -37,6 +40,7 @@ interface Loaded {
   note?: Note
   counts: QueueCounts
   nextLearningDue?: number
+  unseenNew: number
   previews: Record<Rating, string>
   canUndo: boolean
   /** When the card appeared, for `durationMs`. */
@@ -118,7 +122,7 @@ export function useStudySession(): StudySession {
 
   /** Shows the head of `queue` as a new turn. */
   const show = useCallback(
-    (queue: Card[], notes: Map<string, Note>, newIds: ReadonlySet<string>, s: Settings, now: number, extra: Pick<Loaded, 'canUndo' | 'nextLearningDue'>) => {
+    (queue: Card[], notes: Map<string, Note>, newIds: ReadonlySet<string>, s: Settings, now: number, extra: Pick<Loaded, 'canUndo' | 'nextLearningDue' | 'unseenNew'>) => {
       const turn = ++turnSeq.current
       currentTurn.current = turn
       const [card, ...rest] = queue
@@ -151,13 +155,13 @@ export function useStudySession(): StudySession {
       const d = getDb()
       const s = await getSettings(d)
       const now = Date.now()
-      const { queue, nextLearningDue, notes, newIds } = await loadQueue(d, {
+      const { queue, nextLearningDue, notes, newIds, unseenNew } = await loadQueue(d, {
         deckIds: s.selectedDeckIds,
         now,
         settings: s,
       })
       if (seq !== loadSeq.current) return // a newer load or grade started meanwhile
-      const extra = { canUndo: undoDepth() > 0, nextLearningDue }
+      const extra = { canUndo: undoDepth() > 0, nextLearningDue, unseenNew }
       const current = loadedRef.current
       const shown = current?.card
       if (mode === 'reconcile' && current && shown) {
@@ -251,6 +255,7 @@ export function useStudySession(): StudySession {
       show(rest, current.notes, current.newIds, current.settings, now, {
         canUndo: true,
         nextLearningDue: current.nextLearningDue,
+        unseenNew: current.unseenNew,
       })
       const seq = loadSeq.current
       try {
@@ -277,7 +282,7 @@ export function useStudySession(): StudySession {
     [exclusive, turn],
   )
 
-  const flip = useCallback(() => setFlipped(true), [])
+  const flip = useCallback(() => setFlipped((f) => !f), [])
 
   return {
     card,
@@ -291,6 +296,7 @@ export function useStudySession(): StudySession {
     previews: loaded?.previews ?? NO_PREVIEWS,
     done,
     nextLearningDue: loaded?.nextLearningDue,
+    unseenNew: loaded?.unseenNew ?? 0,
     reload,
     loading: loaded === undefined,
   }

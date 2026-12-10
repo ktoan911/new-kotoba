@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getVoice, speak, subscribeVoices } from './speech'
+import { getVoice, japaneseLines, speak, subscribeVoices } from './speech'
 
 type FakeVoice = Pick<SpeechSynthesisVoice, 'lang' | 'name'>
 
@@ -70,5 +70,14 @@ describe('speech', () => {
     unsubscribe()
     synth.dispatchEvent(new Event('voiceschanged'))
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('japaneseLines', () => {
+  it('giữ các dòng có chữ Nhật, bỏ dòng chỉ có tiếng Việt', () => {
+    expect(japaneseLines('ねこ\ncon mèo')).toBe('ねこ')
+    expect(japaneseLines('学生')).toBe('学生')
+    expect(japaneseLines('ｶﾀｶﾅ\nコーヒー\ncà phê')).toBe('ｶﾀｶﾅ\nコーヒー')
+    expect(japaneseLines('con mèo')).toBe('')
   })
 })

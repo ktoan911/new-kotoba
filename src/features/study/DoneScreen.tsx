@@ -1,18 +1,23 @@
 import { useId, useState } from 'react'
-import Button from '../../ui/Button'
+import Button, { LinkButton } from '../../ui/Button'
+
+/** "Học thêm 10 từ mới" raises today's new-word limit by this much. */
+export const EXTRA_NEW = 10
 
 interface DoneScreenProps {
   streak: number
   reviewsToday: number
   /** When the next learning card falls due, if any. */
   nextLearningDue?: number
+  /** New cards in scope left out by today's limit: "Học thêm 10 từ mới" shows only when there are some. */
+  unseenNew: number
   onMoreNew: () => Promise<void>
 }
 
 const timeOf = (ts: number) => new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
-/** Shown when no card is left: the 済 hanko, streak, today's reviews and when to come back. */
-export default function DoneScreen({ streak, reviewsToday, nextLearningDue, onMoreNew }: DoneScreenProps) {
+/** Shown when no card is left: the 済 hanko, streak, today's reviews, when to come back, and what next. */
+export default function DoneScreen({ streak, reviewsToday, nextLearningDue, unseenNew, onMoreNew }: DoneScreenProps) {
   const titleId = useId()
   const [adding, setAdding] = useState(false)
   const studied = reviewsToday > 0
@@ -40,22 +45,29 @@ export default function DoneScreen({ streak, reviewsToday, nextLearningDue, onMo
         {studied ? 'Xong bài hôm nay' : 'Chưa có thẻ nào cần học'}
       </h2>
       <ul className="done-facts">
-        <li>
-          Chuỗi <strong>{streak} ngày</strong>
+        <li className="done-fact">
+          <span className="done-fact-num">{reviewsToday}</span>{' '}
+          <span className="done-fact-label">lượt ôn hôm nay</span>
         </li>
-        <li>
-          Hôm nay đã ôn <strong>{reviewsToday} lượt</strong>
+        <li className="done-fact">
+          <span className="done-fact-num">{streak}</span>{' '}
+          <span className="done-fact-label">ngày liên tiếp</span>
         </li>
-        {nextLearningDue !== undefined && (
-          <li>
-            Quay lại lúc <strong>{timeOf(nextLearningDue)}</strong> để học tiếp các thẻ đang học
-          </li>
-        )}
       </ul>
+      {nextLearningDue !== undefined && (
+        <p className="done-next">
+          Quay lại lúc <strong>{timeOf(nextLearningDue)}</strong> để học tiếp các thẻ đang học.
+        </p>
+      )}
       <div className="done-actions">
-        <Button variant="primary" onClick={more} disabled={adding}>
-          Học thêm 5 từ
-        </Button>
+        {unseenNew > 0 && (
+          <Button variant="primary" className="btn-lg" onClick={more} disabled={adding}>
+            Học thêm {EXTRA_NEW} từ mới
+          </Button>
+        )}
+        <LinkButton to="/flashcards" className="btn-lg">
+          Lật thẻ tự do
+        </LinkButton>
       </div>
     </section>
   )

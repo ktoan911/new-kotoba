@@ -4,6 +4,7 @@ import { useSessionDueCount } from '../../hooks/sessionDueCount'
 import { toast } from '../../ui/toast-store'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
+import { saveSettings } from '../../db/settings'
 import { clearUndo, undoDepth } from '../../db/study'
 import { newId } from '../../lib/ids'
 import { useStudySession } from './useStudySession'
@@ -144,6 +145,25 @@ describe('useStudySession', () => {
     await act(() => result.current.rate(3))
     expect(await d.reviewLogs.count()).toBe(1)
     shown.mockRestore()
+  })
+
+  it('flip turns the card back and forth as often as wanted', async () => {
+    const { result } = await startSession()
+    expect(result.current.flipped).toBe(true)
+    act(() => result.current.flip())
+    expect(result.current.flipped).toBe(false)
+    act(() => result.current.flip())
+    act(() => result.current.flip())
+    expect(result.current.flipped).toBe(false)
+  })
+
+  it('unseenNew counts the new cards that the daily limit left out', async () => {
+    await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
+    for (const w of ['いぬ', 'ねこ', 'とり']) await addNote(d, 'a', word(w))
+    await saveSettings(d, { newPerDay: 1 })
+    const { result } = renderHook(() => useStudySession())
+    await waitFor(() => expect(result.current.counts.new).toBe(1))
+    expect(result.current.unseenNew).toBe(2)
   })
 
   it('publishes its count for the nav badge while open, and stops when closed', async () => {

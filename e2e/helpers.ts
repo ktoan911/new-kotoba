@@ -16,11 +16,21 @@ export function navBadge(page: Page): Locator {
   return page.locator('.nav-badge')
 }
 
+/** The flashcard on Học hôm nay; its name says which face shows ("Thẻ: mặt trước" / "Thẻ: mặt sau"). */
+export function studyCard(page: Page): Locator {
+  return page.getByRole('group', { name: /^Thẻ: mặt/ })
+}
+
+/** The front text of the card on screen, whichever face shows. */
+export function frontText(page: Page): Locator {
+  return studyCard(page).locator('.fc-face-front .card-text')
+}
+
 /** Opens Học hôm nay on an empty store and adds the bundled 15-word N5 set from the empty state. */
 export async function loadSampleN5(page: Page): Promise<void> {
   await page.goto('/')
   await page.getByRole('button', { name: 'Dùng bộ mẫu N5' }).click()
-  await expect(page.getByRole('region', { name: 'Thẻ đang học' })).toBeVisible()
+  await expect(studyCard(page)).toBeVisible()
 }
 
 /** Presses Tab until the focused element has the given accessible text (keyboard-only navigation). */

@@ -33,3 +33,14 @@ export function subscribeVoices(onChange: () => void): () => void {
   s?.addEventListener?.('voiceschanged', onChange)
   return () => s?.removeEventListener?.('voiceschanged', onChange)
 }
+
+// Kana (hiragana, katakana, half-width katakana) and CJK ideographs.
+const JAPANESE = /[぀-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ]/
+
+/** The lines of `text` that contain Japanese, for a ja-JP voice to read ('' when there are none). */
+export function japaneseLines(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => JAPANESE.test(line))
+    .join('\n')
+}

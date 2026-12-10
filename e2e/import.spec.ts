@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { frontText } from './helpers'
 
 const DECK = 'Từ của tôi'
 
@@ -40,11 +41,10 @@ test('dán văn bản vào tập mới rồi nhập thêm 3 dòng vào chính t�
 
   // 2. Study the deck's first card (file order) so it has progress to keep.
   await page.getByRole('button', { name: 'Học ngay' }).click()
-  const card = page.getByRole('region', { name: 'Thẻ đang học' })
-  await expect(card.locator('.card-front .card-text')).toHaveText('さんれつ')
-  await page.getByRole('button', { name: 'Hiện đáp án' }).click()
+  await expect(frontText(page)).toHaveText('さんれつ')
+  await page.getByRole('button', { name: 'Lật thẻ' }).click()
   await page.getByRole('button', { name: /^Đã thuộc/ }).click()
-  await expect(card.locator('.card-front .card-text')).not.toHaveText('さんれつ')
+  await expect(frontText(page)).not.toHaveText('さんれつ')
 
   // 3. Three more lines into the same deck: one update, two new cards.
   await page.goto('/#/import')

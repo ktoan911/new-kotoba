@@ -244,7 +244,7 @@ function NoteForm({ note, decks, initialDeckId }: NoteFormProps) {
           // The card as it looks once flipped: front above the dashed line, back below.
           <div className="study-card">
             <CardFront card={previewCard} note={previewNote} face="front" />
-            <CardBack note={previewNote} face="back" preview />
+            <CardBack note={previewNote} face="back" />
           </div>
         )}
       </section>
