@@ -49,7 +49,7 @@ bin/n npm run lint && bin/n npm run typecheck && bin/n npm test && bin/n npm run
 ## Cấu trúc mã
 
 ```
-bin/                 n (node:22), e2e (Playwright), vercel (Vercel CLI trong Docker, không dùng trong CI)
+bin/                 n (node:22), e2e (Playwright)
 src/
   main.tsx, App.tsx  điểm vào, router (HashRouter), route nặng tách bằng React.lazy
   db/                Dexie: schema (db.ts), kiểu (types.ts), notes, study (chấm, hoàn tác, hàng đợi),
@@ -213,6 +213,7 @@ Những mục dưới đây không tự động hóa được trong CI; làm sau
 6. **Có bản mới**: deploy một thay đổi, mở app đang chạy, chuyển ra rồi vào lại: hiện "Có bản mới, tải lại?", bấm Tải lại thì lên bản mới; đang học thì không tự tải lại.
 7. **Lighthouse trên điện thoại/địa chỉ thật**: Chrome DevTools → Lighthouse → Mobile → Analyze page load trên địa chỉ Vercel; ghi điểm (mục tiêu ≥ 90 mỗi nhóm).
 8. **Bàn phím các màn còn lại**: chỉ dùng Tab/Shift+Tab/Enter/Space/Esc/mũi tên: Nhập từ (dán, chọn tập, sửa ô trong bảng xem trước bằng Enter/Esc, Xác nhận), Kho từ (mở tập, chọn hàng, thao tác hàng loạt, menu tập, hộp thoại xóa tập), form sửa từ, Cài đặt (mọi ô, Sao lưu, Khôi phục, vùng nguy hiểm), Thống kê. Kiểm: luôn thấy viền focus, không bị kẹt focus, Esc đóng hộp thoại.
+9. **Sao lưu, khôi phục và tải .ics trong app đã cài trên iPhone** (mở từ biểu tượng trên màn hình chính, không phải tab Safari): Cài đặt → Sao lưu tải được file `kotoba-backup-….json` (lưu vào Tệp); Khôi phục từ file vừa tải thay đúng dữ liệu; Nhắc học → tải `kotoba-nhac-hoc.ics` mở được bằng Lịch. App đã cài trên iOS xử lý tải file (blob + `<a download>`) khác Safari thường, nên phải thử trên máy thật.
 
 ### Lighthouse
 
