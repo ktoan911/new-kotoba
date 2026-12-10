@@ -69,4 +69,15 @@ describe('tokens.css', () => {
       }
     }
   })
+
+  it('biểu đồ: cột đạt 3:1 trên nền, lịch nhiệt đậm dần theo mức ở cả hai theme', () => {
+    const light = vars(':root')
+    const dark = vars(":root[data-theme='dark']", light)
+    for (const [theme, t] of [['light', light], ['dark', dark]] as const) {
+      expect(contrast(t['--chart-bar'], t['--color-surface']), `${theme} cột`).toBeGreaterThanOrEqual(3)
+      const steps = [0, 1, 2, 3, 4].map((i) => contrast(t[`--heat-${i}`], t['--color-surface']))
+      for (let i = 1; i < steps.length; i++) expect(steps[i], `${theme} mức ${i}`).toBeGreaterThan(steps[i - 1])
+      expect(steps[4], `${theme} mức cao nhất`).toBeGreaterThanOrEqual(3)
+    }
+  })
 })

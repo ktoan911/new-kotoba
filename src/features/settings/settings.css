@@ -1,0 +1,85 @@
+/* Cài đặt. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.settings-page {
+  max-width: 44rem;
+}
+
+.settings-intro {
+  color: var(--color-text-muted);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.settings-section > p,
+.settings-section .settings-subheading {
+  margin: 0;
+}
+
+.settings-heading {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.settings-subheading {
+  margin-top: var(--space-2);
+  font-size: var(--fs-md);
+}
+
+.settings-danger {
+  border-color: var(--color-danger);
+}
+
+.settings-danger .settings-heading {
+  color: var(--color-danger);
+}
+
+.settings-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.settings-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The native slider, made 44 px tall so it is easy to grab on a phone. */
+.settings-range {
+  width: 100%;
+  min-height: var(--touch-min);
+  margin: 0;
+  accent-color: var(--color-primary-bg);
+}
+
+.settings-status {
+  font-weight: 600;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.settings-section .choices {
+  margin: 0;
+}
+
+.settings-section .choices > legend {
+  margin-bottom: var(--space-1);
+}
+
+.settings-section > .btn {
+  align-self: flex-start;
+}

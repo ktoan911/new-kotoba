@@ -5,12 +5,12 @@ import { getDb } from '../../db/db'
 import type { Card, Note } from '../../db/types'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { normalizeVietnamese } from '../../lib/kana/normalize'
-import { LEECH_LAPSES, noteStatus, type NoteStatus } from '../../lib/stats'
+import { LEECH_LAPSES, noteStatus, STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import EmptyState from '../../ui/EmptyState'
 import BulkBar from './BulkBar'
 import type { DeckOption } from './deckActions'
-import { formatDate } from './format'
-import NoteFilters, { NO_FILTERS, STATUS_LABELS, type Filters } from './NoteFilters'
+import { formatDate } from '../../lib/format'
+import NoteFilters, { NO_FILTERS, type Filters } from './NoteFilters'
 
 interface NoteTableProps {
   /** The deck being shown. */

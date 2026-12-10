@@ -76,6 +76,14 @@
   /* Hanko stamp */
   --color-stamp: var(--vermilion);
 
+  /* Charts (Thống kê): one indigo for bars; the heatmap is one hue, light (few) to dark (many). */
+  --chart-bar: #2f4b8a;
+  --heat-0: #eceae4;
+  --heat-1: #c6d0e8;
+  --heat-2: #8c9fcf;
+  --heat-3: #4e67a6;
+  --heat-4: #1d2f57;
+
   /* Toast */
   --color-toast-bg: var(--ink);
   --color-toast-text: #ffffff;
@@ -121,7 +129,8 @@
 }
 
 /* Dark palette. Keep this block and the media-query block below identical.
-   Grade fills: the light-theme red, indigo and green fade into #0f131c, so dark uses light tints with ink labels. */
+   Grade fills: the light-theme red, indigo and green fade into #0f131c, so dark uses light tints with ink labels.
+   The heatmap runs dark (few) to light (many) here, so more reviews still stand out more. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #0f131c;
@@ -157,6 +166,12 @@
   --color-grid-guide: rgba(240, 112, 91, 0.3);
   --color-grid-bg: #141925;
   --color-stamp: #e2513b;
+  --chart-bar: #9db3ec;
+  --heat-0: #232a3a;
+  --heat-1: #2c4170;
+  --heat-2: #44629f;
+  --heat-3: #7593d6;
+  --heat-4: #b9caf3;
   --color-toast-bg: #ecebe6;
   --color-toast-text: var(--ink);
   --color-toast-action: #a8321f;
@@ -200,6 +215,12 @@
     --color-grid-guide: rgba(240, 112, 91, 0.3);
     --color-grid-bg: #141925;
     --color-stamp: #e2513b;
+    --chart-bar: #9db3ec;
+    --heat-0: #232a3a;
+    --heat-1: #2c4170;
+    --heat-2: #44629f;
+    --heat-3: #7593d6;
+    --heat-4: #b9caf3;
     --color-toast-bg: #ecebe6;
     --color-toast-text: var(--ink);
     --color-toast-action: #a8321f;

@@ -4,6 +4,7 @@ import App from './App'
 import ErrorBoundary from './ui/ErrorBoundary'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/forms.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

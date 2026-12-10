@@ -5,6 +5,15 @@ import type { Card, Note, ReviewLog } from '../db/types'
 
 export type NoteStatus = 'new' | 'learning' | 'young' | 'mature' | 'suspended'
 
+/** Vietnamese names of the statuses, in the order of `NoteStatus` (Kho từ, Thống kê). */
+export const STATUS_LABELS: Record<NoteStatus, string> = {
+  new: 'Mới',
+  learning: 'Đang học',
+  young: 'Đang nhớ',
+  mature: 'Đã thuộc',
+  suspended: 'Tạm ẩn',
+}
+
 /** `fsrs.lapses` from which a card is a leech, "Hay quên" (TK §7.6). */
 export const LEECH_LAPSES = 6
 

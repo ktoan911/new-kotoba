@@ -28,10 +28,13 @@ export interface StatsData {
   minDailyGoal: number
 }
 
-/** Reads the tables once and runs the pure computations of `lib/stats`. */
+/**
+ * Reads the tables once and runs the pure computations of `lib/stats`. Every read starts before the
+ * first `await`, so this is safe inside a live query (see README "Truy vấn sống").
+ */
 export async function loadStats(d: KotobaDB, now = Date.now()): Promise<StatsData> {
-  const settings = await getSettings(d)
-  const [notes, cards, logs] = await Promise.all([
+  const [settings, notes, cards, logs] = await Promise.all([
+    getSettings(d),
     d.notes.toArray(),
     d.cards.toArray(),
     d.reviewLogs.toArray() as Promise<ReviewLog[]>,

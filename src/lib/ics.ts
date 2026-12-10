@@ -68,3 +68,14 @@ export function buildReminderIcs(opts: ReminderIcsOptions): string {
   )
   return lines.flatMap(fold).join('\r\n') + '\r\n'
 }
+
+/**
+ * First occurrence of a daily reminder at `time` ('HH:MM'): today if that time is still ahead, else
+ * tomorrow. Built from local date parts (never `new Date('YYYY-MM-DD')`, which is UTC midnight).
+ */
+export function reminderStartDate(now: number, time: string): Date {
+  const [h, m] = time.split(':').map(Number)
+  const t = new Date(now)
+  const today = new Date(t.getFullYear(), t.getMonth(), t.getDate(), h, m)
+  return today.getTime() > now ? today : new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, h, m)
+}

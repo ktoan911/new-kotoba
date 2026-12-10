@@ -1,5 +1,5 @@
 import type { Note } from '../../db/types'
-import type { NoteStatus } from '../../lib/stats'
+import { STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 
 /** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). */
 export type StatusFilter = NoteStatus | 'all' | 'leech'
@@ -13,14 +13,6 @@ export interface Filters {
 }
 
 export const NO_FILTERS: Filters = { status: 'all', tag: '', jlpt: 'all' }
-
-export const STATUS_LABELS: Record<NoteStatus, string> = {
-  new: 'Mới',
-  learning: 'Đang học',
-  young: 'Đang nhớ',
-  mature: 'Đã thuộc',
-  suspended: 'Tạm ẩn',
-}
 
 const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const
 

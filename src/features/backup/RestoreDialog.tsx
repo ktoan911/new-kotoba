@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
 import { restoreBackup, validateBackup, type BackupFile } from '../../db/backup'
 import { getDb } from '../../db/db'
+import { formatDateTime } from '../../lib/format'
 import Button from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
 import { toast } from '../../ui/toast-store'
-import { formatDateTime } from '../deck/format'
-// Form styles (.form-error) live with the other form controls.
-import '../deck/deck.css'
 
 interface RestoreDialogProps {
   /** The backup file's text, as read from a file or pasted. */

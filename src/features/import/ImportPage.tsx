@@ -6,7 +6,6 @@ import StepPreview from './StepPreview'
 import StepSource from './StepSource'
 import StepTarget from './StepTarget'
 import { useImportWizard, type WizardStep } from './useImportWizard'
-import '../deck/deck.css'
 import './import.css'
 
 const STEPS: { step: WizardStep; short: string; title: string }[] = [

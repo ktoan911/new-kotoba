@@ -1,0 +1,119 @@
+/* Thống kê. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.stat-tile dd {
+  margin: 0;
+}
+
+.stat-label {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.stat-value {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.stat-unit {
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+.stat-note {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.stats-grid {
+  display: grid;
+  gap: 0 var(--space-6);
+}
+
+.stats-section {
+  min-width: 0;
+  margin-bottom: var(--space-6);
+}
+
+.stats-heading {
+  font-size: var(--fs-lg);
+}
+
+.stats-none {
+  color: var(--color-text-muted);
+}
+
+.lapse-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lapse-list > li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.lapse-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.lapse-link:hover {
+  background: var(--color-surface-sunken);
+}
+
+.lapse-word {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.lapse-reading {
+  color: var(--color-text-muted);
+}
+
+.lapse-meaning {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.lapse-count {
+  margin-left: auto;
+  color: var(--color-danger);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .stat-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

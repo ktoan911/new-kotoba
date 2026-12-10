@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReminderIcs } from './ics'
+import { buildReminderIcs, reminderStartDate } from './ics'
 
 const opts = {
   time: '20:30',
@@ -57,5 +57,26 @@ describe('buildReminderIcs', () => {
   it('rejects a bad time', () => {
     expect(() => buildReminderIcs({ ...opts, time: '25:00' })).toThrow()
     expect(() => buildReminderIcs({ ...opts, time: 'abc' })).toThrow()
+  })
+})
+
+describe('reminderStartDate', () => {
+  it('is today when the reminder time has not passed yet, in local time', () => {
+    const d = reminderStartDate(new Date(2026, 11, 10, 8, 0).getTime(), '20:30')
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 11, 10])
+    expect(d.getHours()).toBe(20)
+    expect(d.getMinutes()).toBe(30)
+  })
+
+  it('is tomorrow once the time has passed, also across a month and year end', () => {
+    const d = reminderStartDate(new Date(2026, 11, 31, 21, 0).getTime(), '20:30')
+    expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2027, 0, 1])
+  })
+
+  it('stays on the local calendar day just after midnight (no UTC shift)', () => {
+    // 00:30 in Asia/Ho_Chi_Minh is still the previous day in UTC.
+    const d = reminderStartDate(new Date(2026, 11, 10, 0, 30).getTime(), '07:00')
+    expect([d.getMonth(), d.getDate()]).toEqual([11, 10])
+    expect(buildReminderIcs({ ...opts, time: '07:00', startDate: d })).toContain('DTSTART:20261210T070000')
   })
 })
