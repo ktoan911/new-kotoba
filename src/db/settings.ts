@@ -44,8 +44,18 @@ export async function getSettings(d: KotobaDB): Promise<Settings> {
   return withDefaults(await getMeta<Partial<Settings>>(d, 'settings'))
 }
 
-export async function saveSettings(d: KotobaDB, patch: Partial<Settings>): Promise<Settings> {
-  const next = { ...(await getSettings(d)), ...patch }
-  await setMeta(d, 'settings', next)
-  return next
+export type SettingsPatch = Partial<Settings> | ((current: Settings) => Partial<Settings>)
+
+/**
+ * Merges a patch into the stored settings. Read, merge and write happen in one transaction, so concurrent
+ * saves of different fields never lose each other. A function patch is computed from the stored value
+ * (not from a possibly stale copy in the UI). Nests inside a caller's transaction that includes `meta`.
+ */
+export function saveSettings(d: KotobaDB, patch: SettingsPatch): Promise<Settings> {
+  return d.transaction('rw', d.meta, async () => {
+    const current = await getSettings(d)
+    const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
+    await setMeta(d, 'settings', next)
+    return next
+  })
 }

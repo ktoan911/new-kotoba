@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getDb } from '../../db/db'
-import { saveSettings } from '../../db/settings'
-import type { Settings } from '../../db/types'
+import { saveSettings, type SettingsPatch } from '../../db/settings'
 import { toast } from '../../ui/toast-store'
 
 /** Debounce for typed values and sliders: one write after the user pauses. */
@@ -10,7 +9,7 @@ const SAVE_DELAY_MS = 400
 export type Parsed<T> = { value: T } | { error: string }
 
 /** Saves part of the settings; a failure becomes a Vietnamese toast (the old value stays). */
-export function saveSetting(patch: Partial<Settings>): Promise<void> {
+export function saveSetting(patch: SettingsPatch): Promise<void> {
   return saveSettings(getDb(), patch).then(
     () => undefined,
     () => {
@@ -41,7 +40,11 @@ export function useDraftField<T>({ value, toText, parse, save }: DraftOptions<T>
   const [written, setWritten] = useState<string>()
   if (valueText !== seen) {
     setSeen(valueText)
-    if (valueText !== written) {
+    if (valueText === written) {
+      // The echo of this field's own write: keep what is being typed, and forget the write, so a later
+      // change back to this same value (e.g. restore after a wipe) is followed again.
+      setWritten(undefined)
+    } else {
       setText(valueText)
       setError(undefined)
     }

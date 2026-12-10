@@ -145,7 +145,6 @@ export default function StatsPage() {
         <Tile label="Học hôm nay" value={formatDuration(stats.studyTimeTodayMs)} />
         <Tile label="Tổng số từ" value={num(stats.totalNotes)} />
         <Tile label="Đã thuộc" value={num(stats.matureNotes)} unit="từ" />
-        <Tile label="Cần ôn hôm nay" value={num(stats.forecast30[0] ?? 0)} unit="thẻ" />
       </dl>
 
       <div className="stats-grid">

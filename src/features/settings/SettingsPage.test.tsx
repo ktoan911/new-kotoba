@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { exportBackup, restoreBackup, wipeAll } from '../../db/backup'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
 import { getMeta, getSettings, saveSettings } from '../../db/settings'
@@ -173,5 +174,36 @@ describe('SettingsPage', () => {
     } finally {
       Reflect.deleteProperty(navigator, 'storage')
     }
+  })
+
+  it('two quick card-kind clicks both apply to the stored value (no lost update)', async () => {
+    renderPage()
+    const recognize = await screen.findByRole('checkbox', { name: /^Nhận ra/ })
+    const recall = screen.getByRole('checkbox', { name: /^Nhớ ra/ })
+    // Both clicks land before the first save's echo re-renders the page.
+    fireEvent.click(recognize)
+    fireEvent.click(recall)
+    // Turning recognize off is kept; turning recall off too is refused, since one kind must stay on.
+    await waitFor(async () => expect((await getSettings(d)).enabledKinds).toEqual(['recall']))
+    await new Promise((r) => setTimeout(r, 100))
+    expect((await getSettings(d)).enabledKinds).toEqual(['recall'])
+    expect(recall).toBeChecked()
+    expect(recall).toBeDisabled()
+  })
+
+  it('fields follow a wipe and then a restore while the page stays open', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const field = await screen.findByRole('spinbutton', { name: 'Từ mới mỗi ngày' })
+    await user.clear(field)
+    await user.type(field, '20')
+    await user.tab()
+    await waitFor(async () => expect((await getSettings(d)).newPerDay).toBe(20))
+    const file = await exportBackup(d)
+
+    await wipeAll(d)
+    await waitFor(() => expect(field).toHaveValue(10))
+    await restoreBackup(d, file)
+    await waitFor(() => expect(field).toHaveValue(20))
   })
 })

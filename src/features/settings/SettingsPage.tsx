@@ -56,12 +56,19 @@ function Check({ checked, onChange, label, disabled }: CheckProps) {
   )
 }
 
-async function setKind(s: Settings, kind: CardKind, on: boolean): Promise<void> {
-  const words = WORD_KINDS.map((k) => k.kind)
-  const next = words.filter((k) => (k === kind ? on : s.enabledKinds.includes(k)))
-  if (next.length === 0) return
-  const others = s.enabledKinds.filter((k) => !words.includes(k))
-  await saveSetting({ enabledKinds: [...next, ...others] })
+const WORD_KIND_IDS = WORD_KINDS.map((k) => k.kind)
+
+/**
+ * Turns one word kind on or off, computed from the stored settings (two quick clicks must not undo each
+ * other). Turning off the last word kind is refused. Turning one on creates its cards for every word.
+ */
+async function setKind(kind: CardKind, on: boolean): Promise<void> {
+  await saveSetting((current) => {
+    const next = WORD_KIND_IDS.filter((k) => (k === kind ? on : current.enabledKinds.includes(k)))
+    if (next.length === 0) return {}
+    const others = current.enabledKinds.filter((k) => !WORD_KIND_IDS.includes(k))
+    return { enabledKinds: [...next, ...others] }
+  })
   if (!on) return
   try {
     await ensureCardsForEnabledKinds(getDb())
@@ -222,7 +229,7 @@ export default function SettingsPage() {
                 label={label}
                 checked={on}
                 disabled={on && kindsOn === 1}
-                onChange={(next) => void setKind(s, kind, next)}
+                onChange={(next) => void setKind(kind, next)}
               />
             )
           })}

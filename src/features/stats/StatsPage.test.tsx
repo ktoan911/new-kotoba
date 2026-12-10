@@ -71,6 +71,15 @@ describe('StatsPage', () => {
     expect(await tile('Tổng số từ')).toHaveTextContent('1')
     expect(await tile('Tỉ lệ nhớ 30 ngày')).toHaveTextContent('100%')
     expect(await tile('Tỉ lệ nhớ 30 ngày')).toHaveTextContent('mục tiêu 90%')
+    // The six tiles of TK §9 / §6.5, and no others.
+    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual([
+      'Chuỗi hiện tại',
+      'Chuỗi dài nhất',
+      'Tỉ lệ nhớ 30 ngày',
+      'Học hôm nay',
+      'Tổng số từ',
+      'Đã thuộc',
+    ])
 
     const heat = screen.getByRole('img', { name: /^Lịch học 365 ngày/ })
     expect(heat).toHaveAccessibleName(expect.stringContaining('3 ngày có học, tổng 15 lượt'))

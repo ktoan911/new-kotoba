@@ -55,4 +55,24 @@ describe('settings', () => {
     expect(await getMeta<number>(d, 'lastBackupAt')).toBe(123)
     d.close()
   })
+
+  it('concurrent saves of different fields both persist', async () => {
+    const d = fresh()
+    await Promise.all([saveSettings(d, { newPerDay: 20 }), saveSettings(d, { enableFuzz: false })])
+    const s = await getSettings(d)
+    expect(s.newPerDay).toBe(20)
+    expect(s.enableFuzz).toBe(false)
+    d.close()
+  })
+
+  it('a function patch derives from the stored value, so concurrent ones both apply', async () => {
+    const d = fresh()
+    await saveSettings(d, { enabledKinds: ['recognize'] })
+    await Promise.all([
+      saveSettings(d, (cur) => ({ enabledKinds: [...cur.enabledKinds, 'recall'] })),
+      saveSettings(d, (cur) => ({ enabledKinds: [...cur.enabledKinds, 'reading'] })),
+    ])
+    expect((await getSettings(d)).enabledKinds).toEqual(['recognize', 'recall', 'reading'])
+    d.close()
+  })
 })
