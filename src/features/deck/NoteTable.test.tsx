@@ -220,8 +220,10 @@ describe('NoteTable — thao tác hàng loạt', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Đã xóa 2 từ')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Thao tác với các từ đã chọn' })).not.toBeInTheDocument()
+    // The bulk bar is gone with the selection: focus goes to the undo button, not to <body>.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hoàn tác' })).toHaveFocus())
 
-    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
+    await user.keyboard('{Enter}')
     await waitFor(() => expect(words()).toEqual(['勉強', '食べる', '水']))
     expect(await d.cards.count()).toBe(cardsBefore)
   })

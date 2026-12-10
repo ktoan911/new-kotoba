@@ -67,6 +67,8 @@ export default function BulkBar({ selected, decks, deckId, onDone, onClear }: Bu
       (snap) => ({
         message: `Đã xóa ${n} từ`,
         actionLabel: 'Hoàn tác',
+        // The bulk bar (and its Xóa button, the dialog's opener) goes with the selection.
+        focusAction: true,
         onAction: () => {
           restoreSnapshot(d, snap).catch(() =>
             toast.show({ message: 'Không hoàn tác được. Hãy thử lại.' }),

@@ -1,16 +1,38 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type FocusEvent } from 'react'
 import { toast, type ToastItem } from './toast-store'
 
 function ToastView({ item }: { item: ToastItem }) {
+  const actionRef = useRef<HTMLButtonElement>(null)
+  // The countdown runs only while the pointer is elsewhere and focus is outside the toast.
+  const hold = useRef({ hover: false, focus: false })
+  const update = (patch: Partial<typeof hold.current>) => {
+    hold.current = { ...hold.current, ...patch }
+    if (hold.current.hover || hold.current.focus) toast.pause(item.id)
+    else toast.resume(item.id)
+  }
+
+  useEffect(() => {
+    if (item.focusAction) actionRef.current?.focus()
+  }, [item.focusAction])
+
   const runAction = () => {
     toast.dismiss(item.id)
     item.onAction?.()
   }
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) update({ focus: false })
+  }
   return (
-    <div className="toast">
+    <div
+      className="toast"
+      onMouseEnter={() => update({ hover: true })}
+      onMouseLeave={() => update({ hover: false })}
+      onFocus={() => update({ focus: true })}
+      onBlur={onBlur}
+    >
       <p className="toast-message">{item.message}</p>
       {item.actionLabel && (
-        <button type="button" className="toast-action" onClick={runAction}>
+        <button ref={actionRef} type="button" className="toast-action" onClick={runAction}>
           {item.actionLabel}
         </button>
       )}
