@@ -56,11 +56,27 @@ describe('AboutPage', () => {
     }
   })
 
-  it('liệt kê ba phông chữ theo giấy phép SIL OFL', () => {
+  it('liệt kê hai phông chữ đang dùng theo giấy phép SIL OFL', () => {
     render(<AboutPage />)
     const table = screen.getByRole('table', { name: /Phông chữ/ })
-    for (const font of [/Be Vietnam Pro/, /Klee One/, /Zen Kaku Gothic New/]) {
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+    for (const font of [/Be Vietnam Pro/, /Noto Sans JP/]) {
       expect(rowOf(table, font)).toHaveTextContent(/SIL OFL/)
     }
+  })
+
+  it('ghi nguồn dữ liệu Hán tự KANJIDIC2 (EDRDG, CC BY-SA 4.0) kèm liên kết', () => {
+    render(<AboutPage />)
+    const heading = screen.getByRole('heading', { name: 'Dữ liệu Hán tự' })
+    const section = heading.nextElementSibling as HTMLElement
+    expect(section).toHaveTextContent(/Dữ liệu Hán tự: KANJIDIC2 © EDRDG, giấy phép CC BY-SA 4\.0/)
+    expect(within(section).getByRole('link', { name: 'KANJIDIC2' })).toHaveAttribute(
+      'href',
+      'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project',
+    )
+    expect(within(section).getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
+      'href',
+      'https://creativecommons.org/licenses/by-sa/4.0/',
+    )
   })
 })

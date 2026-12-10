@@ -85,9 +85,8 @@ const LIBRARIES: [name: string, usedFor: string, license: string][] = [
 ]
 
 const FONTS: [name: string, usedFor: string][] = [
-  ['Be Vietnam Pro', 'Chữ tiếng Việt'],
-  ['Klee One', 'Chữ Nhật cỡ lớn'],
-  ['Zen Kaku Gothic New', 'Kana cỡ nhỏ'],
+  ['Be Vietnam Pro', 'Giao diện, chữ tiếng Việt'],
+  ['Noto Sans JP', 'Chữ Nhật'],
 ]
 
 export default function AboutPage() {
@@ -99,10 +98,29 @@ export default function AboutPage() {
         trong trình duyệt: không dùng AI, không có máy chủ, dữ liệu học nằm trên máy của bạn.
       </p>
 
+      <h2 id="about-kanji">Dữ liệu Hán tự</h2>
+      <p>
+        Dữ liệu Hán tự:{' '}
+        <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project" target="_blank" rel="noreferrer">
+          KANJIDIC2
+        </a>{' '}
+        © EDRDG, giấy phép{' '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
+          CC BY-SA 4.0
+        </a>
+        . Ứng dụng dùng âm Hán Việt, âm On/Kun, nghĩa tiếng Anh và số nét của các chữ JIS X 0208 và chữ thường dụng,
+        có sửa thứ tự âm Hán Việt của vài chữ; tệp <code>data/kanji.json</code> đã biến đổi vẫn theo giấy phép CC BY-SA
+        4.0 (
+        <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
+          giấy phép của EDRDG
+        </a>
+        ).
+      </p>
+
       <h2 id="about-sources">Nguồn dữ liệu từ điển</h2>
       <p>
-        Các bộ dữ liệu mở dưới đây sẽ dùng từ giai đoạn 2 (từ điển offline, trang Hán tự, thứ tự nét, câu ví dụ). Bản
-        hiện tại chưa chứa dữ liệu nào trong số này. Dữ liệu CC BY-SA khi đã biến đổi vẫn giữ giấy phép CC BY-SA.
+        Các bộ dữ liệu mở dưới đây sẽ dùng từ giai đoạn 2 (từ điển offline, thứ tự nét, câu ví dụ). Bản hiện tại chỉ có
+        dữ liệu Hán tự KANJIDIC2 ở trên. Dữ liệu CC BY-SA khi đã biến đổi vẫn giữ giấy phép CC BY-SA.
       </p>
       <div className="table-wrap">
         <table className="table" aria-labelledby="about-sources">

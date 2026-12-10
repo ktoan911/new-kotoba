@@ -58,6 +58,7 @@ src/
   lib/               logic thuần, không import Dexie/React/db (có Vitest cạnh từng file)
     srs/             fsrs.ts (bọc ts-fsrs), day.ts (mốc 4:00), queue.ts (hàng đợi, giới hạn), format.ts
     flashImport/     split (tách thẻ, đoán dấu ngăn), plan (Mới/Cập nhật/Trùng/Thiếu mặt), tsv (xuất tập)
+    kanji/           dict.ts (tải lười data/kanji.json, tách kanji, tra tối đa 12 chữ)
     ics.ts, stats.ts, providers.ts (§10), speech.ts, decks.ts, format.ts, ids.ts …
   data/              n5.tsv (bộ mẫu 15 thẻ, đóng gói vào mã bằng `?raw`)
   features/          màn hình: study, deck, import, stats, settings, backup, about, layout
@@ -65,8 +66,8 @@ src/
   ui/                Dialog, Toast, Button, Banner, Chart (SVG), ErrorBoundary
   pwa/               đăng ký service worker, thông báo cục bộ, nhận dạng iOS, kiểm tra header hosting
   styles/            tokens.css (màu, theme sáng/tối), base.css, forms.css, fonts.ts
-scripts/             size.mjs (ngân sách JS), sizeLib.mjs
-public/              icons/, splash/,
+scripts/             size.mjs (ngân sách JS), sizeLib.mjs, build-kanji.mjs + hanviet-overrides.json (dữ liệu Hán tự)
+public/              icons/, splash/, data/ (kanji.json, LICENSE-kanji.txt),
                      _headers, robots.txt
 e2e/                 Playwright: study, import, layout (360 px), offline
 .github/workflows/   ci.yml
@@ -104,6 +105,15 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Muốn chia sẻ một tập cho người khác (không kèm tiến độ): Kho từ → menu của tập → Xuất (.tsv).
 - **Nâng cấp lên thẻ hai mặt (kho dữ liệu phiên bản 3).** Lần đầu mở bản giai đoạn 1.5, app tự chuyển dữ liệu cũ, không mất tiến độ: mặt trước là từ; mặt sau là các dòng cách đọc (bỏ nếu giống từ), Hán Việt, nghĩa, câu ví dụ `câu (cách đọc) — nghĩa`, `Mẹo: …`, `Âm giống: …`; `jlpt` thành nhãn (vd `N5`); ảnh cũ giữ và hiện dưới mặt sau. Mỗi từ giữ **một** thẻ: thẻ Nhận ra nếu đã ôn, không thì thẻ đã ôn nhiều nhất; lịch sử ôn của các thẻ bỏ đi chuyển sang thẻ được giữ. Câu chuyện chữ Hán và cặp từ dễ nhầm bị bỏ.
 - **Cảnh báo khi quay lại bản cũ:** sau khi đã mở bản giai đoạn 1.5 (kho dữ liệu phiên bản 3), quay Vercel về bản giai đoạn 1 sẽ **không mở được dữ liệu** (trình duyệt không cho mở kho mới hơn bằng mã cũ). Muốn quay lại thì triển khai lại bản 1.5 (dữ liệu vẫn còn nguyên), đừng xóa dữ liệu trang. Nên sao lưu trước khi cập nhật.
+
+## Dữ liệu Hán tự
+
+Dữ liệu Hán tự: [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG, giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([giấy phép của EDRDG](https://www.edrdg.org/edrdg/licence.html)). Tệp đã biến đổi `public/data/kanji.json` vẫn theo CC BY-SA 4.0 (xem `public/data/LICENSE-kanji.txt`).
+
+- `public/data/kanji.json` (được commit) có mọi chữ JIS X 0208 của KANJIDIC2 cùng các chữ thường dụng nằm ngoài JIS X 0208 (𠮟 剝 塡 頰): 6.359 chữ, ~556 KB, ~185 KB gzip. Mỗi chữ: `[hánViệt[], on[], kun[], nghĩaTiếngAnh[], sốNét]`; âm Hán Việt tối đa 3, chữ thường.
+- Tạo lại (cần mạng): `bin/n node scripts/build-kanji.mjs`, hoặc tải `kanjidic2.xml.gz` trước rồi `bin/n node scripts/build-kanji.mjs đường/dẫn/kanjidic2.xml.gz` (tệp phải nằm trong thư mục dự án vì Docker chỉ gắn thư mục này; đừng commit tệp XML). Script báo số chữ có âm Hán Việt và **thất bại** nếu ít hơn 2.100 chữ thường dụng có âm.
+- `scripts/hanviet-overrides.json` (tối đa 50 mục) thay danh sách âm Hán Việt của một chữ: đưa âm thông dụng lên đầu khi KANJIDIC2 xếp khác, hoặc bổ sung chữ KANJIDIC2 không có âm. `src/lib/kanji/dataSpotCheck.test.ts` kiểm âm đầu của 30 chữ thông dụng.
+- App tải tệp lần đầu khi cần tra (`loadKanjiDict`), không nằm trong JS tải đầu; service worker precache tệp nên tra được khi không có mạng.
 
 ## Đưa lên mạng (Vercel)
 
@@ -349,6 +359,11 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Kiểu `ReviewLog` giữ nguyên (`mode`, `typedAnswer?` để đọc log cũ); `grade` không còn nhận `typedAnswer`. Chấm còn hai nút: "Chưa thuộc" (1, ←) = Again, "Đã thuộc" (2, →) = Good; vẫn chỉ chấm sau khi lật. Phát âm đọc mặt trước.
 - "Dùng bộ mẫu N5" (trang Học trống) chỉ **thêm** thẻ chưa có trong tập "Mẫu N5", không ghi đè mặt sau đã sửa (hay đã chuyển từ dữ liệu cũ). Ở trang Nhập, nút này chỉ điền văn bản mẫu để xem trước, rồi nhập như mọi văn bản (thẻ có mặt sau khác là "Cập nhật").
 - Nhập vào "Tập mới" luôn tạo tập gốc. Form thẻ không có chỗ tải ảnh mới (đặc tả §5.1), ảnh cũ được giữ khi lưu. Bỏ bộ lọc JLPT (JLPT giờ là nhãn) và liên kết "mẹo nhớ" ở huy hiệu "Hay quên". Xuất tập chỉ còn `.tsv`, gồm cả các tập con như trước. Gỡ `wanakana`, `CharGrid`, `lib/image.ts` (không còn dùng).
+
+- **Dữ liệu Hán tự (task 7).** Nguồn duy nhất là XML KANJIDIC2 của EDRDG (trường `reading r_type="vietnam"`), tải trong Docker bằng `fetch` của Node, giải nén bằng `node:zlib`, tách bằng regex theo từng khối `<character>` (không thêm phụ thuộc). Lấy chữ có mã `jis208` **và** mọi chữ lớp 1–8 (thường dụng), để 𠮟 剝 塡 頰 (thường dụng nhưng ngoài JIS X 0208) cũng có mặt. Âm Hán Việt được chuẩn hóa NFC (KANJIDIC2 viết một số âm bằng dấu tổ hợp, vd `ho` + dấu nặng rời), giữ nguyên kiểu bỏ dấu của nguồn (`thủy`); test so âm sau khi bỏ khác biệt vị trí dấu. Chỉ lấy nghĩa không có `m_lang` (tiếng Anh), `stroke_count` đầu tiên, giữ nguyên ký hiệu `.`/`-` của âm Kun. JSON gọn, mỗi chữ một dòng để diff dễ đọc khi build lại.
+- Override Hán Việt (8 mục): đổi thứ tự 生 sinh, 本 bản, 読 độc, 山 sơn, 会 hội (KANJIDIC2 xếp sanh, bổn, đậu, san, cối trước); 込 → `vào` (chữ Nhật tự tạo, KANJIDIC2 ghi `liêu`; KANJIDIC2 cũng dùng nhãn theo nghĩa cho các chữ tự tạo khác như 峠 đèo, 枠 khung); 𠮟 và 剝 lấy đúng âm của dị thể JIS X 0208 trong KANJIDIC2 (叱 sất; 剥 bác, phốc, bóc).
+- `loadKanjiDict` tải `new URL('data/kanji.json', document.baseURI)`: app dùng `base: './'` và HashRouter, `document.baseURI` là trang `index.html` (phần `#/…` không tính), nên đường dẫn đúng cả khi app nằm trong thư mục con; trùng với mục precache `data/kanji.json` (tính theo phạm vi service worker). Lỗi tải (mạng hoặc HTTP không ok) bị quên đi để lần gọi sau tải lại.
+- Trang Giới thiệu: thêm mục "Dữ liệu Hán tự", sửa bảng phông chữ thành Be Vietnam Pro và Noto Sans JP (Klee One, Zen Kaku Gothic New đã bỏ ở thiết kế mới).
 
 ### Task 18: kiểm thử đầu-cuối, CI, README
 

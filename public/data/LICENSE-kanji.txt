@@ -1,0 +1,25 @@
+kanji.json — Kotoba mỗi ngày kanji data
+
+This file is derived from KANJIDIC2, a project of the Electronic Dictionary
+Research and Development Group (EDRDG), Monash University.
+
+  KANJIDIC2 © Electronic Dictionary Research and Development Group
+  https://www.edrdg.org/wiki/index.php/KANJIDIC_Project
+  EDRDG licence statement: https://www.edrdg.org/edrdg/licence.html
+
+KANJIDIC2 is licensed under the Creative Commons Attribution-ShareAlike 4.0
+International licence (CC BY-SA 4.0):
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+kanji.json, an adaptation of KANJIDIC2, is distributed under the same licence,
+CC BY-SA 4.0.
+
+Changes made (scripts/build-kanji.mjs in the Kotoba repository):
+- kept only the JIS X 0208 kanji and the jōyō kanji (grades 1–8);
+- kept only the Vietnamese (Hán Việt) readings, first three, lowercased and
+  Unicode NFC-normalized; the on and kun readings; the English meanings; the
+  first stroke count;
+- reordered or supplied the Hán Việt readings of a few kanji
+  (scripts/hanviet-overrides.json): 生 本 読 山 会 込 𠮟 剝.
+
+Dữ liệu Hán tự: KANJIDIC2 © EDRDG, giấy phép CC BY-SA 4.0.
