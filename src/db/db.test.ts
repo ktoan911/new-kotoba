@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createDb, getDb, setDb, SCHEMA_VERSION } from './db'
+import Dexie from 'dexie'
+import { createDb, DB_VERSION, getDb, setDb, SCHEMA_VERSION } from './db'
 import type { Note } from './types'
 import { newId } from '../lib/ids'
 
@@ -40,6 +41,29 @@ describe('KotobaDB', () => {
     expect(due.map((c) => c.id)).toEqual(['c1'])
     const idx = d.reviewLogs.schema.idxByName
     expect(idx.deckId).toBeDefined()
+    d.close()
+  })
+
+  it('upgrades a version 1 database in place: data kept, notes get the [deckId+createdAt] index', async () => {
+    const name = `t-${newId()}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({
+      decks: 'id, parentId, name',
+      notes: 'id, deckId, [word+reading], updatedAt, *tags, jlpt',
+      cards: 'id, noteId, kind, fsrs.due, fsrs.state, suspended',
+      reviewLogs: 'id, cardId, reviewedAt, mode, deckId',
+      kanjiNotes: 'char',
+      confusionPairs: '[a+b]',
+      meta: 'key',
+    })
+    await v1.table('notes').bulkAdd([note({ id: 'b', createdAt: 5 }), note({ id: 'a', createdAt: 9 })])
+    v1.close()
+
+    const d = createDb(name)
+    await d.open()
+    expect(d.verno).toBe(DB_VERSION)
+    expect(await d.notes.count()).toBe(2)
+    expect(await d.notes.orderBy('[deckId+createdAt]').primaryKeys()).toEqual(['b', 'a'])
     d.close()
   })
 

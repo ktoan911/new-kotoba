@@ -4,7 +4,7 @@ import type { Card, Note, ReviewLog, Settings } from './types'
 import { newId } from '../lib/ids'
 import { dayKey, dayStart, nextDayStart } from '../lib/srs/day'
 import { createScheduler, type Rating } from '../lib/srs/fsrs'
-import { buildQueue, type CardDirection, type QueueResult } from '../lib/srs/queue'
+import { buildQueue, type CardDirection, type NoteRef, type QueueResult } from '../lib/srs/queue'
 
 /** Study session data layer: queue loading, grading, sibling bury, undo (TK §7.3–7.6). */
 
@@ -24,7 +24,14 @@ const extraNewKey = (now: number, dayStartsAt: number) => `extraNew:${dayKey(now
 
 const isLearning = (c: Card) => c.fsrs.state === 1 || c.fsrs.state === 3
 
+/** How many cards at the head of the queue come with their full note (the session shows them in turn). */
+export const HEAD_NOTES = 20
+
 /**
+ * Today's queue. Notes are not read for the queue itself: deck and age come from the `[deckId+createdAt]`
+ * index (keys only, so images and examples are never loaded), and only the notes of the first
+ * `HEAD_NOTES` cards are fetched, for display.
+ *
  * `settings` may be passed in when the caller already read them. A live query must do so: Dexie does
  * not observe the reads of this function's transaction if it first awaits `getSettings` here.
  */
@@ -35,29 +42,39 @@ export async function loadQueue(
   const now = opts.now ?? Date.now()
   const settings = opts.settings ?? (await getSettings(d))
   return d.transaction('r', d.cards, d.notes, d.decks, d.reviewLogs, d.meta, async () => {
-    const [cards, noteList, decks, logsToday, extraNew] = await Promise.all([
+    const [cards, noteKeys, noteIds, decks, logsToday, extraNew] = await Promise.all([
       d.cards.toArray(),
-      d.notes.toArray(),
+      // Same index, same transaction: keys and primary keys come in the same order.
+      d.notes.orderBy('[deckId+createdAt]').keys(),
+      d.notes.orderBy('[deckId+createdAt]').primaryKeys(),
       d.decks.toArray(),
       d.reviewLogs
         .where('reviewedAt')
         .between(dayStart(now, settings.dayStartsAt), nextDayStart(now, settings.dayStartsAt), true, false)
         .filter((l) => l.mode === 'srs')
         .toArray(),
-      getMeta<number>(d, extraNewKey(now, settings.dayStartsAt)),
+      getMeta<unknown>(d, extraNewKey(now, settings.dayStartsAt)),
     ])
-    const notes = new Map(noteList.map((n) => [n.id, n]))
+    const refs = new Map<string, NoteRef>()
+    noteKeys.forEach((key, i) => {
+      const [deckId, createdAt] = key as [string, number]
+      const id = noteIds[i] as string
+      refs.set(id, { id, deckId, createdAt })
+    })
     const result = buildQueue({
       cards,
-      notes,
+      notes: refs,
       decks,
       logsToday,
       settings,
-      extraNew: extraNew ?? 0,
+      extraNew: typeof extraNew === 'number' && Number.isFinite(extraNew) ? extraNew : 0,
       now,
       deckIds: opts.deckIds,
       direction: opts.direction,
     })
+    const headIds = [...new Set(result.queue.slice(0, HEAD_NOTES).map((c) => c.noteId))]
+    const notes = new Map<string, Note>()
+    for (const n of await d.notes.bulkGet(headIds)) if (n) notes.set(n.id, n)
     return { ...result, notes }
   })
 }

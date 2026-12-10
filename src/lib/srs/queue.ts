@@ -7,9 +7,12 @@ import { NewLimits, reviewLimitRemaining } from './queueLimits'
 
 export type CardDirection = 'ja-vi' | 'vi-ja' | 'mixed'
 
+/** The fields of a note the queue needs: which deck it is in, and its age for the order of new words. */
+export type NoteRef = Pick<Note, 'id' | 'deckId' | 'createdAt'>
+
 export interface QueueInput {
   cards: Card[]
-  notes: Map<string, Note>
+  notes: Map<string, NoteRef>
   decks: Deck[]
   /** SRS logs of the current study day (the caller filters by day). */
   logsToday: ReviewLog[]
@@ -31,6 +34,8 @@ export interface QueueResult {
   queue: Card[]
   counts: QueueCounts
   nextLearningDue?: number
+  /** Cards of the queue counted as New (the rest are Learning by state, or Review). */
+  newIds: ReadonlySet<string>
 }
 
 const LEARN_AHEAD_MS = 20 * 60_000
@@ -87,7 +92,7 @@ export function buildQueue(input: QueueInput): QueueResult {
 
   const learning: Card[] = []
   const reviews: Card[] = []
-  const newCandidates: { card: Card; note: Note }[] = []
+  const newCandidates: { card: Card; note: NoteRef }[] = []
   for (const [noteId, noteCards] of cardsByNote) {
     const note = notes.get(noteId)
     if (!note || !allowedDecks.has(note.deckId)) continue
@@ -141,5 +146,6 @@ export function buildQueue(input: QueueInput): QueueResult {
     queue,
     counts: { new: newCards.length, learning: learningInQueue, review: dueReviews.length },
     nextLearningDue: learning[learningInQueue]?.fsrs.due,
+    newIds: new Set(newCards.map((c) => c.id)),
   }
 }

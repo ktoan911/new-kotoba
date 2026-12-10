@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createDb, type KotobaDB } from './db'
 import { addNote, resetProgress, type NoteInput } from './notes'
 import { getMeta, saveSettings } from './settings'
-import { addExtraNew, clearUndo, grade, loadQueue, undo, undoDepth } from './study'
+import { addExtraNew, clearUndo, grade, HEAD_NOTES, loadQueue, undo, undoDepth } from './study'
 import type { Card, Deck } from './types'
 import { nextDayStart } from '../lib/srs/day'
 import { newId } from '../lib/ids'
@@ -302,6 +302,24 @@ describe('daily new limit', () => {
     expect(await getMeta(d, 'extraNew:2026-12-10')).toBe(2)
     expect((await loadQueue(d, { ...all, now: NOW })).counts.new).toBe(3)
     expect((await loadQueue(d, { ...all, now: NOW + DAY })).counts.new).toBe(1)
+    d.close()
+  })
+})
+
+describe('loadQueue reads notes only for the head of the queue', () => {
+  it('orders new words by age from the index and returns the notes of the first HEAD_NOTES cards', async () => {
+    const d = fresh()
+    await saveSettings(d, { newPerDay: 100, enabledKinds: ['recognize'] })
+    await d.decks.add(deck('d1', 'Bài 1'))
+    const words = Array.from({ length: HEAD_NOTES + 5 }, (_, i) => `w${String(i).padStart(2, '0')}`)
+    const notes = await addWords(d, 'd1', [...words].reverse())
+    const { queue, notes: loaded, counts, newIds } = await loadQueue(d, { ...all, now: NOW })
+    expect(counts.new).toBe(words.length)
+    // Oldest first: addWords gave the reversed list increasing createdAt.
+    expect(queue.map((c) => c.noteId)).toEqual(notes.map((n) => n.id))
+    expect(newIds.size).toBe(words.length)
+    expect([...loaded.keys()]).toEqual(notes.slice(0, HEAD_NOTES).map((n) => n.id))
+    expect(loaded.get(notes[0].id)).toEqual(notes[0])
     d.close()
   })
 })
