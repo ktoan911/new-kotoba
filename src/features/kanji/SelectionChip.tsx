@@ -12,6 +12,8 @@ interface SelectionChipProps {
 
 /** Space kept between the chip and the selection, the card's edge or the viewport's edge (px). */
 const GAP = 8
+/** How long the chip outlives a press on it once the selection is gone, waiting for the tap's click (ms). */
+const HOLD_AFTER_RELEASE_MS = 600
 
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
 
@@ -49,7 +51,7 @@ function place(found: SelectionLookup, card: HTMLElement | null, chip: HTMLEleme
 export default function SelectionChip({ cardRef, onOpen }: SelectionChipProps) {
   const found = useSelectionLookup(cardRef)
   // The selection at the press: the chip stays (and keeps its text) until the click, even if the
-  // browser clears the selection in between.
+  // browser clears the selection in between (see the release effect below).
   const [held, setHeld] = useState<SelectionLookup | null>(null)
   const shown = found ?? held
   const chipRef = useRef<HTMLButtonElement>(null)
@@ -60,20 +62,28 @@ export default function SelectionChip({ cardRef, onOpen }: SelectionChipProps) {
     if (shown && chipRef.current) setPos(place(shown, cardRef.current, chipRef.current))
   }, [shown, cardRef])
 
-  // A press that ends without a click (dragged off the chip) lets the held text go. The click of a press
-  // comes before this timer, in the same input event.
+  // A press that ends without a click (dragged off the chip) lets the held text go, but only well after
+  // the release or at the next press elsewhere: on touch screens the tap's click can come in a later task
+  // than its touchend, and if the chip had left by then the click would land on "Lật thẻ" under it.
   useEffect(() => {
     if (!held) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const release = () => {
-      timer = setTimeout(() => setHeld(null))
+      clearTimeout(timer)
+      timer = setTimeout(() => setHeld(null), HOLD_AFTER_RELEASE_MS)
+    }
+    const press = (e: PointerEvent) => {
+      if (e.target instanceof Node && chipRef.current?.contains(e.target)) clearTimeout(timer)
+      else setHeld(null)
     }
     window.addEventListener('pointerup', release, true)
     window.addEventListener('pointercancel', release, true)
+    window.addEventListener('pointerdown', press, true)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('pointerup', release, true)
       window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('pointerdown', press, true)
     }
   }, [held])
 

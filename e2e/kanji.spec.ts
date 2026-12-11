@@ -66,3 +66,34 @@ test('tra Hán tự vẫn chạy khi ngoại tuyến (dữ liệu nằm trong se
 
   await lookUpFront(page)
 })
+
+test.describe('màn cảm ứng', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('chạm nút "Tra Hán tự" (neo ở mép dưới thẻ, trên chỗ "Lật thẻ") mở bảng; thẻ không lật, không chấm', async ({ page }) => {
+    await loadSampleN5(page)
+    await expect(newCount(page)).toHaveText('10')
+    await expect(frontText(page)).toHaveText('学生')
+    await selectFront(page)
+    const chip = page.getByRole('button', { name: 'Tra Hán tự' })
+    await expect(chip).toBeVisible()
+    // On Chrome for Android and iOS Safari the tap's compat mouse events and click may come in a later task
+    // than its touchend, and the tap may already have cleared the selection. Played out step by step: the
+    // touch is pressed and lifted, the selection goes, and the click comes 300 ms later.
+    await chip.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0, bubbles: true })
+    await chip.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true, button: 0, bubbles: true })
+    await page.evaluate(() => document.getSelection()?.removeAllRanges())
+    await page.waitForTimeout(300)
+    // The chip is still there, keeping the selected text: the click lands on it, not on "Lật thẻ" below.
+    await expect(chip).toBeVisible()
+    const box = (await chip.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+
+    const sheet = page.getByRole('dialog', { name: 'Tra Hán tự' })
+    await expect(sheet.getByText('HỌC', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(studyCard(page)).toHaveAccessibleName('Thẻ: mặt trước')
+    await expect(newCount(page)).toHaveText('10')
+  })
+})
