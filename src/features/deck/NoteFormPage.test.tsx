@@ -44,7 +44,7 @@ beforeEach(async () => {
   ])
 })
 
-describe('NoteFormPage — thêm từ', () => {
+describe('NoteFormPage — thêm thẻ', () => {
   it('requires front and back, then saves them with the tags into the deck from ?deck=', async () => {
     const user = userEvent.setup()
     renderAt('/notes/new?deck=b')
@@ -67,7 +67,7 @@ describe('NoteFormPage — thêm từ', () => {
     const [note] = await d.notes.toArray()
     expect(note).toMatchObject({ deckId: 'b', front: '食べる', back: 'たべる\năn', tags: ['bài 1', 'động từ'] })
     expect(await d.cards.where('noteId').equals(note.id).count()).toBe(1)
-    expect(screen.getByText('Đã thêm từ 食べる')).toBeInTheDocument()
+    expect(screen.getByText('Đã thêm thẻ 食べる')).toBeInTheDocument()
   })
 
   it('has no fields of the old word model', async () => {
@@ -101,7 +101,8 @@ describe('NoteFormPage — thêm từ', () => {
     await user.type(screen.getByLabelText('Mặt sau'), 'みず{Enter}nước')
     const preview = screen.getByRole('region', { name: 'Xem trước thẻ' })
     expect(within(preview).getByText('水')).toHaveAttribute('lang', 'ja')
-    expect(within(preview).getByText(/^みず\s+nước$/)).toBeInTheDocument()
+    // The Japanese run sits in its own lang="ja" span, so match on the whole paragraph.
+    expect(within(preview).getByText((_, el) => el?.classList.contains("card-text-back") === true && /^みず\s+nước$/.test(el.textContent ?? ""))).toBeInTheDocument()
   })
 
   it('nothing is focused on load', async () => {
@@ -149,7 +150,7 @@ describe('NoteFormPage — sửa từ', () => {
     await user.selectOptions(screen.getByLabelText('Tập'), 'b')
     await user.click(save())
     await waitFor(async () => expect(await d.notes.get(note.id)).toMatchObject({ back: 'nước, nước uống', deckId: 'b' }))
-    expect(await screen.findByText('Đã lưu từ 水')).toBeInTheDocument()
+    expect(await screen.findByText('Đã lưu thẻ 水')).toBeInTheDocument()
     expect((await d.cards.get(card.id))?.fsrs.stability).toBe(12.5)
   })
 
@@ -169,6 +170,6 @@ describe('NoteFormPage — sửa từ', () => {
 
   it('an unknown id shows a not-found state', async () => {
     renderAt('/notes/khong-co')
-    expect(await screen.findByText('Không tìm thấy từ này')).toBeInTheDocument()
+    expect(await screen.findByText('Không tìm thấy thẻ này')).toBeInTheDocument()
   })
 })
