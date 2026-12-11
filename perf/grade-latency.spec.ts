@@ -75,7 +75,7 @@ async function watchLongTasks(page: Page) {
   })
 }
 
-/** Milliseconds from a Space press, sent right away, until the grade buttons are in the DOM. */
+/** Milliseconds from a Space press, sent right away, until the card shows its back. */
 async function flipLatency(page: Page): Promise<number> {
   await page.evaluate(() => {
     const w = window as unknown as { __flipAt?: number; __flipDone?: Promise<number> }
@@ -83,7 +83,7 @@ async function flipLatency(page: Page): Promise<number> {
     window.addEventListener('keydown', () => (w.__flipAt = performance.now()), { capture: true, once: true })
     w.__flipDone = new Promise<number>((resolve) => {
       const obs = new MutationObserver(() => {
-        if (w.__flipAt === undefined || !document.querySelector('[aria-label="Chấm điểm"]')) return
+        if (w.__flipAt === undefined || !document.querySelector('[role="group"][aria-label="Thẻ: mặt sau"]')) return
         obs.disconnect()
         resolve(performance.now() - w.__flipAt)
       })
@@ -105,14 +105,14 @@ async function armTimer(page: Page) {
   })
 }
 
-/** Resolves with ms from the stamped key press until the card front node is replaced by a new one. */
+/** Resolves with ms from the stamped key press until the front text node is replaced by a new one. */
 async function waitNextCard(page: Page, previous: string): Promise<number> {
   return page.evaluate(
     (prev) =>
       new Promise<number>((resolve) => {
         const w = window as unknown as { __pressAt?: number }
         const check = () => {
-          const front = document.querySelector('.card-front')
+          const front = document.querySelector('.fc-face-front .card-text')
           if (front && front.getAttribute('data-perf') !== prev) {
             resolve(performance.now() - (w.__pressAt ?? performance.now()))
             return true
@@ -132,7 +132,7 @@ async function waitNextCard(page: Page, previous: string): Promise<number> {
 test(`chấm điểm tới thẻ kế tiếp với ${WORDS} từ và ${LOGS} lượt ôn cũ`, async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Dùng bộ mẫu N5' }).click()
-  await expect(page.getByRole('region', { name: 'Thẻ đang học' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Thẻ: mặt/ })).toBeVisible()
 
   if (WORDS > 0) {
     await page.goto('/#/import')
@@ -150,7 +150,7 @@ test(`chấm điểm tới thẻ kế tiếp với ${WORDS} từ và ${LOGS} lư
 
   await page.goto('/')
   await page.reload()
-  const card = page.getByRole('region', { name: 'Thẻ đang học' })
+  const card = page.getByRole('group', { name: /^Thẻ: mặt/ })
   await expect(card).toBeVisible({ timeout: 60_000 })
   await page.waitForTimeout(1500) // let the first loads, the badge and the service worker settle
 
@@ -161,8 +161,8 @@ test(`chấm điểm tới thẻ kế tiếp với ${WORDS} từ và ${LOGS} lư
   for (let i = 0; i < GRADES; i++) {
     // Tag the current front so the next one is recognised as a new node.
     const tag = `c${i}`
-    await page.evaluate((t) => document.querySelector('.card-front')?.setAttribute('data-perf', t), tag)
-    await expect(page.getByRole('group', { name: 'Chấm điểm' })).toBeVisible()
+    await page.evaluate((t) => document.querySelector('.fc-face-front .card-text')?.setAttribute('data-perf', t), tag)
+    await expect(page.getByRole('button', { name: /^Đã thuộc/ })).toBeVisible()
     await armTimer(page)
     const waiting = waitNextCard(page, tag)
     await page.keyboard.press('2')
