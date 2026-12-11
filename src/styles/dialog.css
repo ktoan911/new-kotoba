@@ -101,3 +101,25 @@
     flex: 1 1 auto;
   }
 }
+
+/* ---------- Restore (features/backup/RestoreDialog.tsx) ---------- */
+
+.restore-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.restore-counts > .chip {
+  font-size: var(--fs-sm);
+}
+
+.restore-warning {
+  padding: var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+}

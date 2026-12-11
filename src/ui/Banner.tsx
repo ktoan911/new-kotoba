@@ -13,6 +13,7 @@ interface BannerProps {
 export default function Banner({ tone = 'info', children, actions, onDismiss }: BannerProps) {
   return (
     <div className={`banner banner-${tone}`}>
+      <Icon name={tone === 'warning' ? 'alert' : 'info'} className="banner-icon" />
       <div className="banner-text">{children}</div>
       {actions && <div className="banner-actions">{actions}</div>}
       {onDismiss && (

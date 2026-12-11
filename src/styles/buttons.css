@@ -40,6 +40,12 @@
   box-shadow: none;
 }
 
+/* Compact: still 44 px tall, less padding and smaller text (toolbars, cards, banners). */
+.btn-sm {
+  padding: 0 var(--space-4);
+  font-size: var(--fs-sm);
+}
+
 .btn-lg {
   min-height: 3.25rem;
   padding: 0 var(--space-6);
@@ -81,6 +87,12 @@
 .btn-danger {
   background: var(--color-danger-bg);
   color: var(--color-on-danger);
+}
+
+/* A file input dressed as a button: the label is the button, the input is visually hidden. */
+.file-pick:focus-within {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* Đã thuộc / Chưa thuộc: the two answers of a flashcard. */

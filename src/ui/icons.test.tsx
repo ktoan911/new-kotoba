@@ -5,7 +5,10 @@ import Icon, { ICON_NAMES } from './icons'
 describe('Icon', () => {
   it('có đủ bộ icon các màn sau cần', () => {
     expect([...ICON_NAMES].sort()).toEqual(
-      ['close', 'decks', 'edit', 'flip', 'kanji', 'next', 'plus', 'prev', 'settings', 'shuffle', 'speaker', 'stats', 'study', 'undo'].sort(),
+      [
+        ...['close', 'decks', 'edit', 'flip', 'kanji', 'next', 'plus', 'prev', 'settings', 'shuffle', 'speaker', 'stats', 'study', 'undo'],
+        ...['more', 'search', 'upload', 'download', 'check', 'alert', 'info', 'calendar', 'bell', 'palette', 'storage', 'trash', 'file'],
+      ].sort(),
     )
   })
 

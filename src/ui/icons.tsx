@@ -20,6 +20,19 @@ export const ICON_NAMES = [
   'close',
   'kanji',
   'plus',
+  'more',
+  'search',
+  'upload',
+  'download',
+  'check',
+  'alert',
+  'info',
+  'calendar',
+  'bell',
+  'palette',
+  'storage',
+  'trash',
+  'file',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -93,6 +106,87 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  // Three dots in a row: "more actions".
+  more: (
+    <>
+      <circle cx="5.5" cy="12" r="1.25" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+      <circle cx="18.5" cy="12" r="1.25" fill="currentColor" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+    </>
+  ),
+  // An arrow into a tray: bring cards in.
+  upload: (
+    <>
+      <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+      <path d="M4 14.5v3A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-3" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4 14.5v3A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-3" />
+    </>
+  ),
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  // A triangle with "!".
+  alert: (
+    <>
+      <path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 17h.01" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5h.01" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+      <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
+  // Half sun, half moon: light and dark themes.
+  palette: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor" />
+    </>
+  ),
+  // A stack of discs: data kept on this device.
+  storage: (
+    <>
+      <ellipse cx="12" cy="6" rx="7.5" ry="2.75" />
+      <path d="M4.5 6v12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75V6" />
+      <path d="M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 6.5h16M9.5 6.5V4.5h5v2" />
+      <path d="M6 6.5 7 19a1.75 1.75 0 0 0 1.75 1.5h6.5A1.75 1.75 0 0 0 17 19l1-12.5" />
+      <path d="M10 11v5.5M14 11v5.5" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9Z" />
+      <path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h5" />
+    </>
+  ),
 }
 
 interface IconProps {

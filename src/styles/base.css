@@ -185,6 +185,112 @@ textarea {
   box-shadow: var(--shadow-card);
 }
 
+/* Page header: the title with a muted line under it, and the page's main actions on the right. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.page-head-text {
+  min-width: 0;
+}
+
+.page-head .page-title {
+  margin: 0;
+}
+
+.page-sub {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A section heading with an icon in a tinted tile (Cài đặt, Nhập thẻ, Thống kê). */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+
+.section-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.section-icon .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- Chips: small status pills ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.75;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-primary {
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.chip-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-warning-border);
+}
+
+.chip-info {
+  background: var(--color-info-bg);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-info-border);
+}
+
+/* Text stays --color-text: a light tint in the light theme, a dark one in the dark theme. */
+.chip-success {
+  background: color-mix(in srgb, var(--color-known) 16%, var(--color-surface));
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-known) 45%, transparent);
+}
+
+.chip-danger {
+  background: color-mix(in srgb, var(--color-unknown) 12%, var(--color-surface));
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-unknown) 50%, transparent);
+}
+
+.chip-muted {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
 @media (min-width: 768px) {
   .main {
     padding-bottom: var(--space-7);
@@ -206,9 +312,11 @@ textarea {
   align-items: center;
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-4);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border: 1px solid;
   border-radius: var(--radius-lg);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
 }
 
 .banner-info {
@@ -221,9 +329,23 @@ textarea {
   border-color: var(--color-warning-border);
 }
 
+.banner-icon {
+  color: var(--color-primary);
+}
+
+.banner-warning .banner-icon {
+  color: var(--color-accent-strong);
+}
+
+.banner-icon.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .banner-text {
   flex: 1 1 auto;
   min-width: 0;
+  padding: var(--space-2) 0;
 }
 
 .banner-actions {
@@ -231,6 +353,16 @@ textarea {
   flex: none;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.banner-actions .btn {
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+/* A banner without a close button keeps its text off the right edge. */
+.banner:not(:has(.banner-close)) {
+  padding-right: var(--space-3);
 }
 
 /* ---------- Empty and error states ---------- */
@@ -246,7 +378,7 @@ textarea {
   text-align: center;
 }
 
-/* The logo character in a soft tile. */
+/* The logo character, or an icon, in a soft tile. */
 .empty-state-mark {
   display: grid;
   place-items: center;
@@ -256,12 +388,19 @@ textarea {
   border-radius: 1.375rem;
   background: var(--color-primary-soft);
   color: var(--color-on-primary-soft);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-primary-soft) 45%, transparent);
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
 }
 
+.empty-state-mark .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
 .empty-state-title {
+  margin-bottom: var(--space-2);
   font-size: var(--fs-lg);
 }
 
@@ -273,12 +412,32 @@ textarea {
   gap: var(--space-3);
 }
 
+.error-state-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+/* The recovery tools of the error screen, folded away on a card. */
 .recovery {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
   text-align: start;
+}
+
+.recovery > summary {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .empty-state-actions {
@@ -295,14 +454,14 @@ textarea {
   max-width: 70ch;
 }
 
-.prose h2 {
-  margin-top: var(--space-6);
-}
-
+/* A table on a card; it scrolls inside the card when wider than the screen. */
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
   margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .table {
@@ -313,15 +472,32 @@ textarea {
 
 .table th,
 .table td {
-  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  padding: var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--color-border);
   text-align: left;
   vertical-align: top;
 }
 
+.table tr > :first-child {
+  padding-left: var(--space-4);
+}
+
+.table tr > :last-child {
+  padding-right: var(--space-4);
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
 .table th {
+  background: var(--color-surface-sunken);
   color: var(--color-text-muted);
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .table-sub {
