@@ -952,3 +952,119 @@
     min-height: 11rem;
   }
 }
+
+/* Sửa thẻ: the deck's cards as numbered rows, edited in place (Quizlet-style). */
+.deck-head-edit {
+  align-self: center;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.deck-editor .deck-editor-back {
+  display: inline-flex;
+}
+
+.deck-editor-saved svg {
+  vertical-align: -2px;
+  margin-inline-end: 2px;
+}
+
+.deck-editor-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.card-rows {
+  position: relative;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+/* Rows sit at their measured offsets (TanStack Virtual); the padding is the gap between them. */
+.card-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: var(--space-3);
+}
+
+.card-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.card-row:focus-within {
+  border-color: var(--color-primary);
+}
+
+.card-row[data-draft] {
+  border-style: dashed;
+}
+
+.card-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-min);
+}
+
+.card-row-num {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.card-row-delete {
+  margin-inline-start: auto;
+}
+
+.card-row-faces {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .card-row-faces {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.card-row-face {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.card-row-face textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: var(--touch-min);
+  background: var(--color-surface-sunken);
+}
+
+.card-row-front {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.card-row-caption {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.card-row-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--fs-sm);
+}

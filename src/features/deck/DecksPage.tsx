@@ -124,7 +124,8 @@ export default function DecksPage() {
             Nhập thẻ
           </LinkButton>
           {decks.length > 0 && (
-            <LinkButton className="btn-sm" to={`/notes/new${deckParam}`}>
+            // In a deck, cards are added in the deck's card editor, at its empty last row.
+            <LinkButton className="btn-sm" to={current ? `/decks/${current.id}/edit?add` : '/notes/new'}>
               <Icon name="plus" />
               Thêm thẻ
             </LinkButton>
@@ -176,6 +177,10 @@ export default function DecksPage() {
                     {current.path !== current.name && <p className="deck-sub">{current.path}</p>}
                     {current.description && <p className="deck-sub">{current.description}</p>}
                   </div>
+                  <LinkButton className="btn-sm deck-head-edit" to={`/decks/${current.id}/edit`}>
+                    <Icon name="edit" />
+                    Sửa thẻ
+                  </LinkButton>
                 </header>
                 <NoteTable key={current.id} deckId={current.id} deckIds={treeIds} decks={options} />
               </>

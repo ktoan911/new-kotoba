@@ -121,7 +121,8 @@ describe('DecksPage', () => {
     expect(await screen.findByRole('heading', { name: 'N3' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Các tập' })).toHaveAttribute('href', '/decks')
     expect(await screen.findByText('水')).toBeInTheDocument() // the subdeck's words are part of the deck
-    expect(screen.getByRole('link', { name: 'Thêm thẻ' })).toHaveAttribute('href', '/notes/new?deck=a')
+    expect(screen.getByRole('link', { name: 'Thêm thẻ' })).toHaveAttribute('href', '/decks/a/edit?add')
+    expect(screen.getByRole('link', { name: 'Sửa thẻ' })).toHaveAttribute('href', '/decks/a/edit')
   })
 
   it('an unknown deck id goes back to the list', async () => {

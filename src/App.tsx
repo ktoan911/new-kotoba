@@ -6,6 +6,7 @@ import StudyPage from './features/study/StudyPage'
 // Heavy screens load on demand to keep the first JS download small (§2).
 const DecksPage = lazy(() => import('./features/deck/DecksPage'))
 const NoteFormPage = lazy(() => import('./features/deck/NoteFormPage'))
+const DeckEditorPage = lazy(() => import('./features/deck/DeckEditorPage'))
 const ImportPage = lazy(() => import('./features/import/ImportPage'))
 const BrowsePage = lazy(() => import('./features/browse/BrowsePage'))
 const StatsPage = lazy(() => import('./features/stats/StatsPage'))
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="lookup" element={<Navigate to="/" replace />} />
           <Route path="decks" element={<DecksPage />} />
           <Route path="decks/:id" element={<DecksPage />} />
+          <Route path="decks/:id/edit" element={<DeckEditorPage />} />
           <Route path="notes/new" element={<NoteFormPage />} />
           <Route path="notes/:id" element={<NoteFormPage />} />
           <Route path="flashcards" element={<BrowsePage />} />
