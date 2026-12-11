@@ -13,6 +13,7 @@ import './styles/base.css'
 import './styles/buttons.css'
 import './styles/nav.css'
 import './styles/dialog.css'
+import './styles/menu.css'
 import './styles/toast.css'
 import './styles/forms.css'
 

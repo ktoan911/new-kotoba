@@ -6,10 +6,12 @@ import type { Note } from '../../db/types'
 import Button from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
 import Icon from '../../ui/icons'
+import Menu, { type MenuItem } from '../../ui/Menu'
 import { toast, type ToastOptions } from '../../ui/toast-store'
 import type { DeckOption } from './deckActions'
 
 type DialogKind = 'addTag' | 'removeTag' | 'reset' | 'move' | 'delete'
+type MoreAction = 'removeTag' | 'unsuspend' | 'reset'
 
 interface BulkBarProps {
   /** The selected notes (only those the filters show). */
@@ -80,33 +82,39 @@ export default function BulkBar({ selected, decks, deckId, onDone, onClear }: Bu
 
   const close = () => setDialog(undefined)
 
+  const more: MenuItem<MoreAction>[] = [
+    { key: 'removeTag', label: 'Bỏ tag', icon: 'close', disabled: tagsInSelection.length === 0 },
+    { key: 'unsuspend', label: 'Bỏ tạm ẩn', icon: 'undo' },
+    { key: 'reset', label: 'Học lại từ đầu', icon: 'flip' },
+  ]
+
   return (
     <section className="bulk-bar" aria-label="Thao tác với các từ đã chọn">
       <p className="bulk-count">Đã chọn {n} từ</p>
+      {/* The everyday actions stay in view; the rarer ones sit in the ⋯ menu, so the bar fits 360 px. */}
       <div className="bulk-actions">
         <Button variant="ghost" className="btn-sm" onClick={() => setDialog('addTag')}>
           Gắn tag
         </Button>
-        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('removeTag')} disabled={tagsInSelection.length === 0}>
-          Bỏ tag
+        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('move')}>
+          Chuyển tập
         </Button>
         <Button variant="ghost" className="btn-sm" onClick={() => suspend(true)}>
           Tạm ẩn
         </Button>
-        <Button variant="ghost" className="btn-sm" onClick={() => suspend(false)}>
-          Bỏ tạm ẩn
-        </Button>
-        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('reset')}>
-          Học lại từ đầu
-        </Button>
-        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('move')}>
-          Chuyển tập
-        </Button>
-        <Button variant="danger" className="btn-sm" onClick={() => setDialog('delete')}>
-          <Icon name="trash" />
-          Xóa
-        </Button>
       </div>
+      <Menu
+        className="bulk-more"
+        up
+        buttonLabel="Thao tác khác"
+        menuLabel="Thao tác khác"
+        items={more}
+        onSelect={(key) => (key === 'unsuspend' ? void suspend(false) : setDialog(key))}
+      />
+      <Button variant="danger" className="btn-sm bulk-delete" onClick={() => setDialog('delete')}>
+        <Icon name="trash" />
+        Xóa
+      </Button>
       <button type="button" className="icon-btn bulk-clear" aria-label="Bỏ chọn" title="Bỏ chọn" onClick={onClear}>
         <Icon name="close" />
       </button>

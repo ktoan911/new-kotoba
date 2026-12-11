@@ -282,69 +282,11 @@
   height: 1.25rem;
 }
 
-/* ---------- Deck menu ---------- */
+/* ---------- Deck menu (ui/Menu.tsx, styles/menu.css) ---------- */
 
 .deck-menu {
   flex: none;
   margin-top: -2px;
-}
-
-.deck-menu-button[aria-expanded='true'] {
-  background: var(--color-surface-sunken);
-  color: var(--color-text);
-}
-
-.deck-menu-list {
-  position: absolute;
-  z-index: 15;
-  top: 100%;
-  right: 0;
-  min-width: 15rem;
-  margin: var(--space-1) 0 0;
-  padding: var(--space-2);
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-  animation: fade-in var(--dur-fast) var(--ease);
-}
-
-.deck-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.deck-menu-item .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--color-text-muted);
-}
-
-.deck-menu-item:hover,
-.deck-menu-item:focus-visible {
-  background: var(--color-surface-sunken);
-}
-
-.deck-menu-item:focus-visible {
-  outline-offset: -3px;
-}
-
-.deck-menu-danger,
-.deck-menu-danger .icon {
-  color: var(--color-danger);
 }
 
 /* ---------- The chosen deck ---------- */
@@ -458,7 +400,7 @@
 
 /* Room under the table for the floating bulk bar. */
 .note-table[data-selecting] {
-  padding-bottom: 6rem;
+  padding-bottom: 8rem;
 }
 
 .note-filters {
@@ -776,30 +718,49 @@
 
 .bulk-count {
   flex: 1 1 auto;
+  order: 1;
   margin: 0;
   font-size: var(--fs-sm);
   font-weight: 700;
   white-space: nowrap;
 }
 
-.bulk-clear {
+/* Phones: count, ⋯, Xóa and close on the first line; the three everyday actions on the second. */
+.bulk-more {
   order: 2;
 }
 
-/* On phones the actions take a second line and scroll sideways inside the bar. */
-.bulk-actions {
+/* The ⋯ menu opens above the bar, against its right edge (the bar is its containing block), so it never
+   runs off the left of a 360 px screen. */
+.bulk-bar .bulk-more {
+  position: static;
+}
+
+.bulk-more .menu-list {
+  right: var(--space-2);
+}
+
+.bulk-bar .bulk-delete {
   order: 3;
+  padding: 0 var(--space-3);
+}
+
+.bulk-clear {
+  order: 4;
+}
+
+.bulk-actions {
+  order: 5;
   display: flex;
   flex: 1 1 100%;
+  flex-wrap: wrap;
   gap: var(--space-1);
   min-width: 0;
-  overflow-x: auto;
+  margin-left: calc(-1 * var(--space-3));
   padding-bottom: var(--space-1);
-  scrollbar-width: thin;
 }
 
 .bulk-actions .btn {
-  flex: none;
   padding: 0 var(--space-3);
 }
 
@@ -815,10 +776,23 @@
   }
 
   .bulk-actions {
-    order: 1;
+    order: 2;
     flex: 1 1 auto;
     justify-content: flex-end;
+    margin-left: 0;
     padding-bottom: 0;
+  }
+
+  .bulk-more {
+    order: 3;
+  }
+
+  .bulk-bar .bulk-delete {
+    order: 4;
+  }
+
+  .bulk-clear {
+    order: 5;
   }
 }
 

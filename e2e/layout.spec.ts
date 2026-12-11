@@ -49,8 +49,19 @@ test('360×740: không route nào tràn ngang khi có dữ liệu mẫu', async 
   await page.goto('/#/decks')
   await page.getByRole('link', { name: /^Mẫu N5/ }).click()
   await page.getByRole('checkbox', { name: /^Chọn / }).first().check()
-  await expect(page.getByRole('region', { name: 'Thao tác với các từ đã chọn' })).toBeVisible()
+  const bar = page.getByRole('region', { name: 'Thao tác với các từ đã chọn' })
+  await expect(bar).toBeVisible()
   await expectNoHorizontalOverflow(page, '/decks/:id (đã chọn)')
+  // Every bulk action is in view without a sideways scroll: the bar's own row, or its ⋯ menu.
+  expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  for (const name of ['Gắn tag', 'Chuyển tập', 'Tạm ẩn', 'Xóa', 'Bỏ chọn', 'Thao tác khác']) {
+    await expect(bar.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+  }
+  await bar.getByRole('button', { name: 'Thao tác khác' }).click()
+  for (const name of ['Bỏ tag', 'Bỏ tạm ẩn', 'Học lại từ đầu']) {
+    await expect(page.getByRole('menuitem', { name })).toBeInViewport({ ratio: 1 })
+  }
+  await page.keyboard.press('Escape')
   await page.goto('/#/decks')
   await page.getByRole('button', { name: 'Tạo tập mới' }).click()
   await expect(page.getByRole('dialog', { name: 'Tạo tập mới' })).toBeVisible()

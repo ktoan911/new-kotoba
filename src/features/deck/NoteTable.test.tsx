@@ -241,7 +241,8 @@ describe('NoteTable — thao tác hàng loạt', () => {
     })
 
     await user.click(screen.getByRole('checkbox', { name: 'Chọn 勉強' }))
-    await user.click(screen.getByRole('button', { name: 'Bỏ tag' }))
+    await user.click(screen.getByRole('button', { name: 'Thao tác khác' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Bỏ tag' }))
     dialog = screen.getByRole('dialog', { name: 'Bỏ tag khỏi 1 từ' })
     await user.click(within(dialog).getByRole('checkbox', { name: 'bài 1' }))
     await user.click(within(dialog).getByRole('button', { name: 'Bỏ tag' }))
@@ -266,8 +267,36 @@ describe('NoteTable — thao tác hàng loạt', () => {
     expect((await d.cards.toArray()).filter((c) => c.suspended)).toHaveLength(1)
 
     await user.click(screen.getByRole('checkbox', { name: 'Chọn 水' }))
-    await user.click(screen.getByRole('button', { name: 'Bỏ tạm ẩn' }))
+    await user.click(screen.getByRole('button', { name: 'Thao tác khác' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Bỏ tạm ẩn' }))
     await waitFor(async () => expect((await d.cards.toArray()).some((c) => c.suspended)).toBe(false))
+  })
+
+  it('the ⋯ menu of the bulk bar works from the keyboard and skips a disabled item', async () => {
+    const user = userEvent.setup()
+    await seedThree()
+    renderTable()
+    await screen.findByText('水')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn 水' })) // no tags: "Bỏ tag" is disabled
+    const more = screen.getByRole('button', { name: 'Thao tác khác' })
+    more.focus()
+    await user.keyboard('{Enter}')
+    const menu = screen.getByRole('menu', { name: 'Thao tác khác' })
+    expect(within(menu).getByRole('menuitem', { name: 'Bỏ tag' })).toBeDisabled()
+    expect(within(menu).getByRole('menuitem', { name: 'Bỏ tạm ẩn' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(within(menu).getByRole('menuitem', { name: 'Học lại từ đầu' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(within(menu).getByRole('menuitem', { name: 'Bỏ tạm ẩn' })).toHaveFocus()
+    await user.keyboard('{ArrowUp}{Enter}')
+
+    // The item keeps its confirm dialog; closing it returns focus to the ⋯ button.
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Học lại 1 từ từ đầu?' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
   })
 
   it('"Học lại từ đầu" asks first, then resets the cards to New', async () => {
@@ -281,7 +310,8 @@ describe('NoteTable — thao tác hàng loạt', () => {
     await screen.findByText('勉強')
 
     await user.click(screen.getByRole('checkbox', { name: 'Chọn 勉強' }))
-    await user.click(screen.getByRole('button', { name: 'Học lại từ đầu' }))
+    await user.click(screen.getByRole('button', { name: 'Thao tác khác' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Học lại từ đầu' }))
     const dialog = screen.getByRole('dialog', { name: 'Học lại 1 từ từ đầu?' })
     await user.click(within(dialog).getByRole('button', { name: 'Học lại từ đầu' }))
     await waitFor(async () => {
