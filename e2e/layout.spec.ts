@@ -17,7 +17,7 @@ const ROUTES: { path: string; heading: string; loaded: (page: Page) => Locator }
   { path: '/stats', heading: 'Thống kê', loaded: (p) => p.getByRole('heading', { name: 'Lịch học 1 năm' }) },
   { path: '/settings', heading: 'Cài đặt', loaded: (p) => p.getByText('Mọi thay đổi được lưu ngay.') },
   { path: '/about', heading: 'Giới thiệu', loaded: (p) => p.getByRole('table', { name: /Nguồn dữ liệu từ điển/ }) },
-  { path: '/notes/new', heading: 'Thêm từ', loaded: (p) => p.getByRole('button', { name: 'Lưu', exact: true }) },
+  { path: '/notes/new', heading: 'Thêm thẻ', loaded: (p) => p.getByRole('button', { name: 'Lưu', exact: true }) },
   { path: '/flashcards', heading: 'Lật thẻ tự do', loaded: (p) => studyCard(p) },
 ]
 

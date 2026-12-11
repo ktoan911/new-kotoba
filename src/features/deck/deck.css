@@ -541,7 +541,8 @@
 }
 
 /* A deck without subdecks: every row would repeat its name, so phones leave it out. */
-.note-grid[data-one-deck] .note-space .note-cell[data-col='deck'] {
+.note-grid[data-one-deck] .note-space .note-cell[data-col='deck'],
+.note-grid[data-one-deck] .note-head .note-cell[data-col='deck'] {
   display: none;
 }
 
@@ -661,6 +662,10 @@
     display: block;
     max-width: none;
     font-size: var(--fs-sm);
+  }
+
+  .note-grid[data-one-deck] .note-head .note-cell[data-col='deck'] {
+    display: block;
   }
 
   .note-cell[data-col='status'],

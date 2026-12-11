@@ -63,7 +63,7 @@ export default function NoteFormPage() {
   const [params] = useSearchParams()
   const decks = useLiveQuery(loadDeckOptions, [])
   const detail = useLiveQuery(() => (id === undefined ? Promise.resolve(null) : loadDetail(id)), [id])
-  const title = id === undefined ? 'Thêm từ' : 'Sửa từ'
+  const title = id === undefined ? 'Thêm thẻ' : 'Sửa thẻ'
 
   let body
   if (decks === undefined || detail === undefined) {

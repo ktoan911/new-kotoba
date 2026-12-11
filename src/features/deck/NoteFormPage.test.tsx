@@ -49,7 +49,7 @@ describe('NoteFormPage — thêm từ', () => {
     const user = userEvent.setup()
     renderAt('/notes/new?deck=b')
     await screen.findByLabelText('Tập')
-    expect(screen.getByRole('heading', { name: 'Thêm từ' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Thêm thẻ' })).toBeInTheDocument()
     expect(screen.getByLabelText('Tập')).toHaveValue('b')
 
     await user.click(save())
@@ -130,7 +130,7 @@ describe('NoteFormPage — sửa từ', () => {
     })
     renderAt(`/notes/${note.id}`)
     await screen.findByLabelText('Tập')
-    expect(screen.getByRole('heading', { name: 'Sửa từ' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sửa thẻ' })).toBeInTheDocument()
 
     const schedule = screen.getByRole('table', { name: 'Lịch ôn của thẻ' })
     const [row] = within(schedule).getAllByRole('row').slice(1)

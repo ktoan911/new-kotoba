@@ -1,3 +1,5 @@
+> **Lưu ý (2026-12-10):** app đã được thiết kế lại ở giai đoạn 1.5 (thẻ hai mặt kiểu Quizlet, tra Hán tự, bỏ Luyện tập và Tra từ). Chỗ nào mâu thuẫn với tài liệu này thì theo `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`.
+
 # Prompt xây dựng web app Kotoba mỗi ngày (không dùng AI)
 
 > Nguồn: prompt do chủ dự án viết, ngày 9/12/2026. Lưu nguyên văn tại đây làm tài liệu yêu cầu gốc.

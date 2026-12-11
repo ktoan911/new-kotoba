@@ -163,7 +163,7 @@ describe('SettingsPage', () => {
     renderPage()
     await screen.findByRole('spinbutton', { name: 'Từ mới mỗi ngày' })
     expect(screen.queryByText('Kiểu thẻ')).not.toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /^Nhận ra|^Nhớ ra|Hán Việt|Tự phát âm/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /^Nhận ra|^Nhớ ra|Hán Việt|Tự phát âm/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Furigana' })).not.toBeInTheDocument()
   })
 

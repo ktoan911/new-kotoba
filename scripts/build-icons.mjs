@@ -5,6 +5,13 @@
 //     mcr.microsoft.com/playwright:v1.65.2-noble node scripts/build-icons.mjs
 //
 // The output is committed; run it again only after changing icon.svg.
+//
+// The screenshots are uncompressed (pwa-512 ~110 KB). After a rebuild, compress them again (committed files
+// are ~10x smaller, and the service worker precaches them) in a throwaway container, no npm dependency:
+//
+//   docker run --rm -v "$PWD/public:/w" -w /w alpine:3 sh -c 'apk add --no-cache pngquant oxipng &&
+//     for f in icons/*.png splash/*.png; do pngquant --quality=70-95 --strip --force --skip-if-larger --ext .png "$f"; done &&
+//     for f in icons/*.png splash/*.png; do oxipng -o4 --strip safe -q "$f"; done'
 import { readFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
