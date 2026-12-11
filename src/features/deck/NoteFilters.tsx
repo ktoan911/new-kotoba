@@ -1,4 +1,5 @@
 import { STATUS_LABELS, type NoteStatus } from '../../lib/stats'
+import Icon from '../../ui/icons'
 
 /** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). */
 export type StatusFilter = NoteStatus | 'all' | 'leech'
@@ -24,8 +25,9 @@ interface NoteFiltersProps {
 export default function NoteFilters({ query, onQuery, filters, onFilters, tags }: NoteFiltersProps) {
   return (
     <div className="note-filters" role="search">
-      <label className="field note-search">
+      <label className="search-field note-search">
         <span className="visually-hidden">Tìm từ</span>
+        <Icon name="search" />
         <input
           type="search"
           className="input"

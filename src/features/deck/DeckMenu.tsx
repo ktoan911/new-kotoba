@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import Icon, { type IconName } from '../../ui/icons'
 
 export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'import' | 'delete'
 
@@ -9,15 +10,15 @@ interface DeckMenuProps {
   onAction: (action: DeckAction) => void
 }
 
-function items(archived: boolean): [DeckAction, string][] {
+function items(archived: boolean): [DeckAction, string, IconName][] {
   return [
-    ['edit', 'Đổi tên, mô tả, màu'],
-    ['newPerDay', 'Từ mới mỗi ngày'],
-    ['merge', 'Gộp vào…'],
-    ['archive', archived ? 'Bỏ lưu trữ' : 'Lưu trữ'],
-    ['exportTsv', 'Xuất (.tsv)'],
-    ['import', 'Nhập vào tập này'],
-    ['delete', 'Xóa tập'],
+    ['edit', 'Đổi tên, mô tả, màu', 'edit'],
+    ['newPerDay', 'Từ mới mỗi ngày', 'calendar'],
+    ['merge', 'Gộp vào…', 'decks'],
+    ['archive', archived ? 'Bỏ lưu trữ' : 'Lưu trữ', 'storage'],
+    ['exportTsv', 'Xuất (.tsv)', 'download'],
+    ['import', 'Nhập vào tập này', 'upload'],
+    ['delete', 'Xóa tập', 'trash'],
   ]
 }
 
@@ -69,18 +70,18 @@ export default function DeckMenu({ label, archived, onAction }: DeckMenuProps) {
       <button
         ref={buttonRef}
         type="button"
-        className="deck-menu-button"
+        className="icon-btn deck-menu-button"
         aria-label={`Thao tác với tập ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden="true">⋯</span>
+        <Icon name="more" />
       </button>
       {open && (
         <ul ref={menuRef} id={menuId} className="deck-menu-list" role="menu" aria-label={`Tập ${label}`} onKeyDown={onKeyDown}>
-          {items(archived).map(([action, text]) => (
+          {items(archived).map(([action, text, icon]) => (
             <li key={action} role="none">
               <button
                 type="button"
@@ -89,6 +90,7 @@ export default function DeckMenu({ label, archived, onAction }: DeckMenuProps) {
                 className={action === 'delete' ? 'deck-menu-item deck-menu-danger' : 'deck-menu-item'}
                 onClick={() => choose(action)}
               >
+                <Icon name={icon} />
                 {text}
               </button>
             </li>

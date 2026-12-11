@@ -5,6 +5,7 @@ import { addTags, deleteNotes, moveNotes, removeTags, resetProgress, restoreSnap
 import type { Note } from '../../db/types'
 import Button from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
+import Icon from '../../ui/icons'
 import { toast, type ToastOptions } from '../../ui/toast-store'
 import type { DeckOption } from './deckActions'
 
@@ -83,21 +84,32 @@ export default function BulkBar({ selected, decks, deckId, onDone, onClear }: Bu
     <section className="bulk-bar" aria-label="Thao tác với các từ đã chọn">
       <p className="bulk-count">Đã chọn {n} từ</p>
       <div className="bulk-actions">
-        <Button onClick={() => setDialog('addTag')}>Gắn tag</Button>
-        <Button onClick={() => setDialog('removeTag')} disabled={tagsInSelection.length === 0}>
+        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('addTag')}>
+          Gắn tag
+        </Button>
+        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('removeTag')} disabled={tagsInSelection.length === 0}>
           Bỏ tag
         </Button>
-        <Button onClick={() => suspend(true)}>Tạm ẩn</Button>
-        <Button onClick={() => suspend(false)}>Bỏ tạm ẩn</Button>
-        <Button onClick={() => setDialog('reset')}>Học lại từ đầu</Button>
-        <Button onClick={() => setDialog('move')}>Chuyển tập</Button>
-        <Button variant="danger" onClick={() => setDialog('delete')}>
+        <Button variant="ghost" className="btn-sm" onClick={() => suspend(true)}>
+          Tạm ẩn
+        </Button>
+        <Button variant="ghost" className="btn-sm" onClick={() => suspend(false)}>
+          Bỏ tạm ẩn
+        </Button>
+        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('reset')}>
+          Học lại từ đầu
+        </Button>
+        <Button variant="ghost" className="btn-sm" onClick={() => setDialog('move')}>
+          Chuyển tập
+        </Button>
+        <Button variant="danger" className="btn-sm" onClick={() => setDialog('delete')}>
+          <Icon name="trash" />
           Xóa
         </Button>
-        <Button variant="ghost" onClick={onClear}>
-          Bỏ chọn
-        </Button>
       </div>
+      <button type="button" className="icon-btn bulk-clear" aria-label="Bỏ chọn" title="Bỏ chọn" onClick={onClear}>
+        <Icon name="close" />
+      </button>
 
       {dialog === 'addTag' && (
         <AddTagDialog

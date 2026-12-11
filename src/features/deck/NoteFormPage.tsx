@@ -9,13 +9,13 @@ import { noteStatus, STATUS_LABELS } from '../../lib/stats'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import { toast } from '../../ui/toast-store'
-import CardBack from '../study/CardBack'
-import CardFront from '../study/CardFront'
+import { FaceText, Labels } from '../study/CardFront'
 import { parseTags } from './BulkBar'
 import { deckOptions, type DeckOption } from './deckActions'
 import { formatDateTime, formatDecimal } from '../../lib/format'
 import '../study/study.css'
 import './deck.css'
+import Icon from '../../ui/icons'
 
 /** Add and edit a card (spec §5.6): front, back, deck, tags; card preview, schedule and review history. */
 
@@ -180,73 +180,84 @@ function NoteForm({ note, decks, initialDeckId }: NoteFormProps) {
 
   return (
     <div className="note-layout">
-      <form className="form note-form" onSubmit={submit} noValidate>
-        <fieldset className="form-section">
-          <legend>Nội dung</legend>
-          <label className="field">
-            <span className="field-label">Tập</span>
-            <select className="input" value={form.deckId} onChange={(e) => set({ deckId: e.target.value })}>
-              {decks.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.path}
-                </option>
-              ))}
-            </select>
+      <form className="form note-form panel" onSubmit={submit} noValidate>
+        <label className="field">
+          <span className="field-label">Tập</span>
+          <select className="input" value={form.deckId} onChange={(e) => set({ deckId: e.target.value })}>
+            {decks.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.path}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="field">
+          <label className="field-label" htmlFor={fieldId('front')}>
+            Mặt trước
           </label>
-          <div className="field">
-            <label className="field-label" htmlFor={fieldId('front')}>
-              Mặt trước
-            </label>
-            <textarea
-              id={fieldId('front')}
-              className="input input-ja"
-              lang="ja"
-              rows={2}
-              value={form.front}
-              onChange={(e) => set({ front: e.target.value })}
-              {...errorProps('front')}
-            />
-            {fieldError('front')}
-          </div>
-          <div className="field">
-            <label className="field-label" htmlFor={fieldId('back')}>
-              Mặt sau
-            </label>
-            <textarea
-              id={fieldId('back')}
-              className="input"
-              rows={4}
-              value={form.back}
-              onChange={(e) => set({ back: e.target.value })}
-              {...errorProps('back')}
-            />
-            {fieldError('back')}
-          </div>
-          <label className="field">
-            <span className="field-label">Nhãn (ngăn bằng dấu phẩy)</span>
-            <input className="input" value={form.tags} onChange={(e) => set({ tags: e.target.value })} />
+          <textarea
+            id={fieldId('front')}
+            className="input input-ja note-face note-face-front"
+            lang="ja"
+            rows={2}
+            placeholder="学生"
+            value={form.front}
+            onChange={(e) => set({ front: e.target.value })}
+            {...errorProps('front')}
+          />
+          {fieldError('front')}
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor={fieldId('back')}>
+            Mặt sau
           </label>
-        </fieldset>
+          <textarea
+            id={fieldId('back')}
+            className="input note-face"
+            rows={4}
+            placeholder="がくせい · học sinh"
+            value={form.back}
+            onChange={(e) => set({ back: e.target.value })}
+            {...errorProps('back')}
+          />
+          {fieldError('back')}
+        </div>
+        <label className="field">
+          <span className="field-label">Nhãn (ngăn bằng dấu phẩy)</span>
+          <input className="input" value={form.tags} onChange={(e) => set({ tags: e.target.value })} />
+        </label>
 
         <div className="form-actions">
+          <Button onClick={() => leave(note?.deckId ?? form.deckId)}>Hủy</Button>
           <Button variant="primary" type="submit" disabled={busy}>
+            <Icon name="check" />
             Lưu
           </Button>
-          <Button onClick={() => leave(note?.deckId ?? form.deckId)}>Hủy</Button>
         </div>
       </form>
 
       <section className="note-preview" aria-label="Xem trước thẻ">
-        <h2 className="section-title">Xem trước thẻ</h2>
-        {previewNote.front === '' && previewNote.back === '' ? (
-          <p className="field-hint">Nhập mặt trước và mặt sau để xem trước thẻ.</p>
-        ) : (
-          // The card as it looks once flipped: front above the dashed line, back below.
-          <div className="study-card">
-            <CardFront card={previewCard} note={previewNote} face="front" />
-            <CardBack note={previewNote} face="back" />
+        <h2 className="note-preview-title">Xem trước</h2>
+        {/* The two faces side by side, as small flashcards. */}
+        <div className="mini-cards">
+          <div className="mini-card">
+            <span className="mini-card-face">Mặt trước</span>
+            <Labels card={previewCard} note={previewNote} />
+            {previewNote.front === '' ? (
+              <p className="mini-card-empty">Chưa có mặt trước</p>
+            ) : (
+              <FaceText note={previewNote} face="front" />
+            )}
           </div>
-        )}
+          <div className="mini-card">
+            <span className="mini-card-face">Mặt sau</span>
+            {previewNote.back === '' ? (
+              <p className="mini-card-empty">Chưa có mặt sau</p>
+            ) : (
+              <FaceText note={previewNote} face="back" />
+            )}
+          </div>
+        </div>
       </section>
     </div>
   )
@@ -258,7 +269,12 @@ function CardsAndHistory({ cards, logs }: { cards: Card[]; logs: ReviewLog[] }) 
   return (
     <>
       <section className="note-section">
-        <h2 className="section-title">Lịch ôn</h2>
+        <h2 className="section-title">
+          <span className="section-icon">
+            <Icon name="calendar" />
+          </span>
+          Lịch ôn
+        </h2>
         <div className="table-wrap">
           <table className="table" aria-label="Lịch ôn của thẻ">
             <thead>
@@ -286,7 +302,12 @@ function CardsAndHistory({ cards, logs }: { cards: Card[]; logs: ReviewLog[] }) 
         </div>
       </section>
       <section className="note-section">
-        <h2 className="section-title">Lịch sử chấm</h2>
+        <h2 className="section-title">
+          <span className="section-icon">
+            <Icon name="stats" />
+          </span>
+          Lịch sử chấm
+        </h2>
         {newestFirst.length === 0 ? (
           <p className="field-hint">Chưa chấm lần nào.</p>
         ) : (

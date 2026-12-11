@@ -52,7 +52,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 
 const SEARCH_DEBOUNCE_MS = 150
 /** Row heights; the CSS gives rows the same fixed height (one line on wide screens, two on phones). */
-const ROW_HEIGHT_WIDE = 48
+const ROW_HEIGHT_WIDE = 56
 const ROW_HEIGHT_NARROW = 76
 /** On phones a leech row has a third line for the "Hay quên" marker. */
 const LEECH_EXTRA_NARROW = 32
@@ -61,6 +61,14 @@ const ja = new Intl.Collator('ja')
 const vi = new Intl.Collator('vi', { sensitivity: 'base', numeric: true })
 const numberFormat = new Intl.NumberFormat('vi-VN')
 const RANK: Record<NoteStatus, number> = { new: 0, learning: 1, young: 2, mature: 3, suspended: 4 }
+/** Chip colour of each status (base.css `.chip-*`). */
+const STATUS_TONE: Record<NoteStatus, string> = {
+  new: 'chip-primary',
+  learning: 'chip-warning',
+  young: 'chip-info',
+  mature: 'chip-success',
+  suspended: 'chip-muted',
+}
 
 const COMPARE: Record<Sort['key'], (a: Row, b: Row) => number> = {
   created: (a, b) => a.note.createdAt - b.note.createdAt,
@@ -166,17 +174,13 @@ export default function NoteTable({ deckId, deckIds, decks }: NoteTableProps) {
   if (rows.length === 0) {
     return (
       <EmptyState
+        icon="file"
         title="Tập này chưa có từ nào"
-        body={<p>Thêm từng từ, hoặc nhập cả danh sách từ file hay văn bản.</p>}
+        body={<p>Dán cả danh sách từ vào trang Nhập thẻ, hoặc thêm từng thẻ một.</p>}
         actions={
-          <>
-            <Link className="btn btn-secondary" to={`/import?deck=${deckId}`}>
-              Nhập vào tập này
-            </Link>
-            <Link className="btn btn-primary" to={`/notes/new?deck=${deckId}`}>
-              Thêm từ mới
-            </Link>
-          </>
+          <Link className="btn btn-primary" to={`/import?deck=${deckId}`}>
+            Nhập vào tập này
+          </Link>
         }
       />
     )
@@ -197,7 +201,7 @@ export default function NoteTable({ deckId, deckIds, decks }: NoteTableProps) {
     setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
 
   return (
-    <div className="note-table">
+    <div className="note-table" data-selecting={selectedNotes.length > 0 || undefined}>
       <NoteFilters query={query} onQuery={setQuery} filters={filters} onFilters={setFilters} tags={tags} />
       <p className="note-count" aria-live="polite">
         {shown.length === rows.length
@@ -207,7 +211,13 @@ export default function NoteTable({ deckId, deckIds, decks }: NoteTableProps) {
       {selectedNotes.length > 0 && (
         <BulkBar selected={selectedNotes} decks={decks} deckId={deckId} onDone={clear} onClear={clear} />
       )}
-      <div className="note-grid" role="table" aria-label="Các từ trong tập" aria-rowcount={shown.length + 1}>
+      <div
+        className="note-grid"
+        role="table"
+        aria-label="Các từ trong tập"
+        aria-rowcount={shown.length + 1}
+        data-one-deck={deckIds.length === 1 || undefined}
+      >
         <div className="note-row note-head" role="row" aria-rowindex={1}>
           <div className="note-cell note-check" role="columnheader">
             {/* The label fills the 44 px cell, so the whole cell is the tap target. */}
@@ -309,8 +319,8 @@ function VirtualRows({ rows, wide, selected, onToggle }: VirtualRowsProps) {
                 {row.deck}
               </div>
               <div className="note-cell" data-col="status" role="cell">
-                <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>
-                {leech && <span className="status status-leech">Hay quên</span>}
+                <span className={`chip ${STATUS_TONE[status]}`}>{STATUS_LABELS[status]}</span>
+                {leech && <span className="chip chip-danger">Hay quên</span>}
               </div>
               <div className="note-cell" data-col="next" role="cell">
                 <span className="note-cell-label">Ôn tới </span>

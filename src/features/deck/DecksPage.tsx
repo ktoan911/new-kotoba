@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { countDecks, updateDeck, type DeckWithCounts } from '../../db/decks'
@@ -8,6 +8,7 @@ import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { subtreeIds } from '../../lib/decks'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { deckOptions, deckTreeIds, exportDeck } from './deckActions'
 import { DeckFormDialog, DeleteDeckDialog, MergeDeckDialog, NewPerDayDialog } from './DeckDialogs'
@@ -25,6 +26,8 @@ function loadDecks(): Promise<DeckWithCounts[]> {
   )
 }
 
+const numberFormat = new Intl.NumberFormat('vi-VN')
+
 type DialogState =
   | { kind: 'create' }
   | { kind: 'edit' | 'newPerDay' | 'merge' | 'delete'; deck: DeckWithCounts }
@@ -38,6 +41,7 @@ export default function DecksPage() {
   const navigate = useNavigate()
   const decks = useLiveQuery(loadDecks, [])
   const [dialog, setDialog] = useState<DialogState>()
+  const [deckQuery, setDeckQuery] = useState('')
 
   const current = id === undefined ? undefined : decks?.find((x) => x.id === id)
   const options = useMemo(() => (decks ? deckOptions(decks) : []), [decks])
@@ -91,52 +95,95 @@ export default function DecksPage() {
     )
   }
 
-  const createButton = (
-    <Button variant="primary" onClick={() => setDialog({ kind: 'create' })}>
-      Tạo tập mới
-    </Button>
-  )
+  const create = () => setDialog({ kind: 'create' })
+  const deckParam = current ? `?deck=${current.id}` : ''
+  const ids = new Set(decks.map((x) => x.id))
+  // Counts include subdecks, so the roots add up to the whole store.
+  const totalNotes = decks
+    .filter((x) => x.parentId === undefined || !ids.has(x.parentId))
+    .reduce((sum, x) => sum + x.noteCount, 0)
 
   return (
     <div className="page decks-page" data-view={id === undefined ? 'list' : 'table'}>
-      <h1 className="page-title decks-title">Kho từ</h1>
+      <header className="page-head decks-head">
+        <Link to="/decks" className="deck-back">
+          <Icon name="prev" />
+          Các tập
+        </Link>
+        <div className="page-head-text">
+          <h1 className="page-title">Kho từ</h1>
+          {decks.length > 0 && (
+            <p className="page-sub">
+              {numberFormat.format(decks.length)} tập · {numberFormat.format(totalNotes)} từ
+            </p>
+          )}
+        </div>
+        <div className="page-head-actions">
+          <LinkButton variant="primary" className="btn-sm" to={`/import${deckParam}`}>
+            <Icon name="upload" />
+            Nhập thẻ
+          </LinkButton>
+          {decks.length > 0 && (
+            <LinkButton className="btn-sm" to={`/notes/new${deckParam}`}>
+              <Icon name="plus" />
+              Thêm thẻ
+            </LinkButton>
+          )}
+        </div>
+      </header>
       {decks.length === 0 ? (
         <EmptyState
+          icon="decks"
           title="Chưa có tập nào"
-          body={<p>Tạo tập đầu tiên, hoặc nhập danh sách từ có sẵn.</p>}
+          body={<p>Nhập danh sách từ có sẵn (dán văn bản hoặc chọn tệp), hoặc tạo một tập trống rồi thêm từng thẻ.</p>}
           actions={
-            <>
-              <LinkButton to="/import">Nhập từ</LinkButton>
-              {createButton}
-            </>
+            <Button variant="primary" onClick={create}>
+              <Icon name="plus" />
+              Tạo tập mới
+            </Button>
           }
         />
       ) : (
         <div className="decks-layout">
           <aside className="decks-side">
-            <div className="decks-side-head">{createButton}</div>
-            <DeckTree decks={decks} selectedId={id} onStudy={study} onAction={onDeckAction} />
+            <label className="search-field deck-search">
+              <span className="visually-hidden">Tìm tập</span>
+              <Icon name="search" />
+              <input
+                type="search"
+                className="input"
+                placeholder="Tìm tập"
+                value={deckQuery}
+                onChange={(e) => setDeckQuery(e.target.value)}
+              />
+            </label>
+            <DeckTree
+              decks={decks}
+              selectedId={id}
+              query={deckQuery}
+              onStudy={study}
+              onAction={onDeckAction}
+              onCreate={create}
+            />
           </aside>
           <section className="decks-main" aria-label={current ? `Tập ${current.path}` : 'Các từ'}>
-            <Link to="/decks" className="deck-back">
-              <span aria-hidden="true">←</span>Các tập
-            </Link>
             {current ? (
               <>
-                <header className="deck-head">
+                <header className="deck-head" style={current.color ? ({ '--deck-color': current.color } as CSSProperties) : undefined}>
+                  <span className="deck-head-bar" aria-hidden="true" />
                   <div className="deck-head-text">
                     <h2 className="deck-title">{current.name}</h2>
                     {current.path !== current.name && <p className="deck-sub">{current.path}</p>}
                     {current.description && <p className="deck-sub">{current.description}</p>}
                   </div>
-                  <LinkButton variant="primary" to={`/notes/new?deck=${current.id}`}>
-                    Thêm từ
-                  </LinkButton>
                 </header>
                 <NoteTable key={current.id} deckId={current.id} deckIds={treeIds} decks={options} />
               </>
             ) : (
-              <p className="decks-hint">Chọn một tập để xem các từ.</p>
+              <div className="decks-hint">
+                <Icon name="decks" size={40} />
+                <p>Chọn một tập để xem các từ.</p>
+              </div>
             )}
           </section>
         </div>
