@@ -1,10 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Kotoba: こ in one genkō yōshi cell. Plain shapes only (no fonts). -->
-  <rect width="512" height="512" fill="#ffffff"/>
-  <rect x="96" y="96" width="320" height="320" fill="none" stroke="#cf3b26" stroke-width="12"/>
-  <path d="M256 104V408M104 256H408" stroke="#cf3b26" stroke-width="4" stroke-dasharray="14 12" opacity="0.55"/>
-  <g fill="none" stroke="#17181c" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M190 186C228 194 274 192 318 180C304 196 292 206 278 214"/>
-    <path d="M178 290C178 330 206 344 252 344C286 344 314 338 338 330"/>
+  <!-- Kotoba: a white 言 on the brand gradient (tokens.css --gradient-brand), as in the app bar's logo mark.
+       The glyph is drawn as strokes, so it needs no font. scripts/build-icons.mjs builds the PNGs from this file. -->
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c6cff"/>
+      <stop offset="0.55" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#3b30c4"/>
+    </linearGradient>
+  </defs>
+  <rect id="tile" width="512" height="512" rx="116" fill="url(#brand)"/>
+  <g id="glyph" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M238 100L266 124"/>
+    <path d="M140 168H372"/>
+    <path d="M186 222H326"/>
+    <path d="M186 274H326"/>
+    <path d="M188 328V414M188 328H324V414M188 400H324"/>
   </g>
 </svg>
