@@ -1,0 +1,73 @@
+/* Toasts (ui/Toast.tsx). Colours, fonts and sizes come only from tokens.css. */
+
+/* ---------- Toast ---------- */
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.toast-region {
+  position: fixed;
+  z-index: 20;
+  left: calc(var(--space-3) + env(safe-area-inset-left));
+  right: calc(var(--space-3) + env(safe-area-inset-right));
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-3));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  --color-focus: var(--color-toast-action);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: 32rem;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-toast-bg);
+  color: var(--color-toast-text);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+  animation: toast-in var(--dur) var(--ease);
+}
+
+.toast-message {
+  flex: 1;
+  margin: 0;
+  font-weight: 500;
+}
+
+.toast-action {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-toast-action);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.toast-action:hover,
+.toast .icon-btn:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.toast .icon-btn,
+.toast .icon-btn:hover {
+  color: inherit;
+}
+
+@media (min-width: 768px) {
+  .toast-region {
+    bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  }
+}

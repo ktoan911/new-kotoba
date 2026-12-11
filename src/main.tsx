@@ -10,6 +10,10 @@ import { registerServiceWorker } from './pwa/registerSW'
 import { enableWebFonts } from './styles/fonts'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/buttons.css'
+import './styles/nav.css'
+import './styles/dialog.css'
+import './styles/toast.css'
 import './styles/forms.css'
 
 enableWebFonts()

@@ -119,24 +119,6 @@
   --topbar-height: 64px;
   --content-max: 960px;
   --content-wide: 1200px; /* Kho từ: deck column + word table */
-
-  /* ---- Aliases for screens not restyled yet (Task 9 removes them) ---- */
-  --color-primary-bg: var(--color-primary);
-  --color-primary-bg-hover: var(--color-primary-hover);
-  --color-accent-bg: var(--color-accent);
-  --font-ja-display: var(--font-ja);
-  --color-stamp: var(--color-primary);
-  --grade-again-bg: var(--color-unknown);
-  --grade-again-fg: var(--color-on-unknown);
-  --grade-good-bg: var(--color-known);
-  --grade-good-fg: var(--color-on-known);
-  --grade-easy-bg: var(--color-known); /* used as a text colour on the study screen */
-  --color-grid-line: var(--color-border);
-  --color-grid-bg: var(--color-surface-sunken);
-  --color-grid-guide: rgba(79, 70, 229, 0.25);
-  --grid-guides:
-    linear-gradient(to right, transparent 50%, var(--color-grid-guide) 50%, var(--color-grid-guide) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(to bottom, transparent 50%, var(--color-grid-guide) 50%, var(--color-grid-guide) calc(50% + 1px), transparent calc(50% + 1px));
 }
 
 /* Dark palette. Keep this block and the media-query block below identical.
@@ -179,7 +161,6 @@
   --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 16px rgba(0, 0, 0, 0.35), 0 24px 56px rgba(0, 0, 0, 0.5);
   --shadow-primary: 0 6px 18px -6px rgba(139, 140, 255, 0.55);
   --shadow-nav: 0 -1px 0 var(--color-border), 0 -8px 24px rgba(0, 0, 0, 0.35);
-  --grade-easy-bg: #6fd39a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -220,6 +201,5 @@
     --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 16px rgba(0, 0, 0, 0.35), 0 24px 56px rgba(0, 0, 0, 0.5);
     --shadow-primary: 0 6px 18px -6px rgba(139, 140, 255, 0.55);
     --shadow-nav: 0 -1px 0 var(--color-border), 0 -8px 24px rgba(0, 0, 0, 0.35);
-    --grade-easy-bg: #6fd39a;
   }
 }

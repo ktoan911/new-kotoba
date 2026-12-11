@@ -60,6 +60,9 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+/** A token's value, or a literal colour as written. */
+const color = (t: Record<string, string>, nameOrHex: string) => (nameOrHex.startsWith('#') ? nameOrHex : t[nameOrHex])
+
 const THEMES = [
   ['sáng', theme(false)],
   ['tối', theme(true)],
@@ -82,8 +85,16 @@ const FILLS: [string, string][] = [
   ['--color-text', '--color-warning-bg'],
   ['--color-toast-text', '--color-toast-bg'],
   ['--color-toast-action', '--color-toast-bg'],
-  ['--grade-again-fg', '--grade-again-bg'],
-  ['--grade-good-fg', '--grade-good-bg'],
+  // Links and buttons inside banners, helper text on tinted fills.
+  ['--color-link', '--color-info-bg'],
+  ['--color-link', '--color-warning-bg'],
+  ['--color-primary', '--color-info-bg'],
+  ['--color-primary', '--color-warning-bg'],
+  ['--color-text-muted', '--color-info-bg'],
+  ['--color-text-muted', '--color-warning-bg'],
+  ['--color-text-muted', '--color-primary-soft'],
+  // The iOS status bar text is always white.
+  ['#ffffff', '--color-statusbar'],
 ]
 
 describe('tokens.css', () => {
@@ -136,7 +147,7 @@ describe('tokens.css', () => {
         }
       }
       for (const [text, bg] of FILLS) {
-        expect(contrast(t[text], t[bg]), `${name}: ${text} trên ${bg}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(color(t, text), t[bg]), `${name}: ${text} trên ${bg}`).toBeGreaterThanOrEqual(4.5)
       }
     }
   })
