@@ -48,11 +48,11 @@ export function detectFaceSep(text: string): 'tab' | 'dash' | 'comma' {
     ['dash', DASH],
     ['comma', ','],
   ];
-  // A Tab is never typed by accident, so half the lines are enough: the rest are often a back that wrapped
-  // onto the next line. The visible separators need 80%.
+  // A Tab is never typed by accident, and a comma deck (Quizlet) often has many wrapped lines, so half the
+  // lines are enough for those two. " - " needs 80%, and is tried before the comma.
   for (const [name, token] of candidates) {
     const n = lines.filter((l) => l.includes(token)).length;
-    if (n / lines.length >= (name === 'tab' ? 0.5 : 0.8)) return name;
+    if (n / lines.length >= (name === 'dash' ? 0.8 : 0.5)) return name;
   }
   return 'tab';
 }
@@ -190,6 +190,14 @@ function firstSplit(rec: string, token: string): [string, string] {
   return k < 0 ? [rec, ''] : [rec.slice(0, k), rec.slice(k + token.length)];
 }
 
+/** Whether the record holds the face separator at all. */
+function hasFaceSep(rec: string, face: FaceSep): boolean {
+  if (face === 'tab') return rec.includes('\t');
+  if (face === 'comma') return rec.includes(',');
+  const token = face === 'dash' ? DASH : face.custom;
+  return token !== '' && rec.includes(token);
+}
+
 function faces(rec: string, face: FaceSep): [string, string] {
   if (face === 'tab') {
     const cells = tabCells(rec).map(normalizeFace);
@@ -203,12 +211,42 @@ function faces(rec: string, face: FaceSep): [string, string] {
 /** An odd number of `"` (a doubled `""` counts two): a quote was left open. */
 const odd = (s: string): boolean => (s.match(/"/g)?.length ?? 0) % 2 === 1;
 
+/** Kana or kanji (CJK ideographs, compatibility ideographs, half-width katakana). */
+const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/;
+/** A label or an explanation ("こと: …", "VD: …", "量る → …"), not a term. */
+const NOT_A_TERM = /[:：→]/;
+
+interface Row extends RawCard {
+  /** The record holds the face separator. */
+  sep: boolean;
+  text: string;
+}
+
+/**
+ * With a comma between the faces, a term may itself hold a comma after a short code ("Vnai, Vru + ように言う,…"):
+ * when the part before the first comma is one short word, split at the first later comma whose left side is a term.
+ */
+function commaTermSplit(text: string): [string, string] | undefined {
+  const first = text.indexOf(',');
+  if (first < 0 || !/^\s*\S{1,6}$/.test(text.slice(0, first))) return undefined;
+  for (let k = text.indexOf(',', first + 1); k >= 0; k = text.indexOf(',', k + 1)) {
+    const front = normalizeFace(text.slice(0, k));
+    const back = normalizeFace(text.slice(k + 1));
+    if (looksLikeTerm(front) && back !== '') return [front, back];
+  }
+  return undefined;
+}
+
+function looksLikeTerm(front: string): boolean {
+  return JAPANESE.test(front) && !NOT_A_TERM.test(front);
+}
+
 export function splitCards(
   text: string,
   opts: { face: FaceSep; card: CardSep; swap: boolean },
 ): RawCard[] {
   const { body: clean, skipped } = skipHeader(prepare(text));
-  const out: RawCard[] = [];
+  const rows: Row[] = [];
   const quotes = opts.face === 'tab' || opts.face === 'comma';
   // Records come in order, so lines are counted once across the text, not from its start for each record.
   let line = 1 + skipped;
@@ -222,19 +260,38 @@ export function splitCards(
       counted = i + 1;
     }
     const [a, b] = faces(rec.text, opts.face);
-    const front = normalizeFace(a);
-    const back = normalizeFace(b);
-    // A card with a missing face is the rest of the card above's back (a definition that wrapped onto the
-    // next line), joined with a newline. Only a card with nothing above stays "Thiếu mặt". A card an unclosed
-    // quote ran on is kept apart so that warning still points at it.
+    rows.push({ line, source, front: normalizeFace(a), back: normalizeFace(b), sep: hasFaceSep(rec.text, opts.face), text: rec.text });
+  }
+
+  // In a Japanese deck (most full cards have kana or kanji on the left), a line whose left side is not a
+  // Japanese term is a wrapped line of the card above: "Xin lỗi, tôi lạc đường." or "こと: dùng cho …".
+  const full = rows.filter((r) => r.front !== '' && r.back !== '');
+  const japaneseDeck = full.length > 0 && full.filter((r) => JAPANESE.test(r.front)).length / full.length >= 0.6;
+
+  const out: RawCard[] = [];
+  for (const r of rows) {
     const prev = out[out.length - 1];
-    if (prev && (front === '' || back === '') && !(quotes && odd(source))) {
-      const rest = front || back;
+    const unclosed = quotes && odd(r.source);
+    // A card with a missing face is the rest of the card above's back (a definition that wrapped onto the
+    // next line), joined with a newline. A line typed with the separator but nothing after it ("見つめる,")
+    // is a card of its own still waiting for its back. A card an unclosed quote ran on is kept apart so
+    // that warning still points at it.
+    const wrapped = !r.sep || (r.front === '' && r.back !== '');
+    let notTerm = japaneseDeck && r.sep && r.front !== '' && !looksLikeTerm(r.front);
+    if (notTerm && opts.face === 'comma') {
+      const split = commaTermSplit(r.text);
+      if (split) {
+        [r.front, r.back] = split;
+        notTerm = false;
+      }
+    }
+    if (prev && !unclosed && (wrapped || notTerm)) {
+      const rest = notTerm ? normalizeFace(r.source) : r.front || r.back;
       prev.back = prev.back === '' ? rest : `${prev.back}\n${rest}`;
-      prev.source = `${prev.source}\n${source}`;
+      prev.source = `${prev.source}\n${r.source}`;
       continue;
     }
-    out.push({ line, source, front, back });
+    out.push({ line: r.line, source: r.source, front: r.front, back: r.back });
   }
   return opts.swap ? out.map((c) => ({ ...c, front: c.back, back: c.front })) : out;
 }

@@ -107,9 +107,10 @@ docs/                yêu cầu gốc, thiết kế giai đoạn 1 và 1.5 (docs
 
 Vào **Kho từ → Nhập thẻ** (hoặc `#/import`): dán văn bản, hoặc chọn/kéo thả tệp `.txt`, `.csv`, `.tsv` (UTF-8), hoặc bấm **Dùng bộ mẫu N5** (15 thẻ, vào tập "Mẫu N5"). Mỗi thẻ có hai mặt, app **không** tách kanji, cách đọc hay Hán Việt: mặt trước và mặt sau là chữ tự do.
 
-- **Giữa mặt trước và mặt sau**: Tab, dấu phẩy, gạch ngang ` - ` (có dấu cách hai bên) hoặc dấu tùy chỉnh. App tự đoán (Tab khi có trong ít nhất một nửa số dòng; ` - ` hoặc `,` khi có trong ít nhất 80% dòng) cho tới khi bạn chọn; không đoán được thì dùng Tab.
+- **Giữa mặt trước và mặt sau**: Tab, dấu phẩy, gạch ngang ` - ` (có dấu cách hai bên) hoặc dấu tùy chỉnh. App tự đoán (Tab khi có trong ít nhất một nửa số dòng; rồi ` - ` khi có trong ít nhất 80% dòng; rồi `,` khi có trong ít nhất một nửa số dòng) cho tới khi bạn chọn; không đoán được thì dùng Tab.
 - **Giữa các thẻ**: xuống dòng, chấm phẩy hoặc dấu tùy chỉnh.
-- **Thẻ thiếu mặt nối vào thẻ trên**: một thẻ thiếu mặt (dòng không có dấu ngăn, hoặc có dấu ngăn mà một mặt trống) là phần tiếp của mặt sau thẻ ngay trên nó, nối bằng xuống dòng. Ví dụ `用意<Tab>ようい「DỤNG Ý」` rồi dòng `Sẵn sàng` cho một thẻ có mặt sau hai dòng. Chỉ thẻ đầu tiên (không có thẻ nào ở trên) mới hiện "Thiếu mặt".
+- **Dòng nối tiếp**: dòng không có dấu ngăn mặt (hoặc mặt trước trống) là phần tiếp của mặt sau thẻ ngay trên, nối bằng xuống dòng. Ví dụ `用意<Tab>ようい「DỤNG Ý」` rồi dòng `Sẵn sàng` cho một thẻ có mặt sau hai dòng. Dòng có dấu ngăn mà mặt sau trống (`見つめる,`) là một thẻ riêng, hiện "Thiếu mặt".
+- **Tập tiếng Nhật (Quizlet xuất bằng dấu phẩy)**: khi đa số thẻ có kana/kanji ở mặt trước, dòng nào mà phần trước dấu ngăn không phải từ tiếng Nhật (`Xin lỗi, tôi lạc đường.`) hoặc là một nhãn giải thích (`こと: …`, `量る → …`) cũng là phần tiếp của thẻ trên. Mặt trước được chứa dấu phẩy sau một mã ngắn (`Vnai, Vru + ように言う,…`). Tập không có chữ Nhật ở mặt trước thì tách như thường.
 - **Đổi mặt trước/sau** khi văn bản ghi nghĩa trước, chữ Nhật sau.
 - Ô trong ngoặc kép kiểu RFC 4180 (`"…"`, `""` là một dấu ngoặc) giữ được Tab, xuống dòng và dấu ngăn bên trong, như tệp Quizlet, Anki hay bảng tính xuất ra.
 

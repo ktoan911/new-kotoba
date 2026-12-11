@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import quizletComma from './fixtures/quizlet-comma.txt?raw';
 import { detectFaceSep, normalizeFace, splitCards, unclosedQuoteLine } from './split';
 
 const tab = { face: 'tab', card: 'newline', swap: false } as const;
@@ -193,12 +194,15 @@ describe('splitCards: a line without the face separator continues the card above
   it('a first line without a separator stays a missing-face card', () => {
     expect(fb(splitCards('lẻ loi\n猫\tねこ', tab))).toEqual([['lẻ loi', ''], ['猫', 'ねこ']]);
   });
-  it('every card with a missing face joins the card above, even one that had no back', () => {
+  it('a line without a separator joins the card above, even one that had no back', () => {
     expect(fb(splitCards('a\nb\nc', tab))).toEqual([['a', 'b\nc']]);
     expect(fb(splitCards('猫\t\nねこ', tab))).toEqual([['猫', 'ねこ']]);
   });
-  it('a card with an empty face (Tab present) also joins the card above', () => {
-    expect(fb(splitCards('猫\tねこ\n金\t\n\tcon mèo', tab))).toEqual([['猫', 'ねこ\n金\ncon mèo']]);
+  it('a line typed with the separator but no back ("見つめる,") is a card of its own', () => {
+    expect(fb(splitCards('猫\tねこ\n金\t\n犬\tいぬ', tab))).toEqual([['猫', 'ねこ'], ['金', ''], ['犬', 'いぬ']]);
+  });
+  it('a line with an empty front joins the card above', () => {
+    expect(fb(splitCards('猫\tねこ\n\tcon mèo', tab))).toEqual([['猫', 'ねこ\ncon mèo']]);
   });
   it('a card an unclosed quote ran on is not joined', () => {
     expect(splitCards('猫\tねこ\n"犬\nいぬ', tab)).toHaveLength(2);
@@ -216,10 +220,76 @@ describe('splitCards: a line without the face separator continues the card above
 });
 
 describe('detectFaceSep with continuation lines', () => {
+  it('picks comma when half the lines have one (the rest are wrapped lines)', () => {
+    expect(detectFaceSep('用意,ようい\nSẵn sàng\n恵む,めぐむ\nCứu trợ')).toBe('comma');
+  });
   it('picks tab when half the lines have one, even if every line has a comma', () => {
     expect(detectFaceSep('用意\tようい, x\nSẵn sàng, y\n恵む\tめぐむ, z\nCứu trợ, ban cho')).toBe('tab');
   });
   it('below half, tab is not picked over a separator on 80% of lines', () => {
     expect(detectFaceSep('a\tb, c\nd, e\nf, g\nh, i\nj, k')).toBe('comma');
+  });
+});
+
+describe('splitCards: Japanese decks exported with a comma between the faces (Quizlet)', () => {
+  const comma = { face: 'comma', card: 'newline', swap: false } as const;
+  it('a line whose left side is not a Japanese term is the rest of the card above', () => {
+    const text = ['迷い,まよい', 'すみません。駅に迷いました。', 'Xin lỗi, tôi lạc đường đến nhà ga.', '成績,せいせき'].join('\n');
+    expect(fb(splitCards(text, comma))).toEqual([
+      ['迷い', 'まよい\nすみません。駅に迷いました。\nXin lỗi, tôi lạc đường đến nhà ga.'],
+      ['成績', 'せいせき'],
+    ]);
+  });
+  it('a label line ("こと: …", "量る → …") is the rest of the card above', () => {
+    const text = ['の / こと,の: dùng cho hành động cụ thể', 'こと: dùng cho khái niệm, quy tắc', '句点,くてん'].join('\n');
+    expect(fb(splitCards(text, comma))).toEqual([
+      ['の / こと', 'の: dùng cho hành động cụ thể\nこと: dùng cho khái niệm, quy tắc'],
+      ['句点', 'くてん'],
+    ]);
+  });
+  it('a term may hold a comma after a short code', () => {
+    expect(fb(splitCards('猫,ねこ\n犬,いぬ\nVnai, Vru + ように言う,Đây là mệnh lệnh gián tiếp', comma))).toEqual([
+      ['猫', 'ねこ'],
+      ['犬', 'いぬ'],
+      ['Vnai, Vru + ように言う', 'Đây là mệnh lệnh gián tiếp'],
+    ]);
+  });
+  it('a deck with no Japanese on the left is split at every comma line as before', () => {
+    expect(fb(splitCards('cat,con mèo\nXin lỗi, tôi lạc đường', comma))).toEqual([
+      ['cat', 'con mèo'],
+      ['Xin lỗi', 'tôi lạc đường'],
+    ]);
+  });
+  it('the Japanese check reads the left column before swapping', () => {
+    expect(fb(splitCards('猫,con mèo\n犬,con chó\nXin lỗi, tôi lạc đường', { ...comma, swap: true }))).toEqual([
+      ['con mèo', '猫'],
+      ['con chó\nXin lỗi, tôi lạc đường', '犬'],
+    ]);
+  });
+
+  describe('a real 2,668-line export', () => {
+    const text = quizletComma;
+    const cards = splitCards(text, comma);
+    const card = (front: string) => cards.find((c) => c.front === front);
+    it('splits into 1,655 cards; 6 typed with no back are "Thiếu mặt"', () => {
+      expect(detectFaceSep(text)).toBe('comma');
+      expect(cards).toHaveLength(1655);
+      expect(cards.filter((c) => c.back === '').map((c) => c.front)).toEqual([
+        '見つめる',
+        '晴れた空',
+        'từ thể hiện cảm xúc + ことに',
+        'そのうち',
+        '絵 -> 点',
+        'せったいに + ない',
+      ]);
+    });
+    it('keeps wrapped lines, example sentences and labels on the card they belong to', () => {
+      expect(card('用意')?.back).toBe('ようい「DỤNG Ý」\nSẵn sàng');
+      expect(card('強盗')?.back).toBe('ごうとう「CƯỜNG ĐẠO」\năn cướp\n盗む (ぬすむ): đánh cắp');
+      expect(card('迷い')?.back).toContain('Xin lỗi, tôi lạc đường đến nhà ga.');
+      expect(card('の / こと')?.back).toContain('こと: dùng cho khái niệm, quy tắc, tính chất chung, khả năng');
+      expect(card('Vnai, Vru + ように言う/頼む/お願い')?.back).toMatch(/^Đây là 1 kiểu mệnh lệnh gián tiếp/);
+      expect(cards.at(-1)).toMatchObject({ line: 2668, front: '粗末' });
+    });
   });
 });
