@@ -3,6 +3,7 @@ import { wipeAll } from '../../db/backup'
 import { getDb } from '../../db/db'
 import Button from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 
 /** The word to type, in NFC (precomposed Ó); the input is NFC-normalized too, so a combining accent matches. */
@@ -45,6 +46,7 @@ export default function DangerZone() {
       </p>
       <div className="settings-actions">
         <Button variant="danger" onClick={() => setOpen(true)}>
+          <Icon name="trash" />
           Xóa toàn bộ dữ liệu
         </Button>
       </div>

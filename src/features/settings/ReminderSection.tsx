@@ -4,6 +4,7 @@ import { downloadText } from '../../lib/download'
 import { buildReminderIcs, reminderStartDate } from '../../lib/ics'
 import { newId } from '../../lib/ids'
 import Button from '../../ui/Button'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { saveSetting, useDraftField, type Parsed } from './SettingFields'
 
@@ -99,20 +100,23 @@ export default function ReminderSection({ reminderTime, notificationsEnabled }: 
           </p>
         )}
       </div>
-      <p>
+      <p className="field-hint">
         File .ics tạo một sự kiện lặp lại mỗi ngày, có báo thức, để thêm vào Lịch Google, Lịch iPhone hoặc Outlook.
         Đây là cách nhắc chắc chắn nhất, kể cả khi không mở app.
       </p>
       <div className="settings-actions">
-        <Button onClick={downloadIcs}>Tải file nhắc học (.ics)</Button>
+        <Button onClick={downloadIcs}>
+          <Icon name="calendar" />
+          Tải file nhắc học (.ics)
+        </Button>
       </div>
 
       <h3 className="settings-subheading">Thông báo trên máy</h3>
-      <p>
+      <p className="field-hint">
         Trình duyệt chỉ báo khi app đang mở (app đã cài vào màn hình chính, đã qua giờ nhắc mà còn thẻ); không có
         thông báo khi app đóng. Muốn được nhắc đều đặn, hãy dùng file .ics ở trên.
       </p>
-      <p>
+      <p className="field-hint">
         Trên iPhone, thông báo chỉ hoạt động sau khi đã thêm Kotoba vào Màn hình chính (Safari → Chia sẻ → Thêm vào
         Màn hình chính), với iOS 16.4 trở lên.
       </p>

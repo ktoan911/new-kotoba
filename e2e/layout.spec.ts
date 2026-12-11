@@ -18,6 +18,7 @@ const ROUTES: { path: string; heading: string; loaded: (page: Page) => Locator }
   { path: '/settings', heading: 'Cài đặt', loaded: (p) => p.getByText('Mọi thay đổi được lưu ngay.') },
   { path: '/about', heading: 'Giới thiệu', loaded: (p) => p.getByRole('table', { name: /Nguồn dữ liệu từ điển/ }) },
   { path: '/notes/new', heading: 'Thêm từ', loaded: (p) => p.getByRole('button', { name: 'Lưu', exact: true }) },
+  { path: '/flashcards', heading: 'Lật thẻ tự do', loaded: (p) => studyCard(p) },
 ]
 
 async function expectNoHorizontalOverflow(page: Page, where: string) {
@@ -37,6 +38,24 @@ test('360×740: không route nào tràn ngang khi có dữ liệu mẫu', async 
     await expect(loaded(page)).toBeVisible()
     await expectNoHorizontalOverflow(page, path)
   }
+
+  // The importer with a preview, including a long unbroken line.
+  await page.goto('/#/import')
+  await page.getByLabel('Dán văn bản hoặc nội dung file').fill(`猫\tねこ · con mèo\n${'長'.repeat(80)}\t${'a'.repeat(120)}`)
+  await expect(page.getByRole('list', { name: 'Số thẻ theo trạng thái' })).toContainText('Mới: 2')
+  await expectNoHorizontalOverflow(page, '/import (xem trước)')
+
+  // A deck's word table with two words selected (the floating bulk bar), and a deck dialog.
+  await page.goto('/#/decks')
+  await page.getByRole('link', { name: /^Mẫu N5/ }).click()
+  await page.getByRole('checkbox', { name: /^Chọn / }).first().check()
+  await expect(page.getByRole('region', { name: 'Thao tác với các từ đã chọn' })).toBeVisible()
+  await expectNoHorizontalOverflow(page, '/decks/:id (đã chọn)')
+  await page.goto('/#/decks')
+  await page.getByRole('button', { name: 'Tạo tập mới' }).click()
+  await expect(page.getByRole('dialog', { name: 'Tạo tập mới' })).toBeVisible()
+  await expectNoHorizontalOverflow(page, '/decks (hộp thoại)')
+  await page.keyboard.press('Escape')
 
   // The deck's word table, and a flipped card with the two grade buttons.
   await page.goto('/#/decks')

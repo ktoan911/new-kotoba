@@ -9,6 +9,7 @@ import Banner from '../../ui/Banner'
 import { LinkButton } from '../../ui/Button'
 import { BarChart, HBarChart, Heatmap } from '../../ui/Chart'
 import EmptyState from '../../ui/EmptyState'
+import Icon, { type IconName } from '../../ui/icons'
 import './stats.css'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
@@ -54,9 +55,18 @@ function deriveView(s: StatsData) {
   }
 }
 
-function Tile({ label, value, unit, note }: { label: string; value: ReactNode; unit?: string; note?: string }) {
+interface TileProps {
+  label: string
+  value: ReactNode
+  unit?: string
+  note?: string
+  /** The first tile (the current streak) stands out on the brand gradient. */
+  hero?: boolean
+}
+
+function Tile({ label, value, unit, note, hero }: TileProps) {
   return (
-    <div className="stat-tile">
+    <div className={hero ? 'stat-tile stat-tile-hero' : 'stat-tile'}>
       <dt className="stat-label">{label}</dt>
       <dd className="stat-value">
         {value}
@@ -67,10 +77,15 @@ function Tile({ label, value, unit, note }: { label: string; value: ReactNode; u
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
   return (
-    <section className="stats-section">
-      <h2 className="stats-heading">{title}</h2>
+    <section className="stats-section panel">
+      <h2 className="section-title">
+        <span className="section-icon">
+          <Icon name={icon} />
+        </span>
+        {title}
+      </h2>
       {children}
     </section>
   )
@@ -96,6 +111,7 @@ export default function StatsPage() {
       <div className="page">
         <h1 className="page-title">Thống kê</h1>
         <EmptyState
+          icon="stats"
           title="Chưa có số liệu"
           body={
             <p>
@@ -117,7 +133,12 @@ export default function StatsPage() {
 
   return (
     <div className="page stats-page">
-      <h1 className="page-title">Thống kê</h1>
+      <header className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">Thống kê</h1>
+          <p className="page-sub">Tiến độ học, lịch ôn sắp tới và những từ hay quên.</p>
+        </div>
+      </header>
 
       {view.overload && (
         <Banner tone="warning" actions={<LinkButton to="/settings">Cài đặt</LinkButton>}>
@@ -127,6 +148,7 @@ export default function StatsPage() {
 
       <dl className="stat-tiles">
         <Tile
+          hero
           label="Chuỗi hiện tại"
           value={num(stats.streak.current)}
           unit="ngày"
@@ -148,7 +170,7 @@ export default function StatsPage() {
       </dl>
 
       <div className="stats-grid">
-        <Section title="Dự báo 30 ngày tới">
+        <Section title="Dự báo 30 ngày tới" icon="calendar">
           <BarChart
             values={stats.forecast30}
             label={view.forecastLabel}
@@ -157,7 +179,7 @@ export default function StatsPage() {
           />
         </Section>
 
-        <Section title="Từ mới theo tuần">
+        <Section title="Từ mới theo tuần" icon="plus">
           <BarChart
             values={stats.newPerWeek}
             label={view.newWeeksLabel}
@@ -167,16 +189,16 @@ export default function StatsPage() {
         </Section>
       </div>
 
-      <Section title="Lịch học 1 năm">
+      <Section title="Lịch học 1 năm" icon="study">
         <Heatmap days={view.heatDays} label={view.heatLabel} dayTitle={(k, n) => `${keyDate(k)}: ${n} lượt`} />
       </Section>
 
       <div className="stats-grid">
-        <Section title="Phân bố trạng thái">
+        <Section title="Phân bố trạng thái" icon="stats">
           <HBarChart rows={view.distribution} label={view.distributionLabel} />
         </Section>
 
-        <Section title="20 từ hay quên nhất">
+        <Section title="20 từ hay quên nhất" icon="alert">
           {stats.topLapses.length === 0 ? (
             <p className="stats-none">Chưa có từ nào bị quên.</p>
           ) : (
@@ -188,7 +210,7 @@ export default function StatsPage() {
                       {note.front}
                     </span>
                     <span className="lapse-meaning">{note.back}</span>
-                    <span className="lapse-count">{lapses} lần quên</span>
+                    <span className="chip chip-danger lapse-count">{lapses} lần quên</span>
                   </Link>
                 </li>
               ))}

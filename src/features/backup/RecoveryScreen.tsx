@@ -3,6 +3,7 @@ import { backupFileName, exportBackup, restoreBackup, validateBackup, wipeAll, t
 import { getDb } from '../../db/db'
 import { downloadText } from '../../lib/download'
 import Button from '../../ui/Button'
+import Icon from '../../ui/icons'
 
 const CONFIRM_WORD = 'XÓA'
 
@@ -68,7 +69,10 @@ export default function RecoveryScreen() {
 
   return (
     <div className="error-state" role="alert">
-      <p>Đã có lỗi xảy ra. Hãy tải lại trang.</p>
+      <div className="empty-state-mark error-state-mark">
+        <Icon name="alert" />
+      </div>
+      <p className="error-state-title">Đã có lỗi xảy ra. Hãy tải lại trang.</p>
       <div className="empty-state-actions">
         <Button variant="primary" onClick={() => window.location.reload()}>
           Tải lại

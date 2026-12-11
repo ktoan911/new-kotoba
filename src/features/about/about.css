@@ -1,0 +1,42 @@
+/* Giới thiệu. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.about-page {
+  max-width: 52rem;
+}
+
+.about-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.about-hero p:last-child {
+  margin: 0;
+}
+
+/* The logo mark, as in the app bar. */
+.about-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1.125rem;
+  background: var(--gradient-brand);
+  box-shadow: var(--shadow-primary);
+  color: var(--color-on-brand);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.about-name {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.about-heading {
+  margin-top: var(--space-6);
+}

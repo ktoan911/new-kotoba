@@ -1,3 +1,6 @@
+import Icon, { type IconName } from '../../ui/icons'
+import './about.css'
+
 interface Source {
   name: string
   url: string
@@ -89,16 +92,38 @@ const FONTS: [name: string, usedFor: string][] = [
   ['Noto Sans JP', 'Chữ Nhật'],
 ]
 
+/** A section heading with its icon tile (base.css `.section-title`). */
+function Heading({ id, icon, children }: { id: string; icon: IconName; children: string }) {
+  return (
+    <h2 id={id} className="section-title about-heading">
+      <span className="section-icon">
+        <Icon name={icon} />
+      </span>
+      {children}
+    </h2>
+  )
+}
+
 export default function AboutPage() {
   return (
-    <div className="page prose">
+    <div className="page prose about-page">
       <h1 className="page-title">Giới thiệu</h1>
-      <p>
-        Kotoba mỗi ngày giúp người Việt học từ vựng tiếng Nhật theo lặp lại ngắt quãng (FSRS). Ứng dụng chạy hoàn toàn
-        trong trình duyệt: không dùng AI, không có máy chủ, dữ liệu học nằm trên máy của bạn.
-      </p>
+      <section className="about-hero panel">
+        <span className="about-mark" lang="ja" aria-hidden="true">
+          言
+        </span>
+        <div>
+          <p className="about-name">Kotoba mỗi ngày</p>
+          <p>
+            Kotoba mỗi ngày giúp người Việt học từ vựng tiếng Nhật theo lặp lại ngắt quãng (FSRS). Ứng dụng chạy hoàn
+            toàn trong trình duyệt: không dùng AI, không có máy chủ, dữ liệu học nằm trên máy của bạn.
+          </p>
+        </div>
+      </section>
 
-      <h2 id="about-kanji">Dữ liệu Hán tự</h2>
+      <Heading id="about-kanji" icon="kanji">
+        Dữ liệu Hán tự
+      </Heading>
       <p>
         Dữ liệu Hán tự:{' '}
         <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project" target="_blank" rel="noreferrer">
@@ -117,7 +142,9 @@ export default function AboutPage() {
         ).
       </p>
 
-      <h2 id="about-sources">Nguồn dữ liệu từ điển</h2>
+      <Heading id="about-sources" icon="decks">
+        Nguồn dữ liệu từ điển
+      </Heading>
       <p>
         Các bộ dữ liệu mở dưới đây sẽ dùng từ giai đoạn 2 (từ điển offline, thứ tự nét, câu ví dụ). Bản hiện tại chỉ có
         dữ liệu Hán tự KANJIDIC2 ở trên. Dữ liệu CC BY-SA khi đã biến đổi vẫn giữ giấy phép CC BY-SA.
@@ -148,7 +175,9 @@ export default function AboutPage() {
         </table>
       </div>
 
-      <h2 id="about-libraries">Thư viện</h2>
+      <Heading id="about-libraries" icon="file">
+        Thư viện
+      </Heading>
       <div className="table-wrap">
         <table className="table" aria-labelledby="about-libraries">
           <thead>
@@ -170,7 +199,9 @@ export default function AboutPage() {
         </table>
       </div>
 
-      <h2 id="about-fonts">Phông chữ</h2>
+      <Heading id="about-fonts" icon="palette">
+        Phông chữ
+      </Heading>
       <div className="table-wrap">
         <table className="table" aria-labelledby="about-fonts">
           <thead>

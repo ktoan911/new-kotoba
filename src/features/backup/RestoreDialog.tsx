@@ -85,12 +85,14 @@ export default function RestoreDialog({ text, onClose, onRestored }: RestoreDial
       }
     >
       <p>File sao lưu lúc {formatDateTime(file.exportedAt)} gồm:</p>
-      <ul>
+      <ul className="restore-counts">
         {counts.map((c) => (
-          <li key={c}>{c}</li>
+          <li key={c} className="chip chip-primary">
+            {c}
+          </li>
         ))}
       </ul>
-      <p>
+      <p className="restore-warning">
         <strong>Khôi phục sẽ thay toàn bộ dữ liệu hiện tại</strong> (tập, từ, tiến độ học và cài đặt) bằng nội dung
         file này. Không hoàn tác được.
       </p>

@@ -6,6 +6,7 @@ import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { downloadText } from '../../lib/download'
 import { formatDateTime } from '../../lib/format'
 import Button from '../../ui/Button'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import RestoreDialog from '../backup/RestoreDialog'
 
@@ -44,7 +45,7 @@ export default function BackupSection() {
 
   return (
     <>
-      <p>File sao lưu chứa mọi tập, từ, tiến độ học, cài đặt và câu chuyện chữ Hán. Hãy cất nó ở nơi an toàn.</p>
+      <p className="field-hint">File sao lưu chứa mọi tập, từ, tiến độ học, cài đặt và câu chuyện chữ Hán. Hãy cất nó ở nơi an toàn.</p>
       {lastBackupAt !== undefined && (
         <p className="settings-status">
           {lastBackupAt === null ? 'Chưa sao lưu' : `Lần sao lưu gần nhất: ${formatDateTime(lastBackupAt)}`}
@@ -52,9 +53,11 @@ export default function BackupSection() {
       )}
       <div className="settings-actions">
         <Button variant="primary" onClick={backup} disabled={busy}>
+          <Icon name="download" />
           Sao lưu
         </Button>
         <label className="btn btn-secondary file-pick">
+          <Icon name="upload" />
           Khôi phục từ file…
           <input className="visually-hidden" type="file" accept=".json,application/json" onChange={pickFile} />
         </label>

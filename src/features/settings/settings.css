@@ -1,45 +1,51 @@
-/* Cài đặt. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+/* Cài đặt: one card per group, switches for on/off, the danger zone set apart. Colours, fonts and sizes
+   come only from tokens.css; mobile first (360 px). */
 
 .settings-page {
   max-width: 44rem;
 }
 
-.settings-intro {
-  color: var(--color-text-muted);
-}
-
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
-.settings-section > p,
-.settings-section .settings-subheading {
+.settings-section p {
   margin: 0;
 }
 
 .settings-heading {
   margin: 0;
-  font-size: var(--fs-lg);
 }
 
 .settings-subheading {
-  margin-top: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
   font-size: var(--fs-md);
 }
 
-.settings-danger {
-  border-color: var(--color-danger);
+/* Number fields side by side from 480 px. */
+.settings-grid {
+  display: grid;
+  gap: var(--space-4) var(--space-4);
 }
 
-.settings-danger .settings-heading {
-  color: var(--color-danger);
+.settings-grid .input-short {
+  max-width: none;
+}
+
+/* Switch rows: a hairline between neighbours. */
+.settings-section .switch-row + .switch-row {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
 }
 
 .settings-label-row {
@@ -50,6 +56,11 @@
 }
 
 .settings-value {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  font-size: var(--fs-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -63,6 +74,10 @@
 }
 
 .settings-status {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -72,14 +87,93 @@
   gap: var(--space-3);
 }
 
-.settings-section .choices {
-  margin: 0;
-}
-
-.settings-section .choices > legend {
-  margin-bottom: var(--space-1);
-}
-
 .settings-section > .btn {
   align-self: flex-start;
+}
+
+/* ---------- Rows that open another screen ---------- */
+
+.settings-links {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.settings-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.settings-link + .settings-link {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-link:hover {
+  background: var(--color-surface-sunken);
+}
+
+.settings-link:focus-visible {
+  outline-offset: -3px;
+}
+
+.settings-link-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-link-title {
+  font-weight: 700;
+}
+
+.settings-link-hint {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.settings-link-chevron {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Danger zone: further down, red edge, tinted ---------- */
+
+.settings-danger {
+  margin-top: var(--space-6);
+  border-color: color-mix(in srgb, var(--color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--color-unknown) 5%, var(--color-surface));
+  box-shadow: none;
+}
+
+.settings-danger .settings-heading {
+  color: var(--color-danger);
+}
+
+.settings-danger .section-icon {
+  background: var(--color-danger-bg);
+  color: var(--color-on-danger);
+}
+
+@media (min-width: 480px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 768px) {
+  .settings-section {
+    padding: var(--space-5);
+  }
 }

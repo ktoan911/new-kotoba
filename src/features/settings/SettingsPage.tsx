@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { Settings } from '../../db/types'
 import { useSettings } from '../../hooks/useLiveQuery'
-import Button, { LinkButton } from '../../ui/Button'
+import Button from '../../ui/Button'
+import Icon, { type IconName } from '../../ui/icons'
 import BackupSection from './BackupSection'
 import DangerZone from './DangerZone'
 import ReminderSection from './ReminderSection'
@@ -16,28 +18,76 @@ const THEMES: { value: Settings['theme']; label: string }[] = [
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 
-function Section({ title, danger, children }: { title: string; danger?: boolean; children: ReactNode }) {
+interface SectionProps {
+  title: string
+  icon: IconName
+  danger?: boolean
+  children: ReactNode
+}
+
+/** A settings group: a card with an icon, a title and the group's fields. */
+function Section({ title, icon, danger, children }: SectionProps) {
+  const id = useId()
   return (
-    <section className={danger ? 'settings-section settings-danger' : 'settings-section'}>
-      <h2 className="settings-heading">{title}</h2>
+    <section className={danger ? 'settings-section settings-danger' : 'settings-section'} aria-labelledby={id}>
+      <h2 className="section-title settings-heading" id={id}>
+        <span className="section-icon">
+          <Icon name={icon} />
+        </span>
+        {title}
+      </h2>
       {children}
     </section>
   )
 }
 
-interface CheckProps {
+interface SwitchProps {
   checked: boolean
   onChange: (on: boolean) => void
   label: string
+  hint?: string
   disabled?: boolean
 }
 
-function Check({ checked, onChange, label, disabled }: CheckProps) {
+/** An on/off setting: the label (and a hint) on the left, a switch on the right. */
+function Switch({ checked, onChange, label, hint, disabled }: SwitchProps) {
+  const hintId = useId()
   return (
-    <label className="choice">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      {label}
+    <label className="switch-row">
+      <span className="switch-text">
+        <span className="switch-label">{label}</span>
+        {hint && (
+          <span className="switch-hint" id={hintId}>
+            {hint}
+          </span>
+        )}
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={hint ? hintId : undefined}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </label>
+  )
+}
+
+/** A row that opens another screen (Nhập thẻ, Giới thiệu). */
+function LinkRow({ to, icon, title, hint }: { to: string; icon: IconName; title: string; hint: string }) {
+  return (
+    <Link className="settings-link" to={to}>
+      <span className="section-icon">
+        <Icon name={icon} />
+      </span>
+      <span className="settings-link-text">
+        <span className="settings-link-title">{title}</span>
+        <span className="settings-link-hint">{hint}</span>
+      </span>
+      <Icon name="next" className="settings-link-chevron" />
+    </Link>
   )
 }
 
@@ -115,10 +165,14 @@ export default function SettingsPage() {
 
   return (
     <div className="page settings-page">
-      <h1 className="page-title">Cài đặt</h1>
-      <p className="settings-intro">Mọi thay đổi được lưu ngay.</p>
+      <header className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">Cài đặt</h1>
+          <p className="page-sub">Mọi thay đổi được lưu ngay.</p>
+        </div>
+      </header>
 
-      <Section title="Lịch ôn">
+      <Section title="Lịch ôn" icon="calendar">
         <RangeField
           field="desiredRetention"
           label="Tỉ lệ nhớ mong muốn"
@@ -129,89 +183,92 @@ export default function SettingsPage() {
           digits={2}
           hint="Cao hơn = ôn nhiều hơn: thẻ quay lại sớm hơn để nhớ chắc hơn."
         />
-        <StepsField field="learningSteps" label="Bước học thẻ mới" value={s.learningSteps} />
-        <StepsField field="relearningSteps" label="Bước học lại khi quên" value={s.relearningSteps} />
-        <NumberField field="newPerDay" label="Từ mới mỗi ngày" value={s.newPerDay} min={0} max={200} />
-        <NumberField
-          field="maxReviewsPerDay"
-          label="Lượt ôn tối đa mỗi ngày"
-          value={s.maxReviewsPerDay}
-          min={0}
-          max={9999}
-        />
-        <NumberField
-          field="maximumInterval"
-          label="Khoảng ôn tối đa (ngày)"
-          value={s.maximumInterval}
-          min={1}
-          max={36500}
-        />
-        <div className="field">
-          <label className="field-label" htmlFor="day-starts">
-            Giờ sang ngày mới
-          </label>
-          <select
-            id="day-starts"
-            className="input input-short"
-            value={s.dayStartsAt}
-            aria-describedby="day-starts-hint"
-            onChange={(e) => void saveSetting({ dayStartsAt: Number(e.target.value) })}
-          >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>{`${h}:00`}</option>
-            ))}
-          </select>
-          <p className="field-hint" id="day-starts-hint">
-            Giới hạn từ mới và lượt ôn đặt lại vào giờ này mỗi ngày.
-          </p>
+        <div className="settings-grid">
+          <NumberField field="newPerDay" label="Từ mới mỗi ngày" value={s.newPerDay} min={0} max={200} />
+          <NumberField
+            field="maxReviewsPerDay"
+            label="Lượt ôn tối đa mỗi ngày"
+            value={s.maxReviewsPerDay}
+            min={0}
+            max={9999}
+          />
+          <StepsField field="learningSteps" label="Bước học thẻ mới" value={s.learningSteps} />
+          <StepsField field="relearningSteps" label="Bước học lại khi quên" value={s.relearningSteps} />
+          <NumberField
+            field="maximumInterval"
+            label="Khoảng ôn tối đa (ngày)"
+            value={s.maximumInterval}
+            min={1}
+            max={36500}
+          />
+          <div className="field">
+            <label className="field-label" htmlFor="day-starts">
+              Giờ sang ngày mới
+            </label>
+            <select
+              id="day-starts"
+              className="input input-short"
+              value={s.dayStartsAt}
+              aria-describedby="day-starts-hint"
+              onChange={(e) => void saveSetting({ dayStartsAt: Number(e.target.value) })}
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>{`${h}:00`}</option>
+              ))}
+            </select>
+            <p className="field-hint" id="day-starts-hint">
+              Giới hạn từ mới và lượt ôn đặt lại vào giờ này mỗi ngày.
+            </p>
+          </div>
+          <NumberField
+            field="minDailyGoal"
+            label="Mục tiêu tối thiểu mỗi ngày (thẻ)"
+            value={s.minDailyGoal}
+            min={1}
+            max={1000}
+            hint="Học đủ số thẻ này trong ngày là giữ được chuỗi ngày."
+          />
         </div>
-        <Check
-          label="Độ lệch ngẫu nhiên (fuzz): rải đều thẻ ôn, tránh dồn vào một ngày"
+        <Switch
+          label="Độ lệch ngẫu nhiên (fuzz)"
+          hint="Rải đều thẻ ôn, tránh dồn vào một ngày."
           checked={s.enableFuzz}
           onChange={(on) => void saveSetting({ enableFuzz: on })}
         />
-        <NumberField
-          field="minDailyGoal"
-          label="Mục tiêu tối thiểu mỗi ngày (thẻ)"
-          value={s.minDailyGoal}
-          min={1}
-          max={1000}
-          hint="Học đủ số thẻ này trong ngày là giữ được chuỗi ngày."
-        />
       </Section>
 
-      <Section title="Thẻ học">
-        <Check
+      <Section title="Thẻ học" icon="flip">
+        <Switch
           label="Hiện mặt sau trước"
+          hint="Thẻ mở ra ở mặt sau; lật để xem mặt trước. Lịch ôn không đổi."
           checked={s.showBackFirst}
           onChange={(on) => void saveSetting({ showBackFirst: on })}
         />
-        <p className="field-hint">Thẻ mở ra ở mặt sau; lật để xem mặt trước. Lịch ôn không đổi.</p>
-      </Section>
-
-      <Section title="Thẻ hay quên">
-        <Check
-          label="Tự tạm ẩn thẻ hay quên (khi quên đến 8 lần)"
+        <Switch
+          label="Tự tạm ẩn thẻ hay quên"
+          hint="Khi một thẻ bị quên đến 8 lần."
           checked={s.leechAutoSuspend}
           onChange={(on) => void saveSetting({ leechAutoSuspend: on })}
         />
       </Section>
 
-      <Section title="Giao diện và âm thanh">
-        <fieldset className="choices">
+      <Section title="Giao diện và âm thanh" icon="palette">
+        <fieldset className="segmented">
           <legend className="field-label">Giao diện</legend>
-          {THEMES.map((t) => (
-            <label key={t.value} className="choice">
-              <input
-                type="radio"
-                name="theme"
-                value={t.value}
-                checked={s.theme === t.value}
-                onChange={() => void saveSetting({ theme: t.value })}
-              />
-              {t.label}
-            </label>
-          ))}
+          <div className="segmented-track">
+            {THEMES.map((t) => (
+              <label key={t.value} className="segment">
+                <input
+                  type="radio"
+                  name="theme"
+                  value={t.value}
+                  checked={s.theme === t.value}
+                  onChange={() => void saveSetting({ theme: t.value })}
+                />
+                {t.label}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <RangeField
           field="speechRate"
@@ -225,29 +282,29 @@ export default function SettingsPage() {
         />
       </Section>
 
-      <Section title="Lưu trữ trên máy">
-        <StorageStatus />
-      </Section>
-
-      <Section title="Nhập thẻ">
-        <p>Thêm thẻ từ văn bản hoặc file .txt, .csv, .tsv (mặt trước, mặt sau), hoặc dùng bộ mẫu N5.</p>
-        <LinkButton to="/import">Mở trang Nhập</LinkButton>
-      </Section>
-
-      <Section title="Sao lưu và khôi phục">
-        <BackupSection />
-      </Section>
-
-      <Section title="Nhắc học">
+      <Section title="Nhắc học" icon="bell">
         <ReminderSection reminderTime={s.reminderTime} notificationsEnabled={s.notificationsEnabled} />
       </Section>
 
-      <Section title="Giới thiệu">
-        <p>Nguồn dữ liệu, giấy phép và cách app lưu dữ liệu của bạn.</p>
-        <LinkButton to="/about">Xem trang Giới thiệu</LinkButton>
+      <Section title="Sao lưu và khôi phục" icon="download">
+        <BackupSection />
       </Section>
 
-      <Section title="Vùng nguy hiểm" danger>
+      <Section title="Lưu trữ trên máy" icon="storage">
+        <StorageStatus />
+      </Section>
+
+      <nav className="settings-links" aria-label="Trang khác">
+        <LinkRow
+          to="/import"
+          icon="upload"
+          title="Nhập thẻ"
+          hint="Từ văn bản hoặc file .txt, .csv, .tsv, hoặc bộ mẫu N5"
+        />
+        <LinkRow to="/about" icon="info" title="Giới thiệu" hint="Nguồn dữ liệu, giấy phép và cách app lưu dữ liệu" />
+      </nav>
+
+      <Section title="Vùng nguy hiểm" icon="trash" danger>
         <DangerZone />
       </Section>
     </div>
