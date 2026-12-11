@@ -190,14 +190,6 @@ function firstSplit(rec: string, token: string): [string, string] {
   return k < 0 ? [rec, ''] : [rec.slice(0, k), rec.slice(k + token.length)];
 }
 
-/** Whether the record holds the face separator at all (a record without one is a continuation line). */
-function hasFaceSep(rec: string, face: FaceSep): boolean {
-  if (face === 'tab') return rec.includes('\t');
-  if (face === 'comma') return rec.includes(',');
-  const token = face === 'dash' ? DASH : face.custom;
-  return token !== '' && rec.includes(token);
-}
-
 function faces(rec: string, face: FaceSep): [string, string] {
   if (face === 'tab') {
     const cells = tabCells(rec).map(normalizeFace);
@@ -208,13 +200,16 @@ function faces(rec: string, face: FaceSep): [string, string] {
   return firstSplit(rec, face === 'dash' ? DASH : face.custom);
 }
 
+/** An odd number of `"` (a doubled `""` counts two): a quote was left open. */
+const odd = (s: string): boolean => (s.match(/"/g)?.length ?? 0) % 2 === 1;
+
 export function splitCards(
   text: string,
   opts: { face: FaceSep; card: CardSep; swap: boolean },
 ): RawCard[] {
   const { body: clean, skipped } = skipHeader(prepare(text));
   const out: RawCard[] = [];
-  const complete: boolean[] = [];
+  const quotes = opts.face === 'tab' || opts.face === 'comma';
   // Records come in order, so lines are counted once across the text, not from its start for each record.
   let line = 1 + skipped;
   let counted = 0;
@@ -226,18 +221,19 @@ export function splitCards(
       line++;
       counted = i + 1;
     }
-    // A record with no face separator right after a complete card is the rest of that card's back
-    // (a definition that wrapped onto the next line). A first line, or one after a card with no back, stays as is.
-    const prev = out[out.length - 1];
-    if (prev && complete[out.length - 1] && !hasFaceSep(rec.text, opts.face)) {
-      prev.back = `${prev.back}\n${normalizeFace(rec.text)}`;
-      prev.source = `${prev.source}\n${source}`;
-      continue;
-    }
     const [a, b] = faces(rec.text, opts.face);
     const front = normalizeFace(a);
     const back = normalizeFace(b);
-    complete.push(front !== '' && back !== '');
+    // A card with a missing face is the rest of the card above's back (a definition that wrapped onto the
+    // next line), joined with a newline. Only a card with nothing above stays "Thiếu mặt". A card an unclosed
+    // quote ran on is kept apart so that warning still points at it.
+    const prev = out[out.length - 1];
+    if (prev && (front === '' || back === '') && !(quotes && odd(source))) {
+      const rest = front || back;
+      prev.back = prev.back === '' ? rest : `${prev.back}\n${rest}`;
+      prev.source = `${prev.source}\n${source}`;
+      continue;
+    }
     out.push({ line, source, front, back });
   }
   return opts.swap ? out.map((c) => ({ ...c, front: c.back, back: c.front })) : out;
@@ -250,6 +246,5 @@ export function splitCards(
  */
 export function unclosedQuoteLine(cards: RawCard[], face: FaceSep): number | undefined {
   if (face !== 'tab' && face !== 'comma') return undefined;
-  const odd = (s: string) => (s.match(/"/g)?.length ?? 0) % 2 === 1;
   return cards.find((c) => c.source.includes('\n') && odd(c.source))?.line;
 }

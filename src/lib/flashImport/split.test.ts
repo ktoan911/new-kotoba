@@ -193,11 +193,15 @@ describe('splitCards: a line without the face separator continues the card above
   it('a first line without a separator stays a missing-face card', () => {
     expect(fb(splitCards('lẻ loi\n猫\tねこ', tab))).toEqual([['lẻ loi', ''], ['猫', 'ねこ']]);
   });
-  it('a list with no separators at all is not merged', () => {
-    expect(fb(splitCards('a\nb\nc', tab))).toEqual([['a', ''], ['b', ''], ['c', '']]);
+  it('every card with a missing face joins the card above, even one that had no back', () => {
+    expect(fb(splitCards('a\nb\nc', tab))).toEqual([['a', 'b\nc']]);
+    expect(fb(splitCards('猫\t\nねこ', tab))).toEqual([['猫', 'ねこ']]);
   });
-  it('an explicit empty back is not a continuation target and is not merged', () => {
-    expect(fb(splitCards('猫\t\nねこ', tab))).toEqual([['猫', ''], ['ねこ', '']]);
+  it('a card with an empty face (Tab present) also joins the card above', () => {
+    expect(fb(splitCards('猫\tねこ\n金\t\n\tcon mèo', tab))).toEqual([['猫', 'ねこ\n金\ncon mèo']]);
+  });
+  it('a card an unclosed quote ran on is not joined', () => {
+    expect(splitCards('猫\tねこ\n"犬\nいぬ', tab)).toHaveLength(2);
   });
   it('blank lines are skipped, the continuation still joins', () => {
     expect(fb(splitCards('猫\tねこ\n\ncon mèo', tab))).toEqual([['猫', 'ねこ\ncon mèo']]);

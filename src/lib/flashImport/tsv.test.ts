@@ -16,9 +16,12 @@ describe('exportTsv', () => {
       { front: '猫', back: 'ねこ\ncon mèo' },
       { front: 'a"b', back: 'tab\there' },
       { front: '"quoted"', back: 'x;y, z' },
-      { front: 'f', back: '' },
     ];
     const back = splitCards(exportTsv(cards), { face: 'tab', card: 'newline', swap: false });
     expect(back.map(({ front, back: b }) => ({ front, back: b }))).toEqual(cards);
+  });
+  it('a card with an empty back comes back joined to the card above (import reads it as a wrapped line)', () => {
+    const tsv = exportTsv([{ front: '猫', back: 'ねこ' }, { front: 'f', back: '' }]);
+    expect(splitCards(tsv, { face: 'tab', card: 'newline', swap: false })).toMatchObject([{ front: '猫', back: 'ねこ\nf' }]);
   });
 });

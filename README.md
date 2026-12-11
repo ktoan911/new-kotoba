@@ -109,7 +109,7 @@ Vào **Kho từ → Nhập thẻ** (hoặc `#/import`): dán văn bản, hoặc 
 
 - **Giữa mặt trước và mặt sau**: Tab, dấu phẩy, gạch ngang ` - ` (có dấu cách hai bên) hoặc dấu tùy chỉnh. App tự đoán (Tab khi có trong ít nhất một nửa số dòng; ` - ` hoặc `,` khi có trong ít nhất 80% dòng) cho tới khi bạn chọn; không đoán được thì dùng Tab.
 - **Giữa các thẻ**: xuống dòng, chấm phẩy hoặc dấu tùy chỉnh.
-- **Dòng nối tiếp**: một dòng không có dấu ngăn mặt, nằm ngay sau một thẻ đủ hai mặt, là phần tiếp của mặt sau thẻ đó (nối bằng xuống dòng), không phải thẻ mới. Ví dụ `用意<Tab>ようい「DỤNG Ý」` rồi dòng `Sẵn sàng` cho một thẻ có mặt sau hai dòng. Dòng đầu tiên, hoặc dòng sau một thẻ thiếu mặt sau, vẫn là "Thiếu mặt"; danh sách không có dấu ngăn nào thì không nối.
+- **Thẻ thiếu mặt nối vào thẻ trên**: một thẻ thiếu mặt (dòng không có dấu ngăn, hoặc có dấu ngăn mà một mặt trống) là phần tiếp của mặt sau thẻ ngay trên nó, nối bằng xuống dòng. Ví dụ `用意<Tab>ようい「DỤNG Ý」` rồi dòng `Sẵn sàng` cho một thẻ có mặt sau hai dòng. Chỉ thẻ đầu tiên (không có thẻ nào ở trên) mới hiện "Thiếu mặt".
 - **Đổi mặt trước/sau** khi văn bản ghi nghĩa trước, chữ Nhật sau.
 - Ô trong ngoặc kép kiểu RFC 4180 (`"…"`, `""` là một dấu ngoặc) giữ được Tab, xuống dòng và dấu ngăn bên trong, như tệp Quizlet, Anki hay bảng tính xuất ra.
 

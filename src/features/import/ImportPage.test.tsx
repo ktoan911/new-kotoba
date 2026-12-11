@@ -72,7 +72,7 @@ describe('ImportPage — vào tập có sẵn', () => {
     const user = userEvent.setup()
     renderAt('/import?deck=a')
     await screen.findByRole('option', { name: 'Bài 1' })
-    await paste(user, '水\tnước\n火\tngọn lửa\n木\tcây\n金\t\n土\tđất')
+    await paste(user, '金\n水\tnước\n火\tngọn lửa\n木\tcây\n土\tđất')
 
     await waitFor(() => expect(chip('Mới')).toBe('2'))
     expect(chip('Cập nhật')).toBe('1')
@@ -80,15 +80,15 @@ describe('ImportPage — vào tập có sẵn', () => {
     expect(chip('Thiếu mặt')).toBe('1')
     const rows = previewRows()
     expect(rows.map((r) => r.querySelector('.import-status')?.textContent)).toEqual([
+      'Thiếu mặt',
       'Trùng',
       'Cập nhật',
       'Mới',
-      'Thiếu mặt',
       'Mới',
     ])
-    expect(within(rows[2]).getByText('木')).toHaveAttribute('lang', 'ja')
-    expect(within(rows[2]).getByText('cây')).toBeInTheDocument()
-    expect(rows[3]).toHaveTextContent('Dòng 4: 金')
+    expect(within(rows[3]).getByText('木')).toHaveAttribute('lang', 'ja')
+    expect(within(rows[3]).getByText('cây')).toBeInTheDocument()
+    expect(rows[0]).toHaveTextContent('Dòng 1: 金')
 
     await user.click(screen.getByRole('button', { name: 'Nhập 3 thẻ' }))
     expect(await screen.findByText('Đã thêm 2 thẻ, cập nhật 1 thẻ.')).toBeInTheDocument()

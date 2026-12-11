@@ -34,8 +34,8 @@ describe('applyImport', () => {
     await grade(d, fireCard.id, 3, { now: NOW - 5, durationMs: 1000 })
     const graded = await d.cards.get(fireCard.id)
 
-    const rows = await plan(d, deck.id, '水\tnước\n火\tngọn lửa\n木\tcây\n金\t\n土\tđất')
-    expect(rows.map((r) => r.status)).toEqual(['duplicate', 'update', 'new', 'missing', 'new'])
+    const rows = await plan(d, deck.id, '金\t\n水\tnước\n火\tngọn lửa\n木\tcây\n土\tđất')
+    expect(rows.map((r) => r.status)).toEqual(['missing', 'duplicate', 'update', 'new', 'new'])
 
     expect(await applyImport(d, deck.id, rows, NOW)).toEqual({ added: 2, updated: 1 })
     const notes = await d.notes.where('deckId').equals(deck.id).sortBy('createdAt')
