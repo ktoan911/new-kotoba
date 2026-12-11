@@ -48,9 +48,11 @@ export function detectFaceSep(text: string): 'tab' | 'dash' | 'comma' {
     ['dash', DASH],
     ['comma', ','],
   ];
+  // A Tab is never typed by accident, so half the lines are enough: the rest are often a back that wrapped
+  // onto the next line. The visible separators need 80%.
   for (const [name, token] of candidates) {
     const n = lines.filter((l) => l.includes(token)).length;
-    if (n / lines.length >= 0.8) return name;
+    if (n / lines.length >= (name === 'tab' ? 0.5 : 0.8)) return name;
   }
   return 'tab';
 }
@@ -188,6 +190,14 @@ function firstSplit(rec: string, token: string): [string, string] {
   return k < 0 ? [rec, ''] : [rec.slice(0, k), rec.slice(k + token.length)];
 }
 
+/** Whether the record holds the face separator at all (a record without one is a continuation line). */
+function hasFaceSep(rec: string, face: FaceSep): boolean {
+  if (face === 'tab') return rec.includes('\t');
+  if (face === 'comma') return rec.includes(',');
+  const token = face === 'dash' ? DASH : face.custom;
+  return token !== '' && rec.includes(token);
+}
+
 function faces(rec: string, face: FaceSep): [string, string] {
   if (face === 'tab') {
     const cells = tabCells(rec).map(normalizeFace);
@@ -204,6 +214,7 @@ export function splitCards(
 ): RawCard[] {
   const { body: clean, skipped } = skipHeader(prepare(text));
   const out: RawCard[] = [];
+  const complete: boolean[] = [];
   // Records come in order, so lines are counted once across the text, not from its start for each record.
   let line = 1 + skipped;
   let counted = 0;
@@ -215,12 +226,21 @@ export function splitCards(
       line++;
       counted = i + 1;
     }
+    // A record with no face separator right after a complete card is the rest of that card's back
+    // (a definition that wrapped onto the next line). A first line, or one after a card with no back, stays as is.
+    const prev = out[out.length - 1];
+    if (prev && complete[out.length - 1] && !hasFaceSep(rec.text, opts.face)) {
+      prev.back = `${prev.back}\n${normalizeFace(rec.text)}`;
+      prev.source = `${prev.source}\n${source}`;
+      continue;
+    }
     const [a, b] = faces(rec.text, opts.face);
     const front = normalizeFace(a);
     const back = normalizeFace(b);
-    out.push({ line, source, ...(opts.swap ? { front: back, back: front } : { front, back }) });
+    complete.push(front !== '' && back !== '');
+    out.push({ line, source, front, back });
   }
-  return out;
+  return opts.swap ? out.map((c) => ({ ...c, front: c.back, back: c.front })) : out;
 }
 
 /**

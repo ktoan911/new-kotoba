@@ -158,3 +158,64 @@ describe('unclosedQuoteLine', () => {
     expect(cards[49_999]?.line).toBe(50_000);
   });
 });
+
+describe('splitCards: a line without the face separator continues the card above', () => {
+  const pasted = [
+    '周囲\tしゅうい「CHU VI」',
+    'いわゆる\tgọi là',
+    '用意\tようい「DỤNG Ý」',
+    'Sẵn sàng',
+    '恵む\tめぐむ「HUỆ」',
+    'Cứu trợ; ban cho',
+    '強盗\tごうとう「CƯỜNG ĐẠO」',
+    'ăn cướp',
+    '盗む (ぬすむ): đánh cắp',
+    'Vmasu + だす\tbắt đầu làm gì (đột ngột)',
+  ].join('\n');
+  it('joins continuation lines onto the back of the card above', () => {
+    expect(fb(splitCards(pasted, tab))).toEqual([
+      ['周囲', 'しゅうい「CHU VI」'],
+      ['いわゆる', 'gọi là'],
+      ['用意', 'ようい「DỤNG Ý」\nSẵn sàng'],
+      ['恵む', 'めぐむ「HUỆ」\nCứu trợ; ban cho'],
+      ['強盗', 'ごうとう「CƯỜNG ĐẠO」\năn cướp\n盗む (ぬすむ): đánh cắp'],
+      ['Vmasu + だす', 'bắt đầu làm gì (đột ngột)'],
+    ]);
+  });
+  it('keeps the line and source of the card above', () => {
+    const c = splitCards(pasted, tab)[2];
+    expect(c?.line).toBe(3);
+    expect(c?.source).toBe('用意\tようい「DỤNG Ý」\nSẵn sàng');
+  });
+  it('the next card keeps its own line number', () => {
+    expect(splitCards(pasted, tab)[3]?.line).toBe(5);
+  });
+  it('a first line without a separator stays a missing-face card', () => {
+    expect(fb(splitCards('lẻ loi\n猫\tねこ', tab))).toEqual([['lẻ loi', ''], ['猫', 'ねこ']]);
+  });
+  it('a list with no separators at all is not merged', () => {
+    expect(fb(splitCards('a\nb\nc', tab))).toEqual([['a', ''], ['b', ''], ['c', '']]);
+  });
+  it('an explicit empty back is not a continuation target and is not merged', () => {
+    expect(fb(splitCards('猫\t\nねこ', tab))).toEqual([['猫', ''], ['ねこ', '']]);
+  });
+  it('blank lines are skipped, the continuation still joins', () => {
+    expect(fb(splitCards('猫\tねこ\n\ncon mèo', tab))).toEqual([['猫', 'ねこ\ncon mèo']]);
+  });
+  it('swap applies after joining', () => {
+    expect(fb(splitCards('猫\tねこ\ncon mèo', { ...tab, swap: true }))).toEqual([['ねこ\ncon mèo', '猫']]);
+  });
+  it('works for other face separators', () => {
+    expect(fb(splitCards('犬 - con chó\nvật nuôi', { ...tab, face: 'dash' }))).toEqual([['犬', 'con chó\nvật nuôi']]);
+    expect(fb(splitCards('犬,con chó\nvật nuôi', { ...tab, face: 'comma' }))).toEqual([['犬', 'con chó\nvật nuôi']]);
+  });
+});
+
+describe('detectFaceSep with continuation lines', () => {
+  it('picks tab when half the lines have one, even if every line has a comma', () => {
+    expect(detectFaceSep('用意\tようい, x\nSẵn sàng, y\n恵む\tめぐむ, z\nCứu trợ, ban cho')).toBe('tab');
+  });
+  it('below half, tab is not picked over a separator on 80% of lines', () => {
+    expect(detectFaceSep('a\tb, c\nd, e\nf, g\nh, i\nj, k')).toBe('comma');
+  });
+});

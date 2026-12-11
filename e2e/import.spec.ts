@@ -3,8 +3,10 @@ import { frontText } from './helpers'
 
 const DECK = 'Từ của tôi'
 
-// " - " between the faces: the importer guesses it. The last line has no back, so it is skipped.
+// " - " between the faces: the importer guesses it. The first line has no back, so it is skipped
+// (a line without a separator after a full card would be read as the rest of that card's back instead).
 const FIRST = [
+  '金',
   'さんれつ - tham dự',
   '予防 - phòng ngừa',
   '守衛 - bảo vệ',
@@ -12,7 +14,6 @@ const FIRST = [
   '一致 - nhất trí',
   '潰す - nghiền nát',
   '粗末 - thô sơ',
-  '金',
 ].join('\n')
 
 // Tab between the faces: one card already in the deck (さんれつ, studied in between) and two new ones.

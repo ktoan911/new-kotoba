@@ -72,7 +72,7 @@ describe('ImportPage — vào tập có sẵn', () => {
     const user = userEvent.setup()
     renderAt('/import?deck=a')
     await screen.findByRole('option', { name: 'Bài 1' })
-    await paste(user, '水\tnước\n火\tngọn lửa\n木\tcây\n金\n土\tđất')
+    await paste(user, '水\tnước\n火\tngọn lửa\n木\tcây\n金\t\n土\tđất')
 
     await waitFor(() => expect(chip('Mới')).toBe('2'))
     expect(chip('Cập nhật')).toBe('1')
@@ -118,8 +118,9 @@ describe('ImportPage — vào tập có sẵn', () => {
     await user.click(screen.getByRole('switch', { name: 'Đổi mặt trước/sau' }))
     await waitFor(() => expect(within(previewRows()[0]).getByText('学生')).toHaveClass('import-front'))
 
+    // Under comma only the first line has one: the second line (no comma) is read as the rest of its back.
     await user.click(screen.getByRole('radio', { name: 'Dấu phẩy' }))
-    await waitFor(() => expect(chip('Thiếu mặt')).toBe('1'))
+    await waitFor(() => expect(previewRows()).toHaveLength(1))
     expect(chip('Mới')).toBe('1')
 
     const faceGroup = screen.getByRole('group', { name: 'Giữa mặt trước và mặt sau' })
