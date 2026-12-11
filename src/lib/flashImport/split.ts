@@ -20,8 +20,26 @@ function prepare(text: string): string {
   return (text.startsWith('\uFEFF') ? text.slice(1) : text).replace(/\r\n?/g, '\n');
 }
 
+/** Anki plain-text exports start with `#separator:tab`, `#html:true`, `#notetype column:1`… lines. */
+const ANKI_HEADER = /^#[a-z ]+:/i;
+
+/** `text` (already prepared) without its leading Anki header lines, and how many lines that dropped. */
+function skipHeader(text: string): { body: string; skipped: number } {
+  let pos = 0;
+  let skipped = 0;
+  while (pos < text.length) {
+    const nl = text.indexOf('\n', pos);
+    const end = nl < 0 ? text.length : nl;
+    if (!ANKI_HEADER.test(text.slice(pos, end))) break;
+    pos = nl < 0 ? text.length : nl + 1;
+    skipped++;
+  }
+  return { body: text.slice(pos), skipped };
+}
+
 export function detectFaceSep(text: string): 'tab' | 'dash' | 'comma' {
-  const lines = prepare(text)
+  const lines = skipHeader(prepare(text))
+    .body
     .split('\n')
     .filter((l) => l.trim() !== '');
   if (lines.length === 0) return 'tab';
@@ -78,7 +96,7 @@ function cutRecords(text: string, token: string, face: FaceSep): Rec[] {
       continue;
     }
     if (quoteCells && ch === '"' && cellStart) inQuotes = true;
-    else if (ch === '\t' && face === 'tab') cellStart = true;
+    else if (ch === '\n' || (ch === '\t' && face === 'tab') || (ch === ',' && face === 'comma')) cellStart = true;
     else if (ch !== ' ') cellStart = false;
     i++;
   }
@@ -86,63 +104,83 @@ function cutRecords(text: string, token: string, face: FaceSep): Rec[] {
   return records;
 }
 
-/** RFC 4180 cells of one record with a tab delimiter (newlines stay literal). */
-function tabCells(rec: string): string[] {
-  const cells: string[] = [];
+/**
+ * The text of a cell that is quoted from `open` (the index of its opening quote), `""` read as `"`.
+ * `end` is the index after the closing quote, or -1 when the quote never closes (the cell runs to the end).
+ */
+function readQuoted(s: string, open: number): { cell: string; end: number } {
   let cell = '';
-  let inQuotes = false;
-  let cellStart = true;
-  for (let i = 0; i < rec.length; i++) {
-    const ch = rec[i] as string;
-    if (inQuotes) {
-      if (ch === '"') {
-        if (rec[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else inQuotes = false;
-      } else cell += ch;
-    } else if (ch === '"' && cellStart) {
-      inQuotes = true;
-      cell = '';
-    } else if (ch === '\t') {
-      cells.push(cell);
-      cell = '';
-      cellStart = true;
-      continue;
-    } else {
-      cell += ch;
-      if (ch !== ' ') cellStart = false;
-      continue;
-    }
-    cellStart = false;
+  for (let i = open + 1; i < s.length; i++) {
+    if (s[i] !== '"') cell += s[i];
+    else if (s[i + 1] === '"') {
+      cell += '"';
+      i++;
+    } else return { cell, end: i + 1 };
   }
-  cells.push(cell);
-  return cells;
+  return { cell, end: -1 };
 }
 
-/** First cell may be quoted; split at the first comma outside quotes, rest verbatim. */
+/**
+ * Cells of one record with a tab delimiter (newlines stay literal). A cell that is quoted from its first
+ * character to the closing quote is unquoted (RFC 4180); one that has text after the closing quote, like
+ * `"to eat" (polite)`, is kept as written.
+ */
+function tabCells(rec: string): string[] {
+  const cells: string[] = [];
+  let pos = 0;
+  for (;;) {
+    let q = pos;
+    while (rec[q] === ' ' || rec[q] === '\n') q++;
+    if (rec[q] === '"') {
+      const { cell, end } = readQuoted(rec, q);
+      if (end < 0) {
+        cells.push(cell);
+        return cells;
+      }
+      let after = end;
+      while (rec[after] === ' ') after++;
+      if (after >= rec.length || rec[after] === '\t') {
+        cells.push(cell);
+        if (after >= rec.length) return cells;
+        pos = after + 1;
+        continue;
+      }
+      const tab = rec.indexOf('\t', end);
+      cells.push(rec.slice(pos, tab < 0 ? rec.length : tab));
+      if (tab < 0) return cells;
+      pos = tab + 1;
+      continue;
+    }
+    const tab = rec.indexOf('\t', pos);
+    cells.push(rec.slice(pos, tab < 0 ? rec.length : tab));
+    if (tab < 0) return cells;
+    pos = tab + 1;
+  }
+}
+
+/** The text of `s` when it is exactly one quoted cell (spaces around allowed); otherwise undefined. */
+function wholeQuoted(s: string): string | undefined {
+  const t = s.trim();
+  if (t[0] !== '"') return undefined;
+  const { cell, end } = readQuoted(t, 0);
+  return end === t.length ? cell : undefined;
+}
+
+/** First cell may be quoted; split at the first comma outside quotes. The rest is one cell: unquoted when quoted whole, else verbatim. */
 function commaFaces(rec: string): [string, string] {
   const lead = rec.length - rec.trimStart().length;
+  const back = (rest: string): string => wholeQuoted(rest) ?? rest;
   if (rec[lead] === '"') {
-    let cell = '';
-    for (let i = lead + 1; i < rec.length; i++) {
-      if (rec[i] === '"') {
-        if (rec[i + 1] === '"') {
-          cell += '"';
-          i++;
-          continue;
-        }
-        const rest = rec.slice(i + 1);
-        const tail = rest.trimStart();
-        if (tail === '') return [cell, ''];
-        if (tail[0] === ',') return [cell, tail.slice(1)];
-        break; // junk after the closing quote: fall back to a plain split
-      }
-      cell += rec[i];
+    const { cell, end } = readQuoted(rec, lead);
+    if (end >= 0) {
+      const tail = rec.slice(end).trimStart();
+      if (tail === '') return [cell, ''];
+      if (tail[0] === ',') return [cell, back(tail.slice(1))];
+      // junk after the closing quote: fall back to a plain split
     }
   }
   const k = rec.indexOf(',');
-  return k < 0 ? [rec, ''] : [rec.slice(0, k), rec.slice(k + 1)];
+  return k < 0 ? [rec, ''] : [rec.slice(0, k), back(rec.slice(k + 1))];
 }
 
 function firstSplit(rec: string, token: string): [string, string] {
@@ -164,14 +202,19 @@ export function splitCards(
   text: string,
   opts: { face: FaceSep; card: CardSep; swap: boolean },
 ): RawCard[] {
-  const clean = prepare(text);
+  const { body: clean, skipped } = skipHeader(prepare(text));
   const out: RawCard[] = [];
+  // Records come in order, so lines are counted once across the text, not from its start for each record.
+  let line = 1 + skipped;
+  let counted = 0;
   for (const rec of cutRecords(clean, cardToken(opts.card), opts.face)) {
     const source = rec.text.trim();
     if (source === '') continue;
     const offset = rec.start + (rec.text.length - rec.text.trimStart().length);
-    let line = 1;
-    for (let i = clean.indexOf('\n'); i >= 0 && i < offset; i = clean.indexOf('\n', i + 1)) line++;
+    for (let i = clean.indexOf('\n', counted); i >= 0 && i < offset; i = clean.indexOf('\n', counted)) {
+      line++;
+      counted = i + 1;
+    }
     const [a, b] = faces(rec.text, opts.face);
     const front = normalizeFace(a);
     const back = normalizeFace(b);

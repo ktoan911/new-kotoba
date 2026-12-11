@@ -109,4 +109,52 @@ describe('unclosedQuoteLine', () => {
   it('only Tab and comma faces read quotes', () => {
     expect(unclosedQuoteLine(splitCards('"a - b\nc - d', { ...tab, face: 'dash' }), 'dash')).toBeUndefined();
   });
+
+  describe('spreadsheet quoting', () => {
+    const comma = { ...tab, face: 'comma' } as const;
+    it('comma: a quoted back loses its quotes and may hold the separator', () => {
+      expect(fb(splitCards('学生,"học sinh, sinh viên"', comma))).toEqual([['学生', 'học sinh, sinh viên']]);
+    });
+    it('comma: doubled quotes in a quoted back', () => {
+      expect(fb(splitCards('猫,"con ""mèo"""', comma))).toEqual([['猫', 'con "mèo"']]);
+    });
+    it('comma: a quoted back may span lines, with LF or CRLF', () => {
+      expect(fb(splitCards('学生,"dòng 1\ndòng 2"\n犬,chó', comma))).toEqual([['学生', 'dòng 1\ndòng 2'], ['犬', 'chó']]);
+      expect(fb(splitCards('学生,"dòng 1\r\ndòng 2"\r\n犬,chó', comma))).toEqual([['学生', 'dòng 1\ndòng 2'], ['犬', 'chó']]);
+    });
+    it('comma: a back with text after a quote stays verbatim', () => {
+      expect(fb(splitCards('a,"b" c, d', comma))).toEqual([['a', '"b" c, d']]);
+    });
+    it('tab: a quote inside an unquoted cell is kept', () => {
+      expect(fb(splitCards('食べる\t"to eat" (polite)', tab))).toEqual([['食べる', '"to eat" (polite)']]);
+    });
+    it('tab: a fully quoted cell is still unquoted, CRLF inside included', () => {
+      expect(fb(splitCards('食べる\t"to\r\neat"\n飲む\t"to drink"', tab))).toEqual([['食べる', 'to\neat'], ['飲む', 'to drink']]);
+    });
+    it('tab: trailing tab and empty middle cell', () => {
+      expect(fb(splitCards('a\t', tab))).toEqual([['a', '']]);
+      expect(fb(splitCards('a\t\tc', tab))).toEqual([['a', 'c']]);
+    });
+    it('semicolon: a quote after a newline opens a quoted cell', () => {
+      expect(fb(splitCards('a\tb;\n"c;d"\te', { ...tab, card: 'semicolon' }))).toEqual([['a', 'b'], ['c;d', 'e']]);
+    });
+  });
+
+  it('skips Anki header lines at the start and keeps line numbers', () => {
+    const text = '#separator:tab\n#html:true\n#notetype column:3\n猫\tねこ\n犬\tいぬ';
+    const cards = splitCards(text, tab);
+    expect(fb(cards)).toEqual([['猫', 'ねこ'], ['犬', 'いぬ']]);
+    expect(cards[0]?.line).toBe(4);
+    expect(fb(splitCards('猫\t#a:b\n#x:y\tz', tab))).toEqual([['猫', '#a:b'], ['#x:y', 'z']]);
+    expect(detectFaceSep(text)).toBe('tab');
+  });
+
+  it('splits 50 000 lines in linear time', () => {
+    const text = Array.from({ length: 50_000 }, (_, n) => `語${n}\tnghĩa ${n}`).join('\n');
+    const t0 = performance.now();
+    const cards = splitCards(text, tab);
+    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(cards).toHaveLength(50_000);
+    expect(cards[49_999]?.line).toBe(50_000);
+  });
 });
