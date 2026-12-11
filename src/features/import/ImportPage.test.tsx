@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
@@ -115,7 +115,7 @@ describe('ImportPage — vào tập có sẵn', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Gạch ngang ( - )' })).toBeChecked())
     expect(within(previewRows()[0]).getByText('học sinh, sinh viên')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('checkbox', { name: 'Đổi mặt trước/sau' }))
+    await user.click(screen.getByRole('switch', { name: 'Đổi mặt trước/sau' }))
     await waitFor(() => expect(within(previewRows()[0]).getByText('学生')).toHaveClass('import-front'))
 
     await user.click(screen.getByRole('radio', { name: 'Dấu phẩy' }))
@@ -186,7 +186,32 @@ describe('ImportPage — tập mới và bộ mẫu', () => {
     expect(input).toHaveAttribute('accept', expect.stringContaining('.tsv'))
     await user.upload(input, new File(['水\tnước\n火\tlửa\n'], 'bai1.tsv', { type: 'text/tab-separated-values' }))
     await waitFor(() => expect(source()).toHaveValue('水\tnước\n火\tlửa\n'))
-    expect(chip('Mới')).toBe('2')
+    // The preview follows the text through useDeferredValue: it may land a render later.
+    await waitFor(() => expect(chip('Mới')).toBe('2'))
+  })
+})
+
+describe('ImportPage — đổi tập nhận', () => {
+  it("never shows the previous deck's matches for the newly chosen deck while it loads", async () => {
+    await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
+    await d.decks.add({ id: 'b', name: 'Bài 2', archived: false, createdAt: 1 })
+    await addNote(d, 'a', { front: '水', back: 'nước' })
+    const user = userEvent.setup()
+    renderAt('/import?deck=b')
+    await screen.findByRole('option', { name: 'Bài 2' })
+    await paste(user, '水\tnước')
+    await waitFor(() => expect(chip('Mới')).toBe('1'))
+
+    // Synchronously after the switch, before Bài 1's notes have been read: 水 must not look new there.
+    act(() => {
+      fireEvent.change(screen.getByLabelText('Tập', { selector: 'select' }), { target: { value: 'a' } })
+    })
+    expect(chip('Mới')).not.toBe('1')
+    expect(screen.getByRole('button', { name: /^Nhập \d+ thẻ$/ })).toBeDisabled()
+
+    await waitFor(() => expect(chip('Trùng')).toBe('1'))
+    expect(chip('Mới')).toBe('0')
+    expect(screen.getByRole('button', { name: 'Nhập 0 thẻ' })).toBeDisabled()
   })
 })
 

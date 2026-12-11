@@ -179,3 +179,14 @@ export function splitCards(
   }
   return out;
 }
+
+/**
+ * Line of the first card that an unclosed quote ran on: with Tab or comma faces a quote that opens a cell
+ * protects the card separator, so a stray `"` swallows every line after it into one card. Such a card spans
+ * several lines and holds an odd number of quotes (a doubled `""` counts two). undefined when none does.
+ */
+export function unclosedQuoteLine(cards: RawCard[], face: FaceSep): number | undefined {
+  if (face !== 'tab' && face !== 'comma') return undefined;
+  const odd = (s: string) => (s.match(/"/g)?.length ?? 0) % 2 === 1;
+  return cards.find((c) => c.source.includes('\n') && odd(c.source))?.line;
+}

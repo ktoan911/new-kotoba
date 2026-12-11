@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectFaceSep, normalizeFace, splitCards } from './split';
+import { detectFaceSep, normalizeFace, splitCards, unclosedQuoteLine } from './split';
 
 const tab = { face: 'tab', card: 'newline', swap: false } as const;
 const fb = (cards: { front: string; back: string }[]) => cards.map((c) => [c.front, c.back]);
@@ -93,5 +93,20 @@ describe('detectFaceSep', () => {
   it('ignores blank lines and BOM', () => {
     expect(detectFaceSep('﻿a,b\n\n\nc,d\n')).toBe('comma');
     expect(detectFaceSep('')).toBe('tab');
+  });
+});
+
+describe('unclosedQuoteLine', () => {
+  it('finds the card an unclosed quote ran on', () => {
+    const text = '猫\tねこ\n"犬\tいぬ\n鳥\tとり\n魚\tさかな';
+    const cards = splitCards(text, tab);
+    expect(cards).toHaveLength(2);
+    expect(unclosedQuoteLine(cards, 'tab')).toBe(2);
+  });
+  it('a closed multi-line cell and doubled quotes are fine', () => {
+    expect(unclosedQuoteLine(splitCards('"a"\t"b\nc"\n"x""y"\tz', tab), 'tab')).toBeUndefined();
+  });
+  it('only Tab and comma faces read quotes', () => {
+    expect(unclosedQuoteLine(splitCards('"a - b\nc - d', { ...tab, face: 'dash' }), 'dash')).toBeUndefined();
   });
 });

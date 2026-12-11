@@ -11,9 +11,17 @@ export const STATUS_LABELS: Record<PlanStatus, string> = {
 
 const ORDER: PlanStatus[] = ['new', 'update', 'duplicate', 'missing']
 
+/** Chip colour of each status (base.css `.chip-*`). */
+const TONE: Record<PlanStatus, string> = {
+  new: 'chip-primary',
+  update: 'chip-warning',
+  duplicate: 'chip-muted',
+  missing: 'chip-danger',
+}
+
 /** Above this many rows only the rows in view are rendered. */
 export const VIRTUAL_FROM = 200
-const ROW_HEIGHT = 64
+const ROW_HEIGHT = 60
 
 export function countByStatus(rows: PlanRow[]): Record<PlanStatus, number> {
   const counts: Record<PlanStatus, number> = { new: 0, update: 0, duplicate: 0, missing: 0 }
@@ -24,7 +32,7 @@ export function countByStatus(rows: PlanRow[]): Record<PlanStatus, number> {
 function PreviewRow({ row }: { row: PlanRow }) {
   return (
     <>
-      <span className={`import-status import-status-${row.status}`}>{STATUS_LABELS[row.status]}</span>
+      <span className={`chip import-status ${TONE[row.status]}`}>{STATUS_LABELS[row.status]}</span>
       {row.status === 'missing' ? (
         <span className="import-source">
           Dòng {row.line}: {row.source}
@@ -52,8 +60,8 @@ function VirtualList({ rows }: { rows: PlanRow[] }) {
     overscan: 8,
   })
   return (
-    <div ref={scrollRef} className="import-scroll">
-      <ol className="import-rows" style={{ height: virtualizer.getTotalSize() }}>
+    <div ref={scrollRef} className="import-rows import-scroll">
+      <ol className="import-space" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((item) => (
           <li
             key={item.key}
@@ -69,20 +77,38 @@ function VirtualList({ rows }: { rows: PlanRow[] }) {
   )
 }
 
+interface ImportPreviewProps {
+  rows: PlanRow[]
+  /** The target deck's cards are still being read: statuses are not known yet. */
+  loading?: boolean
+  /** Line of a card an unclosed quote ran on (unclosedQuoteLine). */
+  quoteLine?: number
+}
+
 /** Count chips per status, then every card with its status (Mới / Cập nhật / Trùng / Thiếu mặt). */
-export default function ImportPreview({ rows }: { rows: PlanRow[] }) {
+export default function ImportPreview({ rows, loading = false, quoteLine }: ImportPreviewProps) {
   const counts = countByStatus(rows)
   return (
-    <section className="import-preview" aria-label="Xem trước">
+    <div className="import-preview">
       <ul className="import-chips" aria-label="Số thẻ theo trạng thái">
         {ORDER.map((s) => (
-          <li key={s} className={`import-chip import-status-${s}`}>
+          <li key={s} className={`chip import-chip ${TONE[s]}`}>
             {STATUS_LABELS[s]}: <strong>{counts[s]}</strong>
           </li>
         ))}
       </ul>
-      {rows.length === 0 ? (
-        <p className="field-hint">Chưa có thẻ nào. Dán văn bản hoặc chọn tệp.</p>
+      {quoteLine !== undefined && (
+        <p className="import-warning" role="note">
+          Dòng {quoteLine} có dấu ngoặc kép (") chưa đóng, nên các dòng sau nó bị gộp vào một thẻ. Hãy thêm dấu " đóng
+          hoặc xóa dấu " thừa.
+        </p>
+      )}
+      {loading ? (
+        <p className="import-empty" role="status">
+          Đang so sánh với các thẻ trong tập…
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="import-empty">Chưa có thẻ nào. Dán văn bản hoặc chọn tệp ở bước 1.</p>
       ) : rows.length > VIRTUAL_FROM ? (
         <VirtualList rows={rows} />
       ) : (
@@ -94,6 +120,6 @@ export default function ImportPreview({ rows }: { rows: PlanRow[] }) {
           ))}
         </ol>
       )}
-    </section>
+    </div>
   )
 }

@@ -1,12 +1,13 @@
-import { useDeferredValue, useId, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useDeferredValue, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { applyImport, importIntoNewDeck, loadDeckNotes, loadSampleN5Text } from '../../db/importService'
 import { saveSettings } from '../../db/settings'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { planImport } from '../../lib/flashImport/plan'
-import { detectFaceSep, splitCards, type CardSep, type FaceSep } from '../../lib/flashImport/split'
+import { planImport, type ExistingNote } from '../../lib/flashImport/plan'
+import { detectFaceSep, splitCards, unclosedQuoteLine, type CardSep, type FaceSep } from '../../lib/flashImport/split'
 import Button, { LinkButton } from '../../ui/Button'
+import Icon, { type IconName } from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { deckOptions } from '../deck/deckActions'
 import ImportPreview, { countByStatus } from './ImportPreview'
@@ -70,6 +71,7 @@ export default function ImportPage() {
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<Done>()
+  const [dragging, setDragging] = useState(false)
   const persistAsked = useRef(false)
 
   const source = useDeferredValue(text)
@@ -80,30 +82,52 @@ export default function ImportPage() {
   const chosenDeck = decks?.find((x) => x.id === deckId) ?? decks?.[0]
   const target = mode ?? (chosenDeck ? 'existing' : 'new')
   const targetDeckId = target === 'existing' ? chosenDeck?.id : undefined
-  const existing = useLiveQuery(
-    () => (targetDeckId === undefined ? Promise.resolve([]) : loadDeckNotes(getDb(), targetDeckId)),
+  // Tagged with the deck it was read for: right after a switch the hook still returns the previous deck's
+  // notes, and planning against them would show this deck's duplicates as "Mới". A mismatch is "loading".
+  const existingRead = useLiveQuery(
+    (): Promise<{ deckId?: string; notes: ExistingNote[] }> =>
+      targetDeckId === undefined
+        ? Promise.resolve({ deckId: undefined, notes: [] })
+        : loadDeckNotes(getDb(), targetDeckId).then((notes) => ({ deckId: targetDeckId, notes })),
     [targetDeckId],
   )
+  const existing = existingRead !== undefined && existingRead.deckId === targetDeckId ? existingRead.notes : undefined
 
   const cards = useMemo(() => {
     const faceSep: FaceSep = face === 'custom' ? { custom: faceCustom } : face
     const cardSep: CardSep = cardChoice === 'custom' ? { custom: cardCustom } : cardChoice
     return splitCards(source, { face: faceSep, card: cardSep, swap })
   }, [source, face, faceCustom, cardChoice, cardCustom, swap])
-  const rows = useMemo(() => planImport(cards, existing ?? [], targetDeckId ?? ''), [cards, existing, targetDeckId])
+  const rows = useMemo(
+    () => (existing === undefined ? [] : planImport(cards, existing, targetDeckId ?? '')),
+    [cards, existing, targetDeckId],
+  )
+  const quoteLine = unclosedQuoteLine(cards, face === 'custom' ? { custom: faceCustom } : face)
   const counts = countByStatus(rows)
   const toWrite = counts.new + counts.update
   const ready = toWrite > 0 && !busy && existing !== undefined && (target === 'existing' ? targetDeckId !== undefined : newName.trim() !== '')
 
-  const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  const readFile = async (file: File) => {
     try {
       setText(await file.text())
     } catch {
       toast.show({ message: 'Không đọc được tệp này. Hãy thử tệp khác.' })
     }
+  }
+
+  const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file) void readFile(file)
+  }
+
+  /** A file dropped on the paste area is read like a picked one; dropped text is left to the textarea. */
+  const dropFile = (e: DragEvent<HTMLElement>) => {
+    setDragging(false)
+    const file = e.dataTransfer.files[0]
+    if (!file) return
+    e.preventDefault()
+    void readFile(file)
   }
 
   const loadSample = async () => {
@@ -154,16 +178,30 @@ export default function ImportPage() {
     }
   }
 
+  const header = (
+    <header className="page-head">
+      <div className="page-head-text">
+        <h1 className="page-title">Nhập thẻ</h1>
+        <p className="page-sub">Dán danh sách từ hoặc chọn tệp, xem trước, rồi nhập vào một tập.</p>
+      </div>
+    </header>
+  )
+
   if (done) {
     return (
       <div className="page import-page">
-        <h1 className="page-title">Nhập thẻ</h1>
-        <section className="import-done" aria-label="Kết quả">
+        {header}
+        <section className="import-done panel" aria-label="Kết quả">
+          <span className="import-done-mark" aria-hidden="true">
+            <Icon name="check" size={32} />
+          </span>
+          <h2 className="import-done-title">Đã nhập xong</h2>
           <p role="status">
             Đã thêm {done.added} thẻ, cập nhật {done.updated} thẻ.
           </p>
           <div className="import-actions">
             <Button variant="primary" onClick={() => void studyNow(done.deckId)}>
+              <Icon name="study" />
               Học ngay
             </Button>
             <LinkButton to={`/decks/${done.deckId}`}>Xem trong Kho từ</LinkButton>
@@ -186,127 +224,166 @@ export default function ImportPage() {
 
   return (
     <div className="page import-page">
-      <h1 className="page-title">Nhập thẻ</h1>
+      {header}
 
-      <section className="import-section" aria-labelledby={`${uid}-source`}>
-        <h2 id={`${uid}-source`} className="section-title">
-          Nguồn
-        </h2>
-        <label className="field">
-          <span className="field-label">Dán văn bản hoặc nội dung file</span>
-          <textarea
-            className="input import-text"
-            rows={8}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={'学生\tがくせい · học sinh\n先生\tせんせい · giáo viên'}
-          />
-        </label>
-        <div className="import-actions">
-          <label className="btn btn-secondary file-pick">
-            Chọn tệp (.txt, .csv, .tsv)
-            <input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" className="visually-hidden" onChange={pickFile} />
-          </label>
-          <Button onClick={() => void loadSample()}>Dùng bộ mẫu N5</Button>
-        </div>
-      </section>
-
-      <section className="import-section" aria-labelledby={`${uid}-split`}>
-        <h2 id={`${uid}-split`} className="section-title">
-          Cách tách
-        </h2>
-        <fieldset className="choices">
-          <legend className="field-label">Giữa mặt trước và mặt sau</legend>
-          {FACE_CHOICES.map((c) => (
-            <label key={c.value} className="choice">
-              <input type="radio" name={`${uid}-face`} checked={face === c.value} onChange={() => setFaceChoice(c.value)} />
-              {c.label}
-            </label>
-          ))}
-          {face === 'custom' && (
-            <label className="field">
-              <span className="field-label">Dấu ngăn mặt tùy chỉnh</span>
-              <input className="input input-short" value={faceCustom} onChange={(e) => setFaceCustom(e.target.value)} />
-            </label>
-          )}
-        </fieldset>
-        <fieldset className="choices">
-          <legend className="field-label">Giữa các thẻ</legend>
-          {CARD_CHOICES.map((c) => (
-            <label key={c.value} className="choice">
-              <input type="radio" name={`${uid}-card`} checked={cardChoice === c.value} onChange={() => setCardChoice(c.value)} />
-              {c.label}
-            </label>
-          ))}
-          {cardChoice === 'custom' && (
-            <label className="field">
-              <span className="field-label">Dấu ngăn thẻ tùy chỉnh</span>
-              <input className="input input-short" value={cardCustom} onChange={(e) => setCardCustom(e.target.value)} />
-            </label>
-          )}
-        </fieldset>
-        <label className="choice">
-          <input type="checkbox" checked={swap} onChange={(e) => setSwap(e.target.checked)} />
-          Đổi mặt trước/sau
-        </label>
-      </section>
-
-      <section className="import-section" aria-labelledby={`${uid}-target`}>
-        <h2 id={`${uid}-target`} className="section-title">
-          Nhập vào
-        </h2>
-        <fieldset className="choices">
-          <legend className="visually-hidden">Tập nhận thẻ</legend>
-          <label className="choice">
-            <input
-              type="radio"
-              name={`${uid}-target`}
-              checked={target === 'existing'}
-              disabled={!decks || decks.length === 0}
-              onChange={() => setMode('existing')}
-            />
-            Tập có sẵn
-          </label>
-          {target === 'existing' && chosenDeck && (
-            <div className="field">
-              {/* Not a wrapping label: that would add the chosen deck to the select's accessible name. */}
-              <label className="field-label" htmlFor={`${uid}-deck`}>
-                Tập
+      <div className="import-layout">
+        <div className="import-steps">
+          <Step id={`${uid}-source`} n={1} icon="file" title="Nguồn">
+            <div
+              className="dropzone"
+              data-dragging={dragging || undefined}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('Files')) {
+                  e.preventDefault()
+                  setDragging(true)
+                }
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={dropFile}
+            >
+              <label className="field">
+                <span className="field-label">Dán văn bản hoặc nội dung file</span>
+                <textarea
+                  className="input import-text"
+                  rows={8}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={'学生\tがくせい · học sinh\n先生\tせんせい · giáo viên'}
+                />
               </label>
-              <select
-                id={`${uid}-deck`}
-                className="input"
-                value={chosenDeck.id}
-                onChange={(e) => setDeckId(e.target.value)}
-              >
-                {decks?.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.path}
-                  </option>
-                ))}
-              </select>
+              <p className="field-hint">Mỗi dòng một thẻ: mặt trước, dấu ngăn, mặt sau. Có thể kéo thả tệp vào đây.</p>
             </div>
-          )}
-          <label className="choice">
-            <input type="radio" name={`${uid}-target`} checked={target === 'new'} onChange={() => setMode('new')} />
-            Tập mới
-          </label>
-          {target === 'new' && (
-            <label className="field">
-              <span className="field-label">Tên tập mới</span>
-              <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <div className="import-actions">
+              <label className="btn btn-secondary btn-sm file-pick">
+                <Icon name="upload" />
+                Chọn tệp (.txt, .csv, .tsv)
+                <input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" className="visually-hidden" onChange={pickFile} />
+              </label>
+              <Button variant="ghost" className="btn-sm" onClick={() => void loadSample()}>
+                Dùng bộ mẫu N5
+              </Button>
+            </div>
+          </Step>
+
+          <Step id={`${uid}-split`} n={2} icon="flip" title="Cách tách">
+            <fieldset className="segmented">
+              <legend className="field-label">Giữa mặt trước và mặt sau</legend>
+              <div className="segmented-track">
+                {FACE_CHOICES.map((c) => (
+                  <label key={c.value} className="segment">
+                    <input type="radio" name={`${uid}-face`} checked={face === c.value} onChange={() => setFaceChoice(c.value)} />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {face === 'custom' && (
+              <label className="field">
+                <span className="field-label">Dấu ngăn mặt tùy chỉnh</span>
+                <input className="input input-short" value={faceCustom} onChange={(e) => setFaceCustom(e.target.value)} />
+              </label>
+            )}
+            <fieldset className="segmented">
+              <legend className="field-label">Giữa các thẻ</legend>
+              <div className="segmented-track">
+                {CARD_CHOICES.map((c) => (
+                  <label key={c.value} className="segment">
+                    <input type="radio" name={`${uid}-card`} checked={cardChoice === c.value} onChange={() => setCardChoice(c.value)} />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {cardChoice === 'custom' && (
+              <label className="field">
+                <span className="field-label">Dấu ngăn thẻ tùy chỉnh</span>
+                <input className="input input-short" value={cardCustom} onChange={(e) => setCardCustom(e.target.value)} />
+              </label>
+            )}
+            <label className="switch-row">
+              <span className="switch-label">Đổi mặt trước/sau</span>
+              <input type="checkbox" role="switch" className="switch" checked={swap} onChange={(e) => setSwap(e.target.checked)} />
             </label>
-          )}
-        </fieldset>
-      </section>
+          </Step>
 
-      <ImportPreview rows={rows} />
+          <Step id={`${uid}-target`} n={3} icon="decks" title="Nhập vào">
+            <fieldset className="segmented">
+              <legend className="visually-hidden">Tập nhận thẻ</legend>
+              <div className="segmented-track">
+                <label className="segment">
+                  <input
+                    type="radio"
+                    name={`${uid}-target`}
+                    checked={target === 'existing'}
+                    disabled={!decks || decks.length === 0}
+                    onChange={() => setMode('existing')}
+                  />
+                  Tập có sẵn
+                </label>
+                <label className="segment">
+                  <input type="radio" name={`${uid}-target`} checked={target === 'new'} onChange={() => setMode('new')} />
+                  Tập mới
+                </label>
+              </div>
+            </fieldset>
+            {target === 'existing' && chosenDeck && (
+              <div className="field">
+                {/* Not a wrapping label: that would add the chosen deck to the select's accessible name. */}
+                <label className="field-label" htmlFor={`${uid}-deck`}>
+                  Tập
+                </label>
+                <select
+                  id={`${uid}-deck`}
+                  className="input"
+                  value={chosenDeck.id}
+                  onChange={(e) => setDeckId(e.target.value)}
+                >
+                  {decks?.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.path}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {target === 'new' && (
+              <label className="field">
+                <span className="field-label">Tên tập mới</span>
+                <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              </label>
+            )}
+          </Step>
+        </div>
 
-      <div className="import-actions import-submit">
-        <Button variant="primary" disabled={!ready} onClick={() => void runImport()}>
-          Nhập {toWrite} thẻ
-        </Button>
+        <div className="import-side">
+          <Step id={`${uid}-preview`} n={4} icon="check" title="Xem trước">
+            <ImportPreview rows={rows} loading={existing === undefined && cards.length > 0} quoteLine={quoteLine} />
+          </Step>
+
+          <div className="import-submit">
+            <Button variant="primary" className="btn-lg" disabled={!ready} onClick={() => void runImport()}>
+              <Icon name="upload" />
+              Nhập {toWrite} thẻ
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
+  )
+}
+
+/** One numbered step of the importer: a card with the step's number, icon and title. */
+function Step({ id, n, icon, title, children }: { id: string; n: number; icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <section className="import-step panel" aria-labelledby={id}>
+      <h2 id={id} className="step-title">
+        <span className="step-num" aria-hidden="true">
+          {n}
+        </span>
+        <span className="step-name">{title}</span>
+        <Icon name={icon} className="step-icon" />
+      </h2>
+      <div className="step-body">{children}</div>
+    </section>
   )
 }

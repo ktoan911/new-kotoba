@@ -1,19 +1,95 @@
-/* Nhập thẻ: plain layout (the visual redesign comes later). Colours and sizes come only from tokens.css. */
+/* Nhập thẻ (spec §5.4): numbered step cards, a drop-zone paste area, segmented separators, a preview of
+   compact rows with status chips and a sticky "Nhập N thẻ". Only tokens.css values; mobile first (360 px). */
 
 .import-page {
   max-width: var(--content-wide);
 }
 
-.import-section {
+.import-layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.import-steps,
+.import-side {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.import-step {
+  padding: var(--space-4);
+}
+
+/* ---------- Step header: number, title, icon ---------- */
+
+.step-title {
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-lg);
+}
+
+.step-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--gradient-brand);
+  color: var(--color-on-brand);
+  box-shadow: var(--shadow-primary);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.step-name {
+  flex: 1 1 auto;
+}
+
+.step-icon {
+  color: var(--color-text-muted);
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ---------- Source: the paste area as a drop zone ---------- */
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.dropzone:focus-within,
+.dropzone[data-dragging] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.dropzone .field-hint {
+  margin: 0;
 }
 
 .import-text {
-  min-height: 10rem;
+  min-height: 11rem;
+  border-radius: var(--radius-md);
   font-family: var(--font-ja);
+  line-height: 1.7;
 }
 
 .import-actions {
@@ -22,46 +98,48 @@
   gap: var(--space-2);
 }
 
-.import-submit {
-  position: sticky;
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  padding: var(--space-3) 0;
-  background: var(--color-bg);
+/* ---------- Preview ---------- */
+
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .import-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.import-chip,
-.import-status {
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+.import-chip {
   font-size: var(--fs-sm);
-  line-height: 1.8;
-  white-space: nowrap;
 }
 
-.import-status-new {
-  border-color: var(--color-info-border);
-  background: var(--color-info-bg);
+.import-chip strong {
+  font-weight: 800;
 }
 
-.import-status-update {
-  border-color: var(--color-warning-border);
+.import-warning {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
   background: var(--color-warning-bg);
+  font-size: var(--fs-sm);
 }
 
-.import-status-duplicate,
-.import-status-missing {
-  border-style: dashed;
+.import-empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
   color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
 }
 
 .import-rows {
@@ -69,20 +147,40 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+}
+
+.import-space {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .import-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    'status front'
-    'status back';
+    'front status'
+    'back status';
   align-items: center;
   gap: 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  min-height: 3.75rem;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.import-row:last-child {
+  border-bottom: 0;
+}
+
+/* Skipped rows step back. */
+.import-row[data-status='duplicate'],
+.import-row[data-status='missing'] {
+  background: var(--color-surface-sunken);
 }
 
 .import-row-virtual {
@@ -108,18 +206,19 @@
 
 .import-front {
   grid-area: front;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: 700;
 }
 
 .import-back {
   grid-area: back;
   color: var(--color-text-muted);
+  font-size: var(--fs-sm);
 }
 
 .import-source {
   grid-area: front / front / back / back;
   color: var(--color-text-muted);
-  font-family: var(--font-mono, monospace);
   font-size: var(--fs-sm);
 }
 
@@ -129,8 +228,75 @@
   overscroll-behavior: contain;
 }
 
+/* ---------- "Nhập N thẻ": stays in reach above the tab bar ---------- */
+
+.import-submit {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-3));
+  display: flex;
+}
+
+.import-submit .btn {
+  flex: 1 1 auto;
+  box-shadow: var(--shadow-raised);
+}
+
+/* ---------- Done ---------- */
+
 .import-done {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.import-done > p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.import-done-mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--color-known);
+  color: var(--color-on-known);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-known) 18%, transparent);
+}
+
+.import-done-title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-xl);
+}
+
+.import-done .import-actions {
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 1024px) {
+  .import-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .import-side {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + var(--topbar-height) + var(--space-4));
+  }
+
+  .import-submit {
+    position: static;
+  }
+
+  .import-step {
+    padding: var(--space-5);
+  }
 }
