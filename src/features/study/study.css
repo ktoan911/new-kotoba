@@ -1,17 +1,25 @@
 /* "Học hôm nay". Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
 
 /*
- * The page fills the screen between the top and the bottom tab bar, and the card takes what the header and
- * the grade buttons leave, so on a 360×640 phone everything shows without scrolling. With banners on top
- * the card shrinks down to its minimum before the page scrolls.
+ * The page fills the screen between the top and the bottom tab bar, and the card grows into whatever the
+ * banners, the header and the grade buttons leave, so on a 360×640 phone everything shows without
+ * scrolling. With several banners on top the card shrinks down to its minimum before the page scrolls.
+ * The page reaches down to --space-2 above the tab bar: its negative bottom margin takes back the part of
+ * .main's bottom padding (--space-5) other pages keep as breathing room.
  */
 /* `.page.study-page`: base.css (with `.page`) loads after this file. */
 .page.study-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-height: calc(100dvh - env(safe-area-inset-top) - var(--nav-height) - env(safe-area-inset-bottom) - var(--space-5));
+  min-height: calc(100dvh - env(safe-area-inset-top) - var(--nav-height) - env(safe-area-inset-bottom) - var(--space-2));
+  margin-bottom: calc(var(--space-2) - var(--space-5));
   padding-top: var(--space-4);
+  padding-bottom: var(--space-2);
+}
+
+.study-page .banner {
+  margin-bottom: var(--space-1);
 }
 
 /* ---------- Header: title and tools, progress bar, count chips ---------- */
@@ -177,8 +185,8 @@
 .study-stage {
   display: flex;
   flex: 1 1 auto;
-  min-height: 10.5rem;
-  max-height: 34rem;
+  min-height: 12rem;
+  max-height: 36rem;
 }
 
 .study-stage > .fc {
@@ -451,8 +459,10 @@
   .page.study-page {
     max-width: 44rem;
     min-height: 0;
+    margin-bottom: 0;
     gap: var(--space-3);
     padding-top: var(--space-5);
+    padding-bottom: var(--space-5);
   }
 
   /* What the header, the banners and the buttons leave of a 1280×800 window, between 16 and 30 rem. */
