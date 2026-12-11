@@ -4,7 +4,7 @@ import { getDb } from '../../db/db'
 import { applyImport, importIntoNewDeck, loadDeckNotes, loadSampleN5Text } from '../../db/importService'
 import { saveSettings } from '../../db/settings'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
-import { planImport, type ExistingNote } from '../../lib/flashImport/plan'
+import { planImport, type ExistingNote, type PlanRow } from '../../lib/flashImport/plan'
 import { detectFaceSep, splitCards, unclosedQuoteLine, type CardSep, type FaceSep } from '../../lib/flashImport/split'
 import Button, { LinkButton } from '../../ui/Button'
 import Icon, { type IconName } from '../../ui/icons'
@@ -72,6 +72,8 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<Done>()
   const [dragging, setDragging] = useState(false)
+  // The bundled sample text, while the box still holds it unedited: then only missing words are added.
+  const [sampleText, setSampleText] = useState<string>()
   const persistAsked = useRef(false)
 
   const source = useDeferredValue(text)
@@ -99,8 +101,14 @@ export default function ImportPage() {
     return splitCards(source, { face: faceSep, card: cardSep, swap })
   }, [source, face, faceCustom, cardChoice, cardCustom, swap])
   const rows = useMemo(
-    () => (existing === undefined ? [] : planImport(cards, existing, targetDeckId ?? '')),
-    [cards, existing, targetDeckId],
+    () => {
+      if (existing === undefined) return []
+      const planned = planImport(cards, existing, targetDeckId ?? '')
+      // Like the button on Học hôm nay: sample words already in the deck keep their back (it may be a converted or edited one).
+      if (sampleText === undefined || text !== sampleText) return planned
+      return planned.map((r): PlanRow => (r.status === 'update' ? { ...r, status: 'duplicate' } : r))
+    },
+    [cards, existing, targetDeckId, sampleText, text],
   )
   const quoteLine = unclosedQuoteLine(cards, face === 'custom' ? { custom: faceCustom } : face)
   const counts = countByStatus(rows)
@@ -132,14 +140,16 @@ export default function ImportPage() {
 
   const loadSample = async () => {
     try {
-      setText(await loadSampleN5Text())
+      const sample = await loadSampleN5Text()
+      setText(sample)
+      setSampleText(sample)
       setFaceChoice('tab')
       setCardChoice('newline')
       setSwap(false)
-      const sample = decks?.find((x) => x.path === SAMPLE_DECK)
-      if (sample) {
+      const sampleDeck = decks?.find((x) => x.path === SAMPLE_DECK)
+      if (sampleDeck) {
         setMode('existing')
-        setDeckId(sample.id)
+        setDeckId(sampleDeck.id)
       } else {
         setMode('new')
         setNewName(SAMPLE_DECK)

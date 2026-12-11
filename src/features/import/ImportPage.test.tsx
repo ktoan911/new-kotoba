@@ -177,6 +177,19 @@ describe('ImportPage — tập mới và bộ mẫu', () => {
     })
   })
 
+  it('"Dùng bộ mẫu N5" keeps the back of a word the "Mẫu N5" deck already has', async () => {
+    await d.decks.add({ id: 'm', name: 'Mẫu N5', archived: false, createdAt: 0 })
+    await addNote(d, 'm', { front: '学生', back: 'Hán Việt: HỌC SINH (đã chuyển từ bản cũ)' })
+    const user = userEvent.setup()
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: 'Dùng bộ mẫu N5' }))
+    await waitFor(() => expect(chip('Mới')).toBe('14'))
+    expect(chip('Cập nhật')).toBe('0')
+    await user.click(screen.getByRole('button', { name: 'Nhập 14 thẻ' }))
+    expect(await screen.findByText('Đã thêm 14 thẻ, cập nhật 0 thẻ.')).toBeInTheDocument()
+    expect((await d.notes.toArray()).find((n) => n.front === '学生')?.back).toBe('Hán Việt: HỌC SINH (đã chuyển từ bản cũ)')
+  })
+
   it('reads a picked .tsv file', async () => {
     await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
     const user = userEvent.setup()
