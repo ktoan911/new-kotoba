@@ -17,6 +17,31 @@ function frontSize(text: string): 'xl' | 'lg' | 'md' | 'sm' {
 
 const backSize = (text: string): 'lg' | 'md' => (lengthOf(text) <= 80 ? 'lg' : 'md')
 
+/** A run of kana, kanji, CJK punctuation or full-width forms (the `JAPANESE` test of speech.ts, plus punctuation). */
+const JAPANESE_RUN = /([\u3000-\u303f\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uff60\uff66-\uff9f]+)/
+
+/**
+ * The back is mostly Vietnamese (Be Vietnam Pro) but often holds Japanese too: each Japanese run gets
+ * `lang="ja"`, which base.css maps to the Japanese font stack and the right Han glyph shapes. The text
+ * stays in one paragraph, so selection and the kanji chip are unaffected.
+ */
+function MixedText({ text }: { text: string }) {
+  // split() with one capture group: odd entries are the Japanese runs.
+  return (
+    <>
+      {text.split(JAPANESE_RUN).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} lang="ja">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
 /** The text of one face: the front is Japanese (`lang="ja"`); the back may hold an old note's image. */
 export function FaceText({ note, face }: { note: Note; face: Face }) {
   if (face === 'front') {
@@ -29,7 +54,7 @@ export function FaceText({ note, face }: { note: Note; face: Face }) {
   return (
     <>
       <p className="card-text card-text-back" data-size={backSize(note.back)}>
-        {note.back}
+        <MixedText text={note.back} />
       </p>
       {note.image && <img className="card-image" src={note.image} alt="Ảnh minh họa của thẻ" draggable={false} />}
     </>

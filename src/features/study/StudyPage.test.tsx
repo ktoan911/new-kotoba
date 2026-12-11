@@ -421,6 +421,9 @@ describe('StudyPage — nội dung thẻ', () => {
     const back = shownFace().querySelector('.card-text')!
     expect(back.textContent).toBe('がくせい\nhọc sinh')
     expect(back).toHaveClass('card-text-back')
+    // Only the Japanese run is tagged; the Vietnamese stays in the page language and font.
+    expect([...back.querySelectorAll('[lang="ja"]')].map((e) => e.textContent)).toEqual(['がくせい'])
+    expect(back).not.toHaveAttribute('lang')
     expect(within(shownFace()).getByRole('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
   })
 
