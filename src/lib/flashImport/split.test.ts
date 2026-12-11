@@ -219,6 +219,24 @@ describe('splitCards: a line without the face separator continues the card above
   });
 });
 
+describe('splitCards: with ";" or a custom card separator every record is one card as written', () => {
+  it('a multi-line term with labels and arrows stays whole', () => {
+    const text = '製造\tせいぞう###～家（か）\n👉 ～に従事している人 → Người hoạt động\n🧠 Ghi nhớ: nghề sáng tạo\t###見つめる\t###猫\tねこ';
+    expect(fb(splitCards(text, { face: 'tab', card: { custom: '###' }, swap: false }))).toEqual([
+      ['製造', 'せいぞう'],
+      ['～家（か）\n👉 ～に従事している人 → Người hoạt động\n🧠 Ghi nhớ: nghề sáng tạo', ''],
+      ['見つめる', ''],
+      ['猫', 'ねこ'],
+    ]);
+  });
+  it('a record without a separator is not joined to the one above', () => {
+    expect(fb(splitCards('猫\tねこ;con mèo', { face: 'tab', card: 'semicolon', swap: false }))).toEqual([
+      ['猫', 'ねこ'],
+      ['con mèo', ''],
+    ]);
+  });
+});
+
 describe('detectFaceSep with continuation lines', () => {
   it('picks comma when half the lines have one (the rest are wrapped lines)', () => {
     expect(detectFaceSep('用意,ようい\nSẵn sàng\n恵む,めぐむ\nCứu trợ')).toBe('comma');

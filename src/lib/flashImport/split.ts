@@ -268,6 +268,12 @@ export function splitCards(
   const full = rows.filter((r) => r.front !== '' && r.back !== '');
   const japaneseDeck = full.length > 0 && full.filter((r) => JAPANESE.test(r.front)).length / full.length >= 0.6;
 
+  // Only a newline between cards is ambiguous (a definition may wrap onto the next line). With ";" or a custom
+  // card separator every record is one card exactly as written.
+  if (opts.card !== 'newline') {
+    const exact = rows.map(({ line, source, front, back }) => ({ line, source, front, back }));
+    return opts.swap ? exact.map((c) => ({ ...c, front: c.back, back: c.front })) : exact;
+  }
   const out: RawCard[] = [];
   for (const r of rows) {
     const prev = out[out.length - 1];
