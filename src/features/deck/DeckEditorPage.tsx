@@ -222,6 +222,25 @@ function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Not
   )
   const toNewRow = () => focusRow(notes.length)
 
+  /** The floating button: glide down to the empty row, then put the caret in it. */
+  const glideToNewRow = () => {
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let done = false
+    const arrive = () => {
+      if (done) return
+      done = true
+      focusRow(notes.length)
+    }
+    window.addEventListener('scrollend', arrive, { once: true })
+    // Browsers without scrollend, or a page already at the end (no scroll, so no scrollend).
+    setTimeout(arrive, smooth ? 900 : 0)
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  }
+
+  // Shown until the empty row is in view.
+  const scrolled = virtualizer.scrollOffset ?? 0
+  const nearEnd = scrolled + window.innerHeight >= margin + virtualizer.getTotalSize() - ROW_ESTIMATE
+
   // "Thêm thẻ" from Kho từ opens the page at the empty row.
   const jumped = useRef(false)
   useEffect(() => {
@@ -296,6 +315,12 @@ function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Not
           )
         })}
       </ol>
+      {!nearEnd && (
+        <button type="button" className="deck-editor-fab" onClick={glideToNewRow} aria-label="Xuống cuối để thêm thẻ">
+          <Icon name="down" />
+          Thêm thẻ
+        </button>
+      )}
     </div>
   )
 }

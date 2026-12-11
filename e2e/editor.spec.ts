@@ -44,6 +44,26 @@ test('Kho từ → Thêm thẻ mở trang Sửa thẻ ở dòng trống; sửa m
   await expect(page.getByText('Mẫu N5 · 17 thẻ')).toBeVisible()
 })
 
+test('nút nổi "Thêm thẻ" trôi xuống dòng trống cuối và đặt sẵn con trỏ, rồi tự ẩn', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await loadSampleN5(page)
+  await page.goto('/#/decks')
+  await page.getByRole('link', { name: /^Mẫu N5 15 từ/ }).click()
+  await page.getByRole('link', { name: 'Sửa thẻ' }).click()
+  const fab = page.getByRole('button', { name: 'Xuống cuối để thêm thẻ' })
+  await expect(fab).toBeVisible()
+  await fab.click()
+  const newFront = page.getByRole('listitem', { name: 'Thẻ mới' }).getByRole('textbox', { name: 'Mặt trước' })
+  await expect(newFront).toBeFocused()
+  await expect(newFront).toBeInViewport()
+  await expect(fab).toBeHidden()
+  await page.keyboard.type('一方')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('いっぽう')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Mẫu N5 · 16 thẻ')).toBeVisible()
+})
+
 test.describe('360 px', () => {
   test.use({ viewport: { width: 360, height: 740 } })
   test('trang Sửa thẻ không tràn ngang', async ({ page }) => {

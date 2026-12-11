@@ -33,6 +33,7 @@ export const ICON_NAMES = [
   'storage',
   'trash',
   'file',
+  'down',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -106,6 +107,8 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  // An arrow pointing down: "go to the end of the list".
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
   // Three dots in a row: "more actions".
   more: (
     <>
