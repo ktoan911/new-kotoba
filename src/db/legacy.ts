@@ -2,6 +2,7 @@ import { createEmptyCard } from 'ts-fsrs'
 import type { Card, Note, ReviewLog, StoredFsrsCard } from './types'
 import { newId } from '../lib/ids'
 import { fromFsrsCard } from '../lib/srs/fsrs'
+import { isFsrsCard } from './backup'
 
 /**
  * Phase-1 data (DB versions 1–2, backup format 1) to the front/back model (spec §5.1). Shared by the
@@ -93,8 +94,10 @@ export function pickKeptCard(cards: LegacyCard[]): LegacyCard {
   return best
 }
 
-function toCard(c: LegacyCard): Card {
-  const card: Card = { id: c.id, noteId: c.noteId, fsrs: c.fsrs, suspended: c.suspended === true }
+/** The kept card; a malformed `fsrs` (which would throw in the queue on every load) becomes a New card. */
+function toCard(c: LegacyCard, noteCreatedAt: number): Card {
+  const fsrs = isFsrsCard(c.fsrs) ? c.fsrs : fromFsrsCard(createEmptyCard(new Date(noteCreatedAt)))
+  const card: Card = { id: c.id, noteId: c.noteId, fsrs, suspended: c.suspended === true }
   if (typeof c.buriedUntil === 'number') card.buriedUntil = c.buriedUntil
   return card
 }
@@ -127,7 +130,7 @@ export function migrateLegacy(
       continue
     }
     const kept = pickKeptCard(own)
-    outCards.push(toCard(kept))
+    outCards.push(toCard(kept, note.createdAt))
     for (const c of own) keptId.set(c.id, kept.id)
   }
   const outLogs = logs.map((l) => {

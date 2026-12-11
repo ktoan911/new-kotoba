@@ -33,7 +33,7 @@ const isRating = (v: unknown) => v === 1 || v === 2 || v === 3 || v === 4
 
 const FSRS_NUMBERS = ['due', 'stability', 'difficulty', 'scheduled_days', 'learning_steps', 'reps', 'lapses']
 
-const isFsrsCard = (f: unknown) =>
+export const isFsrsCard = (f: unknown) =>
   isObj(f) && FSRS_NUMBERS.every((k) => isNum(f[k])) && isState(f.state) && optNum(f.last_review)
 
 const isDeck = (r: Row) =>

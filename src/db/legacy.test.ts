@@ -162,6 +162,19 @@ describe('migrateLegacy', () => {
     expect(cards.map((c) => c.id)).toEqual(['k', 'w'])
   })
 
+  it('turns a missing or malformed fsrs into a fresh New card and keeps the note', () => {
+    for (const bad of [undefined, null, 'x', {}, { ...fsrs(3), due: 'soon' }, { ...fsrs(3), state: 9 }]) {
+      const { notes, cards } = migrateLegacy(
+        [{ ...FULL, createdAt: 77 }],
+        [{ ...card('k', 'n1', 'recognize', 3), fsrs: bad } as unknown as LegacyCard],
+        [],
+      )
+      expect(notes).toHaveLength(1)
+      expect(cards).toHaveLength(1)
+      expect(cards[0]).toMatchObject({ id: 'k', noteId: 'n1', fsrs: { state: 0, reps: 0, due: 77 } })
+    }
+  })
+
   it('gives a note without any card a fresh New card', () => {
     const { cards } = migrateLegacy([{ ...FULL, createdAt: 77 }], [], [])
     expect(cards).toHaveLength(1)

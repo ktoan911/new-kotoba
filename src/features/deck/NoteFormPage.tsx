@@ -75,7 +75,7 @@ export default function NoteFormPage() {
   } else if (id !== undefined && detail === null) {
     body = (
       <EmptyState
-        title="Không tìm thấy từ này"
+        title="Không tìm thấy thẻ này"
         body={<p>Từ này có thể đã bị xóa.</p>}
         actions={<LinkButton to="/decks">Về Kho từ</LinkButton>}
       />
@@ -84,7 +84,7 @@ export default function NoteFormPage() {
     body = (
       <EmptyState
         title="Chưa có tập nào"
-        body={<p>Hãy tạo một tập trong Kho từ trước khi thêm từ.</p>}
+        body={<p>Hãy tạo một tập trong Kho từ trước khi thêm thẻ.</p>}
         actions={<LinkButton to="/decks">Mở Kho từ</LinkButton>}
       />
     )
@@ -144,15 +144,15 @@ function NoteForm({ note, decks, initialDeckId }: NoteFormProps) {
     try {
       if (!note) {
         await addNote(d, form.deckId, input)
-        toast.show({ message: `Đã thêm từ ${input.front}` })
+        toast.show({ message: `Đã thêm thẻ ${input.front}` })
         navigate(`/decks/${form.deckId}`)
         return
       }
       await updateNote(d, note.id, { ...input, deckId: form.deckId })
-      toast.show({ message: `Đã lưu từ ${input.front}` })
+      toast.show({ message: `Đã lưu thẻ ${input.front}` })
       leave(form.deckId)
     } catch {
-      toast.show({ message: 'Không lưu được từ. Hãy thử lại.' })
+      toast.show({ message: 'Không lưu được thẻ. Hãy thử lại.' })
       setBusy(false)
     }
   }
