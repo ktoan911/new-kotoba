@@ -148,7 +148,7 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 
 ## Dữ liệu và sao lưu
 
-- **Mọi dữ liệu nằm trong trình duyệt này** (IndexedDB), không gửi lên máy chủ nào. Trình duyệt khác, máy khác, chế độ ẩn danh hay app đã cài trên iPhone đều có kho riêng.
+- **Mọi dữ liệu nằm trong trình duyệt này** (IndexedDB). Trình duyệt khác, máy khác, chế độ ẩn danh hay app đã cài trên iPhone đều có kho riêng. Chỉ khi bạn bật **Đồng bộ** (bên dưới), dữ liệu mới được gửi tới cơ sở dữ liệu Turso của chính bạn.
 - Xóa dữ liệu trang web của trình duyệt (hoặc iOS dọn bộ nhớ của trang lâu không mở) là **mất hết**. App xin `navigator.storage.persist()` sau lần nhập đầu tiên, nhưng đó không phải bảo đảm.
 - **Hãy sao lưu thường xuyên**: Cài đặt → Sao lưu tải về file JSON (định dạng 2) chứa mọi tập, thẻ, lịch ôn, lịch sử ôn và cài đặt. App nhắc khi đã hơn 14 ngày chưa sao lưu. File sao lưu giai đoạn 1 (định dạng 1) vẫn khôi phục được: app chuyển sang thẻ hai mặt giống như khi nâng cấp kho dữ liệu.
 - **Khôi phục thay toàn bộ dữ liệu hiện tại** bằng nội dung file (không trộn). App kiểm tra file trước; file sai cấu trúc thì không đổi gì. Muốn chuyển dữ liệu sang máy/trình duyệt khác: sao lưu ở máy cũ, khôi phục ở máy mới.
@@ -158,6 +158,25 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 
 - **Cảnh báo tab cũ khi nâng cấp:** nếu một tab (hoặc app đã cài) vẫn đang chạy bản giai đoạn 1 lúc bản 1.5 nâng cấp kho dữ liệu, tab đó sẽ ngừng hoạt động (kho đã sang phiên bản 3, mã cũ không đọc được). **Đóng hết tab cũ rồi mở lại app**; dữ liệu không mất. Bản 1.5 khi bị tab mới hơn nâng cấp thì tự đóng kho và tải lại.
 
+## Đồng bộ giữa các máy (Turso)
+
+Để máy tính và điện thoại có cùng tập, thẻ và tiến độ học. Mỗi người dùng tạo **một cơ sở dữ liệu Turso của riêng mình** (gói miễn phí là đủ), rồi dán URL và token vào app trên từng máy. App là trang tĩnh nên không thể giấu một token chung trong mã; vì vậy không có token nào nằm trong mã nguồn hay bản build.
+
+1. Tạo tài khoản ở turso.tech, cài Turso CLI (`curl -sSfL https://get.tur.so/install.sh | bash`), rồi `turso auth login`.
+2. `turso db create kotoba`
+3. `turso db show kotoba --url` → URL dạng `libsql://kotoba-<tên>.<vùng>.turso.io`
+4. `turso db tokens create kotoba` → token (chuỗi dài). Giữ kín: ai có token là đọc/sửa được dữ liệu.
+5. Trên **từng máy**: Cài đặt → Đồng bộ giữa các máy → dán URL và token → **Kết nối và đồng bộ**.
+
+Cách hoạt động:
+
+- Đồng bộ tập, thẻ (cả mặt trước/sau), lịch ôn và lịch sử ôn. **Cài đặt không đồng bộ** (mỗi máy giữ cài đặt riêng).
+- App tự đồng bộ khi mở, khi quay lại app, khi có mạng trở lại, khoảng 2 giây sau mỗi thay đổi và 5 phút một lần khi đang mở. Không có mạng thì thay đổi được giữ lại và gửi ở lần sau.
+- Hai máy cùng sửa một thẻ: **bản sửa sau cùng thắng** (theo giờ của máy). Xóa thẻ, xóa tập, **Khôi phục từ file** và **Xóa toàn bộ dữ liệu** trên một máy cũng áp dụng cho các máy kia.
+- Lần kết nối đầu tiên trên một máy sẽ **trộn** dữ liệu của máy đó với dữ liệu trên Turso. Nếu đã nhập cùng một bộ thẻ trên cả hai máy trước khi đồng bộ thì sẽ có hai bản (mỗi lần nhập tạo thẻ mới); tốt nhất là chỉ nhập trên một máy, máy kia kết nối khi còn trống.
+- **Ngắt kết nối** chỉ dừng đồng bộ trên máy đó, dữ liệu trên máy vẫn còn. Những gì xóa trong lúc đã ngắt sẽ quay lại khi kết nối lại.
+- Token lưu trong trình duyệt của máy đó (localStorage), không có trong file sao lưu.
+- Dữ liệu trên Turso nằm trong một bảng `kotoba_records` (mỗi tập/thẻ/lượt ôn một dòng JSON). Turso gói miễn phí: khoảng 5 GB, 500 triệu dòng đọc/tháng; một bộ ~1.700 thẻ chỉ dùng vài nghìn dòng.
 
 ## Dữ liệu Hán tự
 
@@ -320,6 +339,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Trang Giới thiệu: thêm mục "Dữ liệu Hán tự", sửa bảng phông chữ thành Be Vietnam Pro và Noto Sans JP (Klee One, Zen Kaku Gothic New đã bỏ ở thiết kế mới).
 - **Giao diện các màn còn lại (task 9).** Kho từ có ô "Tìm tập" lọc theo tên/đường dẫn tập (khớp không dấu, hiện danh sách phẳng theo đường dẫn); "Nhập thẻ" và "Thêm thẻ" ở đầu trang (khi đang mở một tập thì nhắm vào tập đó), "Tạo tập mới" là ô viền đứt cuối danh sách. Tập không có màu dùng nền chuyển sắc của logo cho ô chữ cái đầu. Trên điện thoại, bảng từ của tập không có tập con ẩn cột Tập. Thanh thao tác hàng loạt nổi trên thanh điều hướng. Nút "Xóa" và nút đóng luôn nằm cố định cạnh nhau; "Gắn tag", "Chuyển tập", "Tạm ẩn" hiện thẳng; "Bỏ tag", "Bỏ tạm ẩn", "Học lại từ đầu" nằm trong menu "⋯" (dùng được bằng phím mũi tên, Home/End, Esc; vẫn hỏi lại bằng hộp thoại như cũ). Trên điện thoại các nút xuống dòng vừa khung 360 px, không cuộn ngang. Trang Nhập nhận cả tệp kéo thả vào ô dán. Cảnh báo ngoặc kép: khi tách theo Tab/phẩy, một thẻ trải nhiều dòng mà có số dấu `"` lẻ thì báo dòng của thẻ đó (`unclosedQuoteLine`). Khi đổi tập nhận, kết quả đọc thẻ có sẵn được gắn mã tập; chưa khớp thì coi như đang tải (không hiện trạng thái, nút Nhập tắt). Ô "Chuỗi hiện tại" ở Thống kê dùng nền màu chính (cặp chữ/nền đã có test) thay vì nền chuyển sắc, vì chữ trắng trên đầu sáng của dải chuyển sắc chưa đạt 4.5:1. Cài đặt: các mục bật/tắt là công tắc (`role="switch"`), giao diện chọn bằng nút phân đoạn, Nhập thẻ và Giới thiệu là hai dòng liên kết, "Thẻ hay quên" gộp vào "Thẻ học". Màn Học kéo trang xuống sát thanh điều hướng để thẻ cao hơn khi có banner.
 - **Task 10 (dọn cuối).** Tiêu đề form là "Thêm thẻ" / "Sửa thẻ" (khớp nút "Thêm thẻ"). Trên điện thoại, tiêu đề cột "Tập" của bảng thẻ cũng ẩn khi tập không có tập con (trước đó chỉ ẩn ô dữ liệu). PNG icon và ảnh khởi động nén bằng pngquant + oxipng một lần (xem `scripts/build-icons.mjs`), nên pwa-512 từ ~111 KB còn ~7 KB, maskable ~87 KB còn ~12 KB, ảnh khởi động ~45 KB còn ~5-14 KB; chạy lại `build-icons.mjs` thì phải nén lại. `e2e/journey.spec.ts` là bài e2e cả hành trình (app trống → bộ mẫu N5 → học → màn xong → Lật thẻ tự do → nhập 猫/犬 → nhập lại ra "Trùng"); các bài còn lại giữ nguyên chiều sâu từng phần.
+- **Đồng bộ bằng Turso, không dùng SDK.** App gọi thẳng HTTP API của Turso (`POST /v2/pipeline`) bằng `fetch` (+3 KB gzip); SDK đồng bộ trình duyệt của Turso (`@tursodatabase/sync-browser`) còn là bản thử nghiệm. Dexie vẫn là nơi lưu chính; mỗi thay đổi ở `decks`/`notes`/`cards`/`reviewLogs` được ghi lại (qua hook của Dexie, sau khi giao dịch xong) trong một kho nhỏ riêng `kotoba-sync`, nên kho chính, phiên bản kho (vẫn 3) và file sao lưu không đổi. Mỗi lần đồng bộ: đẩy các thay đổi chưa gửi, rồi kéo những gì máy chủ nhận sau con trỏ của máy này (cột `seq` tăng dần), giữ bản mới hơn (last write wins, theo giờ thay đổi). Xóa để lại dấu "đã xóa" trên máy chủ. Bản kéo về được kiểm tra đúng cấu trúc như khi khôi phục sao lưu; dòng hỏng bị bỏ qua. Khi kết nối, mỗi bản ghi trên máy được tính giờ theo chính nó (giờ sửa thẻ, lần ôn cuối của thẻ, giờ ôn, giờ tạo tập) để bản mới hơn thắng khi trộn. CSP `connect-src` thêm `https://*.turso.io`. Kiểm thử dùng SQLite thật của Node (`node:sqlite`) giả làm máy chủ Turso, nên câu SQL được chạy thật.
 - **Trang Sửa thẻ kiểu Quizlet (`#/decks/:id/edit`).** Mở từ nút "Sửa thẻ" ở đầu tập, hoặc "Thêm thẻ" khi đang mở một tập (khi đó con trỏ nằm sẵn ở dòng trống cuối). Mọi thẻ của tập (không gồm tập con) là các dòng đánh số theo thứ tự thêm, sửa thẳng hai mặt; một dòng tự lưu khi con trỏ rời khỏi nó, đầu trang hiện "Đã lưu". Dòng cuối luôn trống để gõ thẻ mới: Enter ở mặt trước sang mặt sau, Enter ở mặt sau lưu rồi quay về dòng trống (khi đang gõ bộ gõ tiếng Nhật thì Enter vẫn để chọn chữ), Shift+Enter xuống dòng trong ô. Thẻ thiếu một mặt không được lưu và có báo ngay dưới dòng. Nút thùng rác xóa thẻ (có "Hoàn tác"). Khi chưa thấy dòng trống cuối, góc dưới bên phải có nút nổi "↓ Thêm thẻ": trang trôi mượt xuống dòng trống (tức thì nếu máy bật giảm chuyển động) và đặt sẵn con trỏ ở mặt trước; tới gần cuối thì nút tự ẩn. Sửa nội dung giữ nguyên tiến độ học. Chỉ những dòng gần màn hình được vẽ (TanStack Virtual theo cuộn trang; dòng đang có con trỏ luôn được giữ), nên với tập 1.649 thẻ: mở trang ~0,9 s, lưu một thẻ ~80 ms, thêm một thẻ ~120 ms (Chromium, e2e). "Thêm thẻ" khi chưa chọn tập vẫn mở form một thẻ như cũ.
 - Nhấn cùng một nút chấm hai lần trong 350 ms bị coi là bấm đúp và bỏ qua (chống chấm đôi); thẻ mới chấm "Đã thuộc" lần đầu vẫn hiện lại một lần theo bước học của FSRS, nên cần hai lần "Đã thuộc" để thẻ mới thoát khỏi hàng đợi trong ngày.
 

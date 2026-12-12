@@ -177,3 +177,15 @@
     padding: var(--space-5);
   }
 }
+
+/* Đồng bộ: the form's fields stacked; the host may be long, so it wraps anywhere. */
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sync-host {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}

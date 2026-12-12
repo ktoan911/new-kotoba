@@ -45,7 +45,7 @@ export default function BackupSection() {
 
   return (
     <>
-      <p className="field-hint">File sao lưu chứa mọi tập, từ, tiến độ học, cài đặt và câu chuyện chữ Hán. Hãy cất nó ở nơi an toàn.</p>
+      <p className="field-hint">File sao lưu chứa mọi tập, thẻ, tiến độ học và cài đặt. Hãy cất nó ở nơi an toàn.</p>
       {lastBackupAt !== undefined && (
         <p className="settings-status">
           {lastBackupAt === null ? 'Chưa sao lưu' : `Lần sao lưu gần nhất: ${formatDateTime(lastBackupAt)}`}

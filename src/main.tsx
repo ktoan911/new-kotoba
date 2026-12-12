@@ -8,6 +8,7 @@ import ErrorBoundary from './ui/ErrorBoundary'
 import { notifyIfDue } from './pwa/notify'
 import { registerServiceWorker } from './pwa/registerSW'
 import { enableWebFonts } from './styles/fonts'
+import { startSync } from './sync/sync'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/buttons.css'
@@ -31,6 +32,9 @@ createRoot(document.getElementById('root')!).render(
 )
 
 registerServiceWorker()
+
+// Đồng bộ (Turso), when this device was connected in Cài đặt.
+startSync()
 
 // TK §10: "time to study" notification when the installed app opens or comes back to the foreground.
 void notifyIfDue()

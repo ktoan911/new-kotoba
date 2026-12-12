@@ -34,6 +34,7 @@ export const ICON_NAMES = [
   'trash',
   'file',
   'down',
+  'sync',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -182,6 +183,15 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M4 6.5h16M9.5 6.5V4.5h5v2" />
       <path d="M6 6.5 7 19a1.75 1.75 0 0 0 1.75 1.5h6.5A1.75 1.75 0 0 0 17 19l1-12.5" />
       <path d="M10 11v5.5M14 11v5.5" />
+    </>
+  ),
+  // Two arrows chasing each other round a circle: data kept the same on every device.
+  sync: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5" />
+      <path d="M4 4v4.5h4.5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.3l1.7-1.8" />
+      <path d="M20 20v-4.5h-4.5" />
     </>
   ),
   file: (

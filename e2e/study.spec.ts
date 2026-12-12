@@ -142,6 +142,8 @@ test.describe('360×640', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
 
   test('thẻ và hai nút chấm nằm gọn trong màn hình, trang không cuộn', async ({ page }) => {
+    // Mid-morning, before the reminder time: past it, the "Đến giờ học rồi!" banner sits above the card too.
+    await page.clock.setFixedTime(new Date('2026-06-01T10:00:00'))
     await loadSampleN5(page)
     // With the backup reminder that a fresh install shows above the card.
     await expect(page.getByText(/Đã lâu chưa sao lưu/)).toBeVisible()

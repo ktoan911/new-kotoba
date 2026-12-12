@@ -6,7 +6,7 @@ import vercelFile from '../../vercel.json?raw'
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
   "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; " +
-  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; " +
+  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://*.turso.io; worker-src 'self'; " +
   "manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
 const IMMUTABLE = 'public, max-age=31536000, immutable'

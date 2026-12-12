@@ -7,7 +7,7 @@ describe('Icon', () => {
     expect([...ICON_NAMES].sort()).toEqual(
       [
         ...['close', 'decks', 'edit', 'flip', 'kanji', 'next', 'plus', 'prev', 'settings', 'shuffle', 'speaker', 'stats', 'study', 'undo'],
-        ...['more', 'search', 'upload', 'download', 'check', 'alert', 'info', 'calendar', 'bell', 'palette', 'storage', 'trash', 'file', 'down'],
+        ...['more', 'search', 'upload', 'download', 'check', 'alert', 'info', 'calendar', 'bell', 'palette', 'storage', 'trash', 'file', 'down', 'sync'],
       ].sort(),
     )
   })

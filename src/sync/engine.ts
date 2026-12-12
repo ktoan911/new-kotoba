@@ -1,0 +1,284 @@
+import Dexie, { type EntityTable, type Transaction } from 'dexie'
+import { isValidRow } from '../db/backup'
+import type { KotobaDB } from '../db/db'
+
+/**
+ * Sync between devices (last write wins). Every change to a synced table is noted, with the time it was made,
+ * in a separate small database (`state`), so the main database and its backups stay as they are. A sync
+ * pushes the changes not sent yet, then pulls what the server took after this device's cursor, keeping a
+ * pulled record only when it is newer than the one here. Deleting leaves a mark ("deleted"), so a delete
+ * travels like any other change. Settings stay per device.
+ */
+
+export const SYNCED = ['decks', 'notes', 'cards', 'reviewLogs'] as const
+export type SyncedTable = (typeof SYNCED)[number]
+
+export interface PushRow {
+  tbl: SyncedTable
+  id: string
+  /** the record, or null once deleted */
+  data: object | null
+  mod: number
+  deleted: boolean
+}
+
+export interface RemoteRow extends Omit<PushRow, 'data'> {
+  /** as the server holds it: null once deleted, undefined when its JSON did not parse */
+  data: unknown
+  seq: number
+}
+
+/** The server side, as the engine needs it; `tursoRemote` is the real one. */
+export interface Remote {
+  init(): Promise<void>
+  /** Each row replaces the server's copy only when its `mod` is newer. */
+  push(rows: PushRow[]): Promise<void>
+  /** Rows the server took after `seq` `after`, in order. */
+  pull(after: number, limit: number): Promise<RemoteRow[]>
+}
+
+interface StateRow {
+  /** `${tbl}:${id}` */
+  k: string
+  tbl: SyncedTable
+  id: string
+  mod: number
+  /** 1 while the change is not on the server yet */
+  dirty: 0 | 1
+  deleted: 0 | 1
+}
+
+interface CursorRow {
+  key: string
+  value: number
+}
+
+export class SyncStateDb extends Dexie {
+  state!: EntityTable<StateRow, 'k'>
+  meta!: EntityTable<CursorRow, 'key'>
+
+  constructor(name: string) {
+    super(name)
+    this.version(1).stores({ state: 'k, dirty', meta: 'key' })
+  }
+}
+
+export interface SyncResult {
+  pushed: number
+  pulled: number
+}
+
+const PUSH_CHUNK = 200
+export const PULL_PAGE = 500
+const key = (tbl: string, id: string) => `${tbl}:${id}`
+const order = (t: SyncedTable) => SYNCED.indexOf(t)
+
+/** When a record last changed, as far as it says; 0 when it does not. */
+function recordTime(tbl: SyncedTable, r: Record<string, unknown>): number {
+  const t =
+    tbl === 'notes' ? r.updatedAt : tbl === 'cards' ? (r.fsrs as { last_review?: unknown } | undefined)?.last_review : tbl === 'reviewLogs' ? r.reviewedAt : r.createdAt
+  return typeof t === 'number' && Number.isFinite(t) ? t : 0
+}
+
+type Op = { tbl: SyncedTable; id: string; deleted: boolean }
+
+export class SyncEngine {
+  private enabled = false
+  private lastMod = 0
+  /** transactions that apply pulled records: not changes made here */
+  private readonly own = new WeakSet<Transaction>()
+  private readonly pending = new WeakMap<Transaction, Map<string, Op>>()
+  private readonly unhook: (() => void)[] = []
+  private running: Promise<SyncResult> | undefined
+  /** called after a local change is noted (to schedule a sync) */
+  onChange: () => void = () => {}
+
+  constructor(
+    readonly db: KotobaDB,
+    readonly state: SyncStateDb,
+    private readonly clock: () => number = Date.now,
+  ) {}
+
+  get isEnabled(): boolean {
+    return this.enabled
+  }
+
+  /** Start noting changes (a sync is set up on this device). */
+  enable(): void {
+    if (this.enabled) return
+    this.enabled = true
+    for (const tbl of SYNCED) {
+      const table = this.db.table(tbl)
+      const creating = (primKey: unknown, obj: { id: string }, tx: Transaction) => {
+        this.note(tx, tbl, String(primKey ?? obj.id), false)
+      }
+      const updating = (_mods: object, primKey: unknown, _obj: unknown, tx: Transaction) => {
+        this.note(tx, tbl, String(primKey), false)
+      }
+      const deleting = (primKey: unknown, _obj: unknown, tx: Transaction) => {
+        this.note(tx, tbl, String(primKey), true)
+      }
+      table.hook('creating', creating)
+      table.hook('updating', updating)
+      table.hook('deleting', deleting)
+      this.unhook.push(() => {
+        table.hook('creating').unsubscribe(creating)
+        table.hook('updating').unsubscribe(updating)
+        table.hook('deleting').unsubscribe(deleting)
+      })
+    }
+  }
+
+  disable(): void {
+    this.enabled = false
+    for (const off of this.unhook.splice(0)) off()
+  }
+
+  /** Increasing on this device, so two changes in the same millisecond still order. */
+  private nextMod(): number {
+    this.lastMod = Math.max(this.clock(), this.lastMod + 1)
+    return this.lastMod
+  }
+
+  private note(tx: Transaction, tbl: SyncedTable, id: string, deleted: boolean): void {
+    let root = tx
+    while (root.parent) root = root.parent
+    if (this.own.has(root)) return
+    let ops = this.pending.get(root)
+    if (!ops) {
+      const fresh = new Map<string, Op>()
+      ops = fresh
+      this.pending.set(root, fresh)
+      // Written once the change is committed; a rolled-back transaction changed nothing.
+      root.on('complete', () => void this.record([...fresh.values()]))
+    }
+    ops.set(key(tbl, id), { tbl, id, deleted })
+  }
+
+  private async record(ops: Op[]): Promise<void> {
+    const mod = this.nextMod()
+    await this.state.state.bulkPut(
+      ops.map((o) => ({ k: key(o.tbl, o.id), tbl: o.tbl, id: o.id, mod, dirty: 1, deleted: o.deleted ? 1 : 0 })),
+    )
+    this.onChange()
+  }
+
+  /**
+   * A new connection: forget what was synced before, and count every record here as a change to send, dated
+   * by when it last changed as far as the record tells (a note's edit, a card's last review), so the newer
+   * copy wins against the server's and records only one side has go to the other.
+   */
+  async reset(): Promise<void> {
+    await this.state.transaction('rw', this.state.state, this.state.meta, async () => {
+      await this.state.state.clear()
+      await this.state.meta.clear()
+    })
+    for (const tbl of SYNCED) {
+      const records = (await this.db.table(tbl).toArray()) as Record<string, unknown>[]
+      await this.state.state.bulkPut(
+        records.map((r) => {
+          const id = String(r.id)
+          return { k: key(tbl, id), tbl, id, mod: recordTime(tbl, r), dirty: 1 as const, deleted: 0 as const }
+        }),
+      )
+    }
+  }
+
+  /** One sync at a time: a call during a sync waits for it, then syncs again. */
+  sync(remote: Remote): Promise<SyncResult> {
+    const prev = this.running
+    const run = (async () => {
+      if (prev) await prev.catch(() => {})
+      return this.syncOnce(remote)
+    })()
+    this.running = run
+    void run.finally(() => {
+      if (this.running === run) this.running = undefined
+    }).catch(() => {})
+    return run
+  }
+
+  private async syncOnce(remote: Remote): Promise<SyncResult> {
+    await remote.init()
+    const pushed = await this.push(remote)
+    const pulled = await this.pull(remote)
+    return { pushed, pulled }
+  }
+
+  private async push(remote: Remote): Promise<number> {
+    const dirty = (await this.state.state.where('dirty').equals(1).toArray()).sort(
+      (a, b) => order(a.tbl) - order(b.tbl) || a.mod - b.mod,
+    )
+    for (let i = 0; i < dirty.length; i += PUSH_CHUNK) {
+      const chunk = dirty.slice(i, i + PUSH_CHUNK)
+      const rows: PushRow[] = []
+      for (const tbl of SYNCED) {
+        const part = chunk.filter((s) => s.tbl === tbl)
+        if (part.length === 0) continue
+        const records = (await this.db.table(tbl).bulkGet(part.map((s) => s.id))) as (object | undefined)[]
+        part.forEach((s, j) => {
+          const data = s.deleted ? undefined : records[j]
+          rows.push({ tbl, id: s.id, data: data ?? null, mod: s.mod, deleted: data === undefined })
+        })
+      }
+      await remote.push(rows)
+      // Sent: no longer dirty, unless it changed again meanwhile.
+      await this.state.transaction('rw', this.state.state, async () => {
+        const now = await this.state.state.bulkGet(chunk.map((s) => s.k))
+        await this.state.state.bulkPut(
+          now.flatMap((s, j) => (s && s.mod === chunk[j].mod ? [{ ...s, dirty: 0 as const }] : [])),
+        )
+      })
+    }
+    return dirty.length
+  }
+
+  private async pull(remote: Remote): Promise<number> {
+    let applied = 0
+    for (;;) {
+      const cursor = (await this.state.meta.get('cursor'))?.value ?? 0
+      const rows = await remote.pull(cursor, PULL_PAGE)
+      if (rows.length === 0) break
+      applied += await this.apply(rows)
+      await this.state.meta.put({ key: 'cursor', value: rows[rows.length - 1].seq })
+      if (rows.length < PULL_PAGE) break
+    }
+    return applied
+  }
+
+  /** Keeps a pulled record only when it is newer than the copy here and has the shape the app reads. */
+  private async apply(rows: RemoteRow[]): Promise<number> {
+    const known = await this.state.state.bulkGet(rows.map((r) => key(r.tbl, r.id)))
+    const latest = new Map<string, RemoteRow>()
+    rows.forEach((r, i) => {
+      if (!SYNCED.includes(r.tbl)) return
+      const here = known[i]
+      if (here && here.mod >= r.mod) return
+      if (!r.deleted && !(isValidRow(r.tbl, r.data) && (r.data as { id: unknown }).id === r.id)) return
+      latest.set(key(r.tbl, r.id), r)
+    })
+    const take = [...latest.values()]
+    if (take.length === 0) return 0
+    await this.db.transaction('rw', [...SYNCED], async (tx) => {
+      this.own.add(tx)
+      for (const tbl of SYNCED) {
+        const mine = take.filter((r) => r.tbl === tbl)
+        const gone = mine.filter((r) => r.deleted).map((r) => r.id)
+        const kept = mine.filter((r) => !r.deleted).map((r) => r.data as object)
+        if (gone.length) await this.db.table(tbl).bulkDelete(gone)
+        if (kept.length) await this.db.table(tbl).bulkPut(kept)
+      }
+    })
+    await this.state.transaction('rw', this.state.state, async () => {
+      const now = await this.state.state.bulkGet(take.map((r) => key(r.tbl, r.id)))
+      await this.state.state.bulkPut(
+        take.flatMap((r, i) =>
+          now[i] && now[i].mod >= r.mod
+            ? []
+            : [{ k: key(r.tbl, r.id), tbl: r.tbl, id: r.id, mod: r.mod, dirty: 0 as const, deleted: r.deleted ? (1 as const) : (0 as const) }],
+        ),
+      )
+    })
+    return take.length
+  }
+}

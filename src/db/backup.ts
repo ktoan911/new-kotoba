@@ -73,6 +73,11 @@ const ROW_CHECKS = {
   meta: isMeta,
 } satisfies Record<string, (r: Row) => boolean>
 type TableName = keyof typeof ROW_CHECKS
+
+/** Whether a row has the shape a current table holds (the same check a restore makes). */
+export function isValidRow(table: TableName, row: unknown): boolean {
+  return isObj(row) && ROW_CHECKS[table](row)
+}
 /** The tables of a backup, in the order they are written. Must name every table of the database. */
 export const TABLE_NAMES = Object.keys(ROW_CHECKS) as TableName[]
 
