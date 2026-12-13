@@ -2,10 +2,14 @@ import { useId, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { getDb } from '../../db/db'
 import { createDeck, deleteDeck, mergeDecks, updateDeck, type DeckWithCounts } from '../../db/decks'
-import { useSettings } from '../../hooks/useLiveQuery'
+import { clearStars, setStarredOnly } from '../../db/starred'
+import { useNow, useSettings } from '../../hooks/useLiveQuery'
 import { subtreeIds } from '../../lib/decks'
-import Button from '../../ui/Button'
+import { formatDate } from '../../lib/format'
+import { STARRED_DAYS } from '../../lib/starred'
+import Button, { LinkButton } from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
+import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 
 /** Deck dialogs of Kho từ (TK §9 "Kho từ", "Xóa tập"). Each one does its own write and reports errors inline. */
@@ -25,6 +29,8 @@ const sortByPath = (decks: DeckWithCounts[]) =>
 
 /** The deck and every deck under it, archived ones included (what a delete or a cycle check covers). */
 const wholeTree = (decks: DeckWithCounts[], id: string) => subtreeIds(decks, [id], { includeArchived: true })
+
+const numberFormat = new Intl.NumberFormat('vi-VN')
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Đã có lỗi. Hãy thử lại.')
 
@@ -369,6 +375,122 @@ export function DeleteDeckDialog({ deck, decks, onClose, onDeleted }: DeleteDeck
         </div>
       )}
       <FormError message={error} />
+    </Dialog>
+  )
+}
+
+/** Last study day of "Chỉ học từ gắn sao": the mode ends at the start of the day after. */
+export const starredOnlyLastDay = (until: number) => formatDate(until - 1)
+
+/**
+ * "Từ gắn sao": how many words of the deck carry a star, "Chỉ học từ gắn sao" for a number of study days
+ * (or off), Lật thẻ with the starred cards, and taking every star off.
+ */
+export function StarredDialog({ deck, onClose }: { deck: DeckWithCounts; onClose: () => void }) {
+  const formId = useId()
+  const [days, setDays] = useState<number>(3)
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const now = useNow()
+  const active = deck.starredOnlyUntil !== undefined && deck.starredOnlyUntil > now
+  const count = deck.starredCount
+
+  const run = async (write: () => Promise<void>, message: string) => {
+    setBusy(true)
+    try {
+      await write()
+      closeThenToast(onClose, message)
+    } catch (err) {
+      setError(errorText(err))
+      setBusy(false)
+    }
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void run(() => setStarredOnly(getDb(), deck.id, days), `Tập "${deck.name}" chỉ học từ gắn sao trong ${days} ngày`)
+  }
+
+  return (
+    <Dialog
+      open
+      title={`Từ gắn sao — ${deck.name}`}
+      onClose={onClose}
+      actions={
+        active ? (
+          <>
+            <Button onClick={onClose}>Đóng</Button>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => void run(() => setStarredOnly(getDb(), deck.id, null), `Tập "${deck.name}" học lại mọi từ`)}
+            >
+              Học lại mọi từ
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={onClose}>Hủy</Button>
+            <Button variant="primary" type="submit" form={formId} disabled={busy || count === 0}>
+              Chỉ học từ gắn sao
+            </Button>
+          </>
+        )
+      }
+    >
+      <div className="form">
+        <p>
+          {count === 0
+            ? 'Tập này chưa có từ nào gắn sao. Bấm ☆ ở góc thẻ khi học hoặc lật thẻ để gắn sao những từ chưa thuộc.'
+            : `Tập này có ${numberFormat.format(count)} từ gắn sao.`}
+        </p>
+        {active ? (
+          <p className="settings-status" role="status">
+            Đang chỉ học từ gắn sao đến hết ngày {starredOnlyLastDay(deck.starredOnlyUntil!)}. Các từ khác của tập
+            tạm dừng, các tập khác không đổi.
+          </p>
+        ) : (
+          <form id={formId} onSubmit={submit} noValidate>
+            <div className="field">
+              <label className="field-label" htmlFor={`${formId}-days`}>
+                Chỉ học từ gắn sao trong
+              </label>
+              <select
+                id={`${formId}-days`}
+                className="input input-short"
+                value={days}
+                aria-describedby={`${formId}-hint`}
+                onChange={(e) => setDays(Number(e.target.value))}
+              >
+                {STARRED_DAYS.map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? '1 ngày (hôm nay)' : `${n} ngày`}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint" id={`${formId}-hint`}>
+                Trong những ngày này, Học hôm nay và Lật thẻ của tập chỉ đưa ra từ gắn sao; các từ khác tạm dừng.
+              </p>
+            </div>
+          </form>
+        )}
+        {count > 0 && (
+          <div className="settings-actions">
+            <LinkButton className="btn-sm" to={`/flashcards/${deck.id}?starred`}>
+              <Icon name="flip" />
+              Lật thẻ gắn sao
+            </LinkButton>
+            <Button
+              className="btn-sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void run(() => clearStars(getDb(), deck.id), `Đã bỏ sao mọi từ của tập "${deck.name}"`)}
+            >
+              Bỏ sao tất cả
+            </Button>
+          </div>
+        )}
+        <FormError message={error} />
+      </div>
     </Dialog>
   )
 }

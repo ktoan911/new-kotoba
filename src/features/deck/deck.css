@@ -954,10 +954,30 @@
 }
 
 /* Sửa thẻ: the deck's cards as numbered rows, edited in place (Quizlet-style). */
-.deck-head-edit {
+/* Gắn sao and Sửa thẻ, at the end of the deck header; on a narrow screen they stack. */
+.deck-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-self: center;
+  gap: var(--space-2);
   margin-inline-start: auto;
   flex-shrink: 0;
+  max-width: 50%;
+}
+
+.deck-starred-only {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent-strong);
+}
+
+.deck-starred-only .icon {
+  width: 1em;
+  height: 1em;
+  fill: var(--color-accent);
+  stroke: var(--color-accent-strong);
 }
 
 .deck-editor .deck-editor-back {
@@ -1022,8 +1042,13 @@
   font-weight: 700;
 }
 
+.card-row-star,
 .card-row-delete {
   margin-inline-start: auto;
+}
+
+.card-row-star + .card-row-delete {
+  margin-inline-start: 0;
 }
 
 .card-row-faces {
@@ -1098,4 +1123,14 @@
 .deck-editor-fab:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 3px;
+}
+
+/* The star after a starred word in the table. */
+.note-star {
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-start: var(--space-1);
+  vertical-align: -0.1em;
+  fill: var(--color-accent);
+  stroke: var(--color-accent-strong);
 }

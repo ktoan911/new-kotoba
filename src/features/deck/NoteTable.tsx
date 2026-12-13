@@ -6,6 +6,7 @@ import type { Card, Note } from '../../db/types'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { LEECH_LAPSES, noteStatus, STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import EmptyState from '../../ui/EmptyState'
+import Icon from '../../ui/icons'
 import BulkBar from './BulkBar'
 import type { DeckOption } from './deckActions'
 import { formatDate, normalizeVietnamese } from '../../lib/format'
@@ -118,7 +119,11 @@ function buildRows(notes: Note[], cards: Card[], deckPaths: Map<string, string>)
 
 /** Search matches the front or the back, as typed or without Vietnamese accents. */
 function matches(row: Row, query: string, filters: Filters): boolean {
-  if (filters.status === 'leech' ? !row.leech : filters.status !== 'all' && row.status !== filters.status) return false
+  if (filters.status === 'starred') {
+    if (row.note.starredAt === undefined) return false
+  } else if (filters.status === 'leech' ? !row.leech : filters.status !== 'all' && row.status !== filters.status) {
+    return false
+  }
   if (filters.tag !== '' && !row.note.tags.includes(filters.tag)) return false
   if (query === '') return true
   const folded = normalizeVietnamese(query)
@@ -311,6 +316,12 @@ function VirtualRows({ rows, wide, selected, onToggle }: VirtualRowsProps) {
                 <Link to={`/notes/${note.id}`} lang="ja">
                   {note.front}
                 </Link>
+                {note.starredAt !== undefined && (
+                  <>
+                    <Icon name="star" className="note-star" />
+                    <span className="visually-hidden"> (gắn sao)</span>
+                  </>
+                )}
               </div>
               <div className="note-cell" data-col="back" role="cell">
                 {note.back}

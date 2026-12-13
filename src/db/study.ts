@@ -39,7 +39,7 @@ export async function loadQueue(
   const now = opts.now ?? Date.now()
   const settings = opts.settings ?? (await getSettings(d))
   return d.transaction('r', d.cards, d.notes, d.decks, d.reviewLogs, d.meta, async () => {
-    const [cards, noteKeys, noteIds, decks, logsToday, extraNew] = await Promise.all([
+    const [cards, noteKeys, noteIds, decks, logsToday, extraNew, starred] = await Promise.all([
       d.cards.toArray(),
       // Same index, same transaction: keys and primary keys come in the same order.
       d.notes.orderBy('[deckId+createdAt]').keys(),
@@ -51,6 +51,8 @@ export async function loadQueue(
         .filter((l) => l.mode === 'srs')
         .toArray(),
       getMeta<unknown>(d, extraNewKey(now, settings.dayStartsAt)),
+      // The index holds starred notes only.
+      d.notes.where('starredAt').above(0).primaryKeys(),
     ])
     const refs = new Map<string, NoteRef>()
     noteKeys.forEach((key, i) => {
@@ -67,6 +69,7 @@ export async function loadQueue(
       extraNew: typeof extraNew === 'number' && Number.isFinite(extraNew) ? extraNew : 0,
       now,
       deckIds: opts.deckIds,
+      starred: new Set(starred as string[]),
     })
     const headIds = [...new Set(result.queue.slice(0, HEAD_NOTES).map((c) => c.noteId))]
     const notes = new Map<string, Note>()

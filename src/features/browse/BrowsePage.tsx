@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { loadBrowseNotes } from '../../db/browse'
 import { getDb } from '../../db/db'
-import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
+import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
 import { ACTIVATES, shortcutsBlocked } from '../../lib/shortcuts'
 import { shuffle } from '../../lib/shuffle'
+import { starredOnlyDeckIds } from '../../lib/starred'
 import { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Flashcard from '../../ui/Flashcard'
@@ -13,6 +14,7 @@ import KanjiButton from '../kanji/KanjiButton'
 import KanjiSheet from '../kanji/KanjiSheet'
 import SelectionChip from '../kanji/SelectionChip'
 import { FaceText } from '../study/CardFront'
+import StarButton from '../study/StarButton'
 import '../study/study.css'
 import './browse.css'
 
@@ -23,14 +25,24 @@ import './browse.css'
  */
 export default function BrowsePage() {
   const { deckId } = useParams()
+  // `?starred` (from "Từ gắn sao" in Kho từ) opens with only the starred cards.
+  const [params] = useSearchParams()
   // Another deck starts again at the first card.
-  return <Browse key={deckId} deckId={deckId} />
+  return <Browse key={deckId} deckId={deckId} starredAtStart={params.has('starred')} />
 }
 
-function Browse({ deckId }: { deckId: string | undefined }) {
+function Browse({ deckId, starredAtStart }: { deckId: string | undefined; starredAtStart: boolean }) {
   const settings = useSettings()
-  const notes = useLiveQuery(() => loadBrowseNotes(getDb(), deckId), [deckId])
-  const deckName = useLiveQuery(async () => (deckId === undefined ? undefined : (await getDb().decks.get(deckId))?.name), [deckId])
+  const now = useNow()
+  const [starredOnly, setStarredOnly] = useState(starredAtStart)
+  const notes = useLiveQuery(() => loadBrowseNotes(getDb(), deckId, { starred: starredOnly }), [deckId, starredOnly])
+  const deck = useLiveQuery(
+    async () => (deckId === undefined ? null : ((await getDb().decks.get(deckId)) ?? null)),
+    [deckId],
+  )
+  const deckName = deck?.name
+  // The deck itself is in "Chỉ học từ gắn sao": its cards are starred ones whatever the switch says.
+  const deckStarredOnly = deck ? starredOnlyDeckIds([deck], now).has(deck.id) : false
   const [shuffled, setShuffled] = useState(false)
   // Changes with each press of "Trộn", so the order is new every time it is switched on.
   const [round, setRound] = useState(0)
@@ -54,6 +66,11 @@ function Browse({ deckId }: { deckId: string | undefined }) {
   const next = () => go(at + 1)
   const prev = () => go(at - 1)
   const flip = () => setTurned((t) => !t)
+  const toggleStarred = () => {
+    setStarredOnly((s) => !s)
+    setIndex(0)
+    setTurned(false)
+  }
   const toggleShuffle = () => {
     setShuffled((s) => !s)
     setRound((r) => r + 1)
@@ -89,6 +106,13 @@ function Browse({ deckId }: { deckId: string | undefined }) {
       <p className="loading" role="status">
         Đang tải…
       </p>
+    )
+  } else if (!note && (starredOnly || deckStarredOnly)) {
+    body = (
+      <EmptyState
+        title="Chưa có thẻ gắn sao"
+        body={<p>Bấm ☆ ở góc thẻ khi học hoặc lật thẻ để gắn sao những từ chưa thuộc.</p>}
+      />
     )
   } else if (!note) {
     body = (
@@ -130,7 +154,12 @@ function Browse({ deckId }: { deckId: string | undefined }) {
             flipped={backShown}
             onFlip={flip}
             swipe={{ onLeft: next, onRight: prev, leftLabel: 'Tiếp', rightLabel: 'Trước' }}
-            corner={<KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />}
+            corner={
+              <>
+                <StarButton noteId={note.id} />
+                <KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />
+              </>
+            }
             cardRef={cardRef}
           />
         </div>
@@ -160,6 +189,17 @@ function Browse({ deckId }: { deckId: string | undefined }) {
               {at + 1} / {total}
             </p>
           )}
+          <button
+            type="button"
+            className="icon-btn star-btn"
+            onClick={toggleStarred}
+            aria-pressed={starredOnly || deckStarredOnly}
+            aria-label="Chỉ thẻ gắn sao"
+            title={deckStarredOnly ? 'Tập này đang chỉ học từ gắn sao' : 'Chỉ thẻ gắn sao'}
+            disabled={deckStarredOnly}
+          >
+            <Icon name="star" />
+          </button>
           <button
             type="button"
             className="icon-btn"

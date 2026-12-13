@@ -10,6 +10,7 @@ import Button from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
+import StarButton from '../study/StarButton'
 import './deck.css'
 
 /**
@@ -125,6 +126,7 @@ const CardRow = memo(function CardRow({ deckId, index, note, onSaved, onFocusInd
     <div ref={row} className="card-row" data-draft={draft || undefined} onFocus={() => onFocusIndex(index)} onBlur={onBlur}>
       <div className="card-row-head">
         <span className="card-row-num">{number}</span>
+        {note && <StarButton noteId={note.id} label={`Gắn sao thẻ ${number}`} className="card-row-star" />}
         {!draft && (
           <button type="button" className="icon-btn card-row-delete" aria-label={`Xóa thẻ ${number}`} onClick={remove}>
             <Icon name="trash" />

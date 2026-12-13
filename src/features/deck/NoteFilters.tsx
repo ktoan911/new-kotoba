@@ -1,8 +1,8 @@
 import { STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import Icon from '../../ui/icons'
 
-/** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). */
-export type StatusFilter = NoteStatus | 'all' | 'leech'
+/** `leech` = "Hay quên": a card with `lapses ≥ LEECH_LAPSES` (TK §7.6). `starred` = "Gắn sao" (☆). */
+export type StatusFilter = NoteStatus | 'all' | 'leech' | 'starred'
 
 export interface Filters {
   status: StatusFilter
@@ -50,6 +50,7 @@ export default function NoteFilters({ query, onQuery, filters, onFilters, tags }
             </option>
           ))}
           <option value="leech">Hay quên</option>
+          <option value="starred">Gắn sao</option>
         </select>
       </label>
       <label className="field note-filter">

@@ -120,7 +120,8 @@ test('một CSDL giai đoạn 1 (phiên bản 2) được nâng cấp lên bản
   await page.getByRole('link', { name: /^Lật thẻ Bài 1/ }).click()
   await expect(page.locator('.browse-count')).toHaveText('1 / 3')
 
-  // The database is now version 3 (IndexedDB 30): one card per note, all four logs kept and re-pointed.
+  // The database went through version 3 to the current 4 (IndexedDB 40, the starred index): one card per
+  // note, all four logs kept and re-pointed.
   const after = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open('kotoba')
@@ -143,7 +144,7 @@ test('một CSDL giai đoạn 1 (phiên bản 2) được nâng cấp lên bản
     db.close()
     return out
   })
-  expect(after.version).toBe(30)
+  expect(after.version).toBe(40)
   expect(after.stores).toEqual(['cards', 'decks', 'meta', 'notes', 'reviewLogs'])
   expect(after.notes).toBe(3)
   expect(after.cards).toEqual(['c1', 'c2', 'c3'])

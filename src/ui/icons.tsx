@@ -35,6 +35,7 @@ export const ICON_NAMES = [
   'file',
   'down',
   'sync',
+  'star',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -194,6 +195,8 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M20 20v-4.5h-4.5" />
     </>
   ),
+  // A five-pointed star: a word to come back to (filled by CSS when on).
+  star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />,
   file: (
     <>
       <path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9Z" />

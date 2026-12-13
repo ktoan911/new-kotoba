@@ -4,14 +4,21 @@ import { getDb } from '../../db/db'
 import { countDecks, updateDeck, type DeckWithCounts } from '../../db/decks'
 import { saveSettings, withDefaults } from '../../db/settings'
 import type { Settings } from '../../db/types'
-import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { useLiveQuery, useNow } from '../../hooks/useLiveQuery'
 import { subtreeIds } from '../../lib/decks'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { deckOptions, deckTreeIds, exportDeck } from './deckActions'
-import { DeckFormDialog, DeleteDeckDialog, MergeDeckDialog, NewPerDayDialog } from './DeckDialogs'
+import {
+  DeckFormDialog,
+  DeleteDeckDialog,
+  MergeDeckDialog,
+  NewPerDayDialog,
+  StarredDialog,
+  starredOnlyLastDay,
+} from './DeckDialogs'
 import type { DeckAction } from './DeckMenu'
 import DeckTree from './DeckTree'
 import NoteTable from './NoteTable'
@@ -30,7 +37,7 @@ const numberFormat = new Intl.NumberFormat('vi-VN')
 
 type DialogState =
   | { kind: 'create' }
-  | { kind: 'edit' | 'newPerDay' | 'merge' | 'delete'; deck: DeckWithCounts }
+  | { kind: 'edit' | 'newPerDay' | 'merge' | 'delete' | 'starred'; deck: DeckWithCounts }
 
 /**
  * Kho từ (TK §9, §6.4): the deck column and the word table of the chosen deck. Side by side from 768 px;
@@ -42,6 +49,7 @@ export default function DecksPage() {
   const decks = useLiveQuery(loadDecks, [])
   const [dialog, setDialog] = useState<DialogState>()
   const [deckQuery, setDeckQuery] = useState('')
+  const now = useNow()
 
   const current = id === undefined ? undefined : decks?.find((x) => x.id === id)
   const options = useMemo(() => (decks ? deckOptions(decks) : []), [decks])
@@ -176,11 +184,23 @@ export default function DecksPage() {
                     <h2 className="deck-title">{current.name}</h2>
                     {current.path !== current.name && <p className="deck-sub">{current.path}</p>}
                     {current.description && <p className="deck-sub">{current.description}</p>}
+                    {current.starredOnlyUntil !== undefined && current.starredOnlyUntil > now && (
+                      <p className="deck-sub deck-starred-only">
+                        <Icon name="star" />
+                        Chỉ học từ gắn sao đến hết ngày {starredOnlyLastDay(current.starredOnlyUntil)}
+                      </p>
+                    )}
                   </div>
-                  <LinkButton className="btn-sm deck-head-edit" to={`/decks/${current.id}/edit`}>
-                    <Icon name="edit" />
-                    Sửa thẻ
-                  </LinkButton>
+                  <div className="deck-head-actions">
+                    <Button className="btn-sm" onClick={() => setDialog({ kind: 'starred', deck: current })}>
+                      <Icon name="star" />
+                      Gắn sao{current.starredCount > 0 ? ` (${numberFormat.format(current.starredCount)})` : ''}
+                    </Button>
+                    <LinkButton className="btn-sm" to={`/decks/${current.id}/edit`}>
+                      <Icon name="edit" />
+                      Sửa thẻ
+                    </LinkButton>
+                  </div>
                 </header>
                 <NoteTable key={current.id} deckId={current.id} deckIds={treeIds} decks={options} />
               </>
@@ -198,6 +218,9 @@ export default function DecksPage() {
         <DeckFormDialog decks={decks} onClose={closeDialog} onSaved={(newId) => navigate(`/decks/${newId}`)} />
       )}
       {dialog?.kind === 'edit' && <DeckFormDialog deck={dialog.deck} decks={decks} onClose={closeDialog} />}
+      {dialog?.kind === 'starred' && (
+        <StarredDialog deck={decks.find((x) => x.id === dialog.deck.id) ?? dialog.deck} onClose={closeDialog} />
+      )}
       {dialog?.kind === 'newPerDay' && <NewPerDayDialog deck={dialog.deck} onClose={closeDialog} />}
       {dialog?.kind === 'merge' && (
         <MergeDeckDialog

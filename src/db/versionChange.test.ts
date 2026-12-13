@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import Dexie from 'dexie'
-import { createDb, DB_VERSION, STORES_V3 } from './db'
+import { createDb, DB_VERSION, STORES_V4 } from './db'
 import { installReloadOnVersionChange } from './versionChange'
 import { newId } from '../lib/ids'
 
@@ -14,7 +14,7 @@ describe('installReloadOnVersionChange', () => {
 
     // A newer app version (e.g. a freshly deployed tab) opens the same database at a higher version.
     const newer = new Dexie(name)
-    newer.version(DB_VERSION + 1).stores(STORES_V3)
+    newer.version(DB_VERSION + 1).stores(STORES_V4)
     await newer.open()
 
     expect(reload).toHaveBeenCalledTimes(1)

@@ -35,6 +35,8 @@ export interface Note {
   tags: string[]
   /** data URL, only on notes converted from phase 1 (shown under the back; no new uploads) */
   image?: string
+  /** When the user starred the note (☆ on the card); absent when not starred. Stars belong to the note, so each deck has its own. */
+  starredAt?: number
   createdAt: number
   updatedAt: number
 }
@@ -69,6 +71,8 @@ export interface Deck {
   description?: string
   color?: string
   newPerDay?: number
+  /** "Chỉ học từ gắn sao": until this time (a study-day start), Học and Lật thẻ show only the starred notes of this deck and its subdecks. */
+  starredOnlyUntil?: number
   archived: boolean
   createdAt: number
 }

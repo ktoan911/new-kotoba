@@ -5,6 +5,7 @@ import type { Card, Deck, Note, Settings } from './types'
 import { ancestorIds, deckPath, subtreeIds } from '../lib/decks'
 import { newId } from '../lib/ids'
 import { nextDayStart } from '../lib/srs/day'
+import { starredOnlyDeckIds } from '../lib/starred'
 
 /** Deck management (§4 "Tập thẻ", TK §9 "Kho từ"): every mutation runs in one transaction. */
 
@@ -16,7 +17,8 @@ export interface DeckInput {
   newPerDay?: number
 }
 
-export type DeckWithCounts = Deck & { path: string; noteCount: number; dueCount: number }
+/** `starredCount`: notes with a star (☆), subdecks included. */
+export type DeckWithCounts = Deck & { path: string; noteCount: number; dueCount: number; starredCount: number }
 
 /** Trimmed deck name; `›` separates deck paths ("N3 › Bài 5"), so a name cannot contain it. */
 function checkName(name: string): string {
@@ -26,7 +28,7 @@ function checkName(name: string): string {
   return trimmed
 }
 
-const OPTIONAL_KEYS = ['parentId', 'description', 'color', 'newPerDay'] as const
+const OPTIONAL_KEYS = ['parentId', 'description', 'color', 'newPerDay', 'starredOnlyUntil'] as const
 
 /** Removes optional keys set to `undefined`, so a cleared field is absent from the stored row. */
 function dropUndefined(deck: Deck): Deck {
@@ -161,17 +163,21 @@ export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promis
  */
 export function countDecks(
   decks: Deck[],
-  notes: Pick<Note, 'id' | 'deckId'>[],
+  notes: Pick<Note, 'id' | 'deckId' | 'starredAt'>[],
   cards: Card[],
   { dayStartsAt }: Pick<Settings, 'dayStartsAt'>,
   now: number,
 ): DeckWithCounts[] {
   const dayEnd = nextDayStart(now, dayStartsAt)
 
+  // In "Chỉ học từ gắn sao", only starred notes are due (as Học studies them).
+  const starredOnly = starredOnlyDeckIds(decks, now)
   const deckOfNote = new Map<string, string>()
   const noteCounts = new Map<string, number>()
+  const starredCounts = new Map<string, number>()
   for (const n of notes) {
-    deckOfNote.set(n.id, n.deckId)
+    if (n.starredAt !== undefined) starredCounts.set(n.deckId, (starredCounts.get(n.deckId) ?? 0) + 1)
+    if (!starredOnly.has(n.deckId) || n.starredAt !== undefined) deckOfNote.set(n.id, n.deckId)
     noteCounts.set(n.deckId, (noteCounts.get(n.deckId) ?? 0) + 1)
   }
   const due = new Map<string, number>()
@@ -191,6 +197,6 @@ export function countDecks(
   const archived = (deck: Deck) => deck.archived || ancestorIds(decks, deck.id).some((a) => byId.get(a)!.archived)
   return decks.map((deck) => {
     const tree = subtreeIds(decks, [deck.id], { includeArchived: archived(deck) })
-    return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(noteCounts, tree), dueCount: sum(due, tree) }
+    return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(noteCounts, tree), dueCount: sum(due, tree), starredCount: sum(starredCounts, tree) }
   })
 }

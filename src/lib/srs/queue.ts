@@ -1,5 +1,6 @@
 import type { Card, Deck, Note, ReviewLog, Settings } from '../../db/types'
 import { subtreeIds } from '../decks'
+import { starredOnlyDeckIds } from '../starred'
 import { nextDayStart } from './day'
 import { NewLimits, reviewLimitRemaining } from './queueLimits'
 
@@ -19,6 +20,8 @@ export interface QueueInput {
   now: number
   /** empty = all decks */
   deckIds: string[]
+  /** Ids of the starred notes; in a deck in "Chỉ học từ gắn sao" only these are studied. */
+  starred?: ReadonlySet<string>
 }
 
 export interface QueueCounts {
@@ -63,6 +66,7 @@ export function buildQueue(input: QueueInput): QueueResult {
   const { cards, notes, decks, settings, now } = input
   const allowedDecks = selectedDecks(decks, input.deckIds)
   const dayEnd = nextDayStart(now, settings.dayStartsAt)
+  const starredOnly = starredOnlyDeckIds(decks, now)
 
   const learning: Card[] = []
   const reviews: Card[] = []
@@ -71,6 +75,7 @@ export function buildQueue(input: QueueInput): QueueResult {
     if (c.suspended || (c.buriedUntil !== undefined && c.buriedUntil > now)) continue
     const note = notes.get(c.noteId)
     if (!note || !allowedDecks.has(note.deckId)) continue
+    if (starredOnly.has(note.deckId) && !input.starred?.has(note.id)) continue
     if (c.fsrs.state === 0) newCandidates.push({ card: c, note })
     else if (isLearning(c)) learning.push(c)
     else if (c.fsrs.due < dayEnd) reviews.push(c)

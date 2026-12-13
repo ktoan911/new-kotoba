@@ -10,8 +10,9 @@ export const SCHEMA_VERSION = 2
  * IndexedDB version. 1: first release. 2: index `[deckId+createdAt]` on notes, so the study queue reads
  * which deck each note is in and when it was added from the index alone, never the notes themselves.
  * 3: front/back notes with one card each; `kanjiNotes` and `confusionPairs` dropped (spec §5.1).
+ * 4: index `starredAt` on notes, so the queue finds the starred notes without reading every note.
  */
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 
 const STORES_V1 = {
   decks: 'id, parentId, name',
@@ -34,6 +35,9 @@ export const STORES_V3 = {
   confusionPairs: null,
   meta: 'key',
 }
+
+/** Notes without `starredAt` are not in its index: the index holds the starred notes only. */
+export const STORES_V4 = { ...STORES_V3, notes: `${STORES_V3.notes}, starredAt` }
 
 /**
  * v2 → v3, in the version change transaction: every note converted by `legacyToFlash`, one card kept per
@@ -69,7 +73,8 @@ export class KotobaDB extends Dexie {
     this.version(1).stores(STORES_V1)
     // Adding an index needs no data migration: IndexedDB builds it from the stored notes.
     this.version(2).stores(STORES_V2)
-    this.version(DB_VERSION).stores(STORES_V3).upgrade(upgradeToFlash)
+    this.version(3).stores(STORES_V3).upgrade(upgradeToFlash)
+    this.version(DB_VERSION).stores(STORES_V4)
   }
 }
 

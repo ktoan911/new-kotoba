@@ -8,6 +8,7 @@ import KanjiSheet from '../kanji/KanjiSheet'
 import SelectionChip from '../kanji/SelectionChip'
 import { FaceText, Labels } from './CardFront'
 import GradeBar from './GradeBar'
+import StarButton from './StarButton'
 
 interface StudyCardProps {
   card: Card
@@ -55,6 +56,7 @@ export default function StudyCard({ card, note, showBackFirst, flipped, previews
           swipe={{ onLeft: () => onRate(1), onRight: () => onRate(3), leftLabel: 'Chưa thuộc', rightLabel: 'Đã thuộc' }}
           corner={
             <>
+              <StarButton noteId={note.id} />
               {onSpeak && (
                 <button type="button" className="icon-btn" aria-label="Phát âm" aria-keyshortcuts="P" onClick={onSpeak}>
                   <Icon name="speaker" />

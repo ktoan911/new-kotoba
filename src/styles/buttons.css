@@ -160,3 +160,9 @@
   width: 1.375rem;
   height: 1.375rem;
 }
+
+/* ☆ Gắn sao: an outline star; once starred it fills with the accent gold (its darker edge keeps 3:1). */
+.star-btn[aria-pressed='true'] .icon {
+  fill: var(--color-accent);
+  stroke: var(--color-accent-strong);
+}

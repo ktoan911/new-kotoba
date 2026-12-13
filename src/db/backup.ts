@@ -37,7 +37,13 @@ export const isFsrsCard = (f: unknown) =>
   isObj(f) && FSRS_NUMBERS.every((k) => isNum(f[k])) && isState(f.state) && optNum(f.last_review)
 
 const isDeck = (r: Row) =>
-  isStr(r.id) && isStr(r.name) && optStr(r.parentId) && optNum(r.newPerDay) && isBool(r.archived) && isNum(r.createdAt)
+  isStr(r.id) &&
+  isStr(r.name) &&
+  optStr(r.parentId) &&
+  optNum(r.newPerDay) &&
+  optNum(r.starredOnlyUntil) &&
+  isBool(r.archived) &&
+  isNum(r.createdAt)
 const isLog = (r: Row) =>
   isStr(r.id) &&
   isStr(r.cardId) &&
@@ -66,6 +72,7 @@ const ROW_CHECKS = {
     isStr(r.back) &&
     strArray(r.tags) &&
     optStr(r.image) &&
+    optNum(r.starredAt) &&
     isNum(r.createdAt) &&
     isNum(r.updatedAt),
   cards: (r: Row) => isStr(r.id) && isStr(r.noteId) && isFsrsCard(r.fsrs) && isBool(r.suspended) && optNum(r.buriedUntil),

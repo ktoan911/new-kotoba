@@ -192,7 +192,7 @@ export default function StudyPage() {
   return (
     <div className="page study-page">
       <IosInstallHint />
-      <StudyBanners cardsLeft={cardsLeft} />
+      <StudyBanners cardsLeft={cardsLeft} onScopeChange={() => void session.reload().catch(() => {})} />
       <header className="study-head">
         <div className="study-head-top">
           <h1 className="study-title">Học hôm nay</h1>

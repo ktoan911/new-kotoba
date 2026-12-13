@@ -12,7 +12,7 @@ describe('upgrade from phase 1 (DB version 2) to version 3', () => {
     const d = createDb(name)
     await d.open()
     expect(d.verno).toBe(DB_VERSION)
-    expect(DB_VERSION).toBe(3)
+    expect(DB_VERSION).toBe(4)
 
     const notes = await d.notes.orderBy('id').toArray()
     expect(notes).toEqual([
