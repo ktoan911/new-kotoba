@@ -1,6 +1,6 @@
 import type { Card, Deck, Note, ReviewLog, Settings } from '../../db/types'
 import { subtreeIds } from '../decks'
-import { starredOnlyDeckIds } from '../starred'
+import { starredOnlyDeckIds, starredReviewToday } from '../starred'
 import { nextDayStart } from './day'
 import { NewLimits, reviewLimitRemaining } from './queueLimits'
 
@@ -20,7 +20,11 @@ export interface QueueInput {
   now: number
   /** empty = all decks */
   deckIds: string[]
-  /** Ids of the starred notes; in a deck in "Chỉ học từ gắn sao" only these are studied. */
+  /**
+   * Ids of the starred notes. In a deck in "Chỉ học từ gắn sao" only these are studied, and all of them every
+   * day: their new cards skip the new-word limits, their review cards come up whatever their due date
+   * (once a day) and skip the review limit.
+   */
   starred?: ReadonlySet<string>
 }
 
@@ -71,24 +75,34 @@ export function buildQueue(input: QueueInput): QueueResult {
   const learning: Card[] = []
   const reviews: Card[] = []
   const newCandidates: { card: Card; note: NoteRef }[] = []
+  // "Chỉ học từ gắn sao": every starred word, past the limits (see `QueueInput.starred`).
+  const starredReviews: Card[] = []
+  const starredNew: { card: Card; note: NoteRef }[] = []
   for (const c of cards) {
     if (c.suspended || (c.buriedUntil !== undefined && c.buriedUntil > now)) continue
     const note = notes.get(c.noteId)
     if (!note || !allowedDecks.has(note.deckId)) continue
-    if (starredOnly.has(note.deckId) && !input.starred?.has(note.id)) continue
-    if (c.fsrs.state === 0) newCandidates.push({ card: c, note })
+    const starredMode = starredOnly.has(note.deckId)
+    if (starredMode && !input.starred?.has(note.id)) continue
+    if (c.fsrs.state === 0) (starredMode ? starredNew : newCandidates).push({ card: c, note })
     else if (isLearning(c)) learning.push(c)
-    else if (c.fsrs.due < dayEnd) reviews.push(c)
+    else if (starredMode) {
+      if (c.fsrs.due < dayEnd || starredReviewToday(c.fsrs.last_review, now, settings.dayStartsAt)) starredReviews.push(c)
+    } else if (c.fsrs.due < dayEnd) reviews.push(c)
   }
 
+  const byNoteAge = (a: { note: NoteRef }, b: { note: NoteRef }) =>
+    a.note.createdAt - b.note.createdAt || (a.note.id < b.note.id ? -1 : 1)
   learning.sort((a, b) => a.fsrs.due - b.fsrs.due)
   reviews.sort((a, b) => a.fsrs.due - b.fsrs.due)
-  newCandidates.sort((a, b) => a.note.createdAt - b.note.createdAt || (a.note.id < b.note.id ? -1 : 1))
+  starredReviews.sort((a, b) => a.fsrs.due - b.fsrs.due)
+  newCandidates.sort(byNoteAge)
+  starredNew.sort(byNoteAge)
 
-  const dueReviews = reviews.slice(0, reviewLimitRemaining(input.logsToday, settings))
+  const dueReviews = [...starredReviews, ...reviews.slice(0, reviewLimitRemaining(input.logsToday, settings))]
 
   const limits = newLimits(input)
-  const newCards: Card[] = []
+  const newCards: Card[] = starredNew.map((x) => x.card)
   for (const { card, note } of newCandidates) {
     if (limits.exhausted) break
     if (limits.admit(note.deckId)) newCards.push(card)
@@ -117,6 +131,6 @@ export function buildQueue(input: QueueInput): QueueResult {
     counts: { new: newCards.length, learning: learningInQueue, review: dueReviews.length },
     nextLearningDue: learning[learningInQueue]?.fsrs.due,
     newIds: new Set(newCards.map((c) => c.id)),
-    unseenNew: newCandidates.length - newCards.length,
+    unseenNew: newCandidates.length - (newCards.length - starredNew.length),
   }
 }

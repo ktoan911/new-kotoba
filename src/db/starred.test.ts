@@ -5,7 +5,7 @@ import { countDecks } from './decks'
 import { addNote } from './notes'
 import { DEFAULT_SETTINGS } from './settings'
 import { clearStars, setStarred, setStarredOnly } from './starred'
-import { loadQueue } from './study'
+import { grade, loadQueue } from './study'
 import { loadBrowseNotes } from './browse'
 import { newId } from '../lib/ids'
 
@@ -83,6 +83,39 @@ describe('"Chỉ học từ gắn sao"', () => {
     const later = new Date(2026, 11, 15, 5, 0).getTime()
     const all = await loadQueue(d, { deckIds: [], now: later, settings: { ...DEFAULT_SETTINGS, newPerDay: 50 } })
     expect(all.queue).toHaveLength(6)
+  })
+
+  it('in the mode every starred word comes up every day: past the limits and whatever its due date', async () => {
+    const [a1, a2, a3] = await words('n2', '潰す', '粗末', '用意')
+    const [b1] = await words('n3', '迷い')
+    // a1, a2: started, due in 10 days and reviewed yesterday; a3: New. Limits: no new words, no reviews.
+    const yesterday = NOW - 86_400_000
+    await d.cards.where('noteId').anyOf(a1.id, a2.id).modify((c) => {
+      c.fsrs.state = 2
+      c.fsrs.due = NOW + 10 * 86_400_000
+      c.fsrs.last_review = yesterday
+    })
+    for (const n of [a1, a2, a3, b1]) await setStarred(d, n.id, true)
+    await setStarredOnly(d, 'n2', 3, NOW)
+    const settings = { ...DEFAULT_SETTINGS, newPerDay: 0, maxReviewsPerDay: 0 }
+    const load = (now: number) => loadQueue(d, { deckIds: [], now, settings })
+
+    const q = await load(NOW)
+    // n3 is not in the mode: its starred New word still waits for the new-word limit.
+    expect(new Set(q.queue.map((c) => c.noteId))).toEqual(new Set([a1.id, a2.id, a3.id]))
+    expect(q.counts).toEqual({ new: 1, learning: 0, review: 2 })
+    expect(q.unseenNew).toBe(1)
+
+    // Graded today, a word is done for today, and comes up again tomorrow.
+    const a1Card = (await d.cards.where('noteId').equals(a1.id).first())!
+    await grade(d, a1Card.id, 3, { now: NOW, durationMs: 1000 })
+    expect((await load(NOW + 60_000)).queue.map((c) => c.noteId)).not.toContain(a1.id)
+    const tomorrow = new Date(2026, 11, 14, 10, 0).getTime()
+    expect((await load(tomorrow)).queue.map((c) => c.noteId)).toContain(a1.id)
+
+    // Kho từ counts the same words as due.
+    const [decks, notes, cards] = await Promise.all([d.decks.toArray(), d.notes.toArray(), d.cards.toArray()])
+    expect(countDecks(decks, notes, cards, DEFAULT_SETTINGS, NOW + 60_000).find((x) => x.id === 'n2')?.dueCount).toBe(2)
   })
 
   it('Kho từ counts stars, and only starred words as due in the mode', async () => {

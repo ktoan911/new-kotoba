@@ -5,7 +5,7 @@ import type { Card, Deck, Note, Settings } from './types'
 import { ancestorIds, deckPath, subtreeIds } from '../lib/decks'
 import { newId } from '../lib/ids'
 import { nextDayStart } from '../lib/srs/day'
-import { starredOnlyDeckIds } from '../lib/starred'
+import { starredOnlyDeckIds, starredReviewToday } from '../lib/starred'
 
 /** Deck management (§4 "Tập thẻ", TK §9 "Kho từ"): every mutation runs in one transaction. */
 
@@ -147,7 +147,8 @@ export async function deleteDeck(
  * Every deck (archived ones too) with its path and the counts of its subtree, the same decks "Học" studies:
  * archived descendants are left out. An archived deck (or one under an archived deck) counts its own subtree,
  * archived decks included. Due = cards not suspended, not buried, in review or learning (not New), with
- * `due` before the next study-day start.
+ * `due` before the next study-day start. In "Chỉ học từ gắn sao", due = every starred card Học shows today:
+ * New ones too, and review cards not yet reviewed today whatever their `due`.
  */
 export async function listDecksWithCounts(d: KotobaDB, now = Date.now()): Promise<DeckWithCounts[]> {
   return d.transaction('r', [d.decks, d.notes, d.cards, d.meta], async () => {
@@ -170,20 +171,27 @@ export function countDecks(
 ): DeckWithCounts[] {
   const dayEnd = nextDayStart(now, dayStartsAt)
 
-  // In "Chỉ học từ gắn sao", only starred notes are due (as Học studies them).
+  // In "Chỉ học từ gắn sao", only starred notes are due, and all of them every day (as Học studies them).
   const starredOnly = starredOnlyDeckIds(decks, now)
+  const starredMode = new Set<string>()
   const deckOfNote = new Map<string, string>()
   const noteCounts = new Map<string, number>()
   const starredCounts = new Map<string, number>()
   for (const n of notes) {
     if (n.starredAt !== undefined) starredCounts.set(n.deckId, (starredCounts.get(n.deckId) ?? 0) + 1)
     if (!starredOnly.has(n.deckId) || n.starredAt !== undefined) deckOfNote.set(n.id, n.deckId)
+    if (starredOnly.has(n.deckId) && n.starredAt !== undefined) starredMode.add(n.id)
     noteCounts.set(n.deckId, (noteCounts.get(n.deckId) ?? 0) + 1)
   }
   const due = new Map<string, number>()
   for (const c of cards) {
     const buried = c.buriedUntil !== undefined && c.buriedUntil > now
-    if (c.suspended || buried || c.fsrs.state === 0 || c.fsrs.due >= dayEnd) continue
+    if (c.suspended || buried) continue
+    if (starredMode.has(c.noteId)) {
+      const learning = c.fsrs.state === 1 || c.fsrs.state === 3
+      const today = c.fsrs.state === 0 || c.fsrs.due < dayEnd || (!learning && starredReviewToday(c.fsrs.last_review, now, dayStartsAt))
+      if (!today) continue
+    } else if (c.fsrs.state === 0 || c.fsrs.due >= dayEnd) continue
     const deckId = deckOfNote.get(c.noteId)
     if (deckId !== undefined) due.set(deckId, (due.get(deckId) ?? 0) + 1)
   }

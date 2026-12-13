@@ -468,7 +468,7 @@ export function StarredDialog({ deck, onClose }: { deck: DeckWithCounts; onClose
                 ))}
               </select>
               <p className="field-hint" id={`${formId}-hint`}>
-                Trong những ngày này, Học hôm nay và Lật thẻ của tập chỉ đưa ra từ gắn sao; các từ khác tạm dừng.
+                Trong những ngày này, Học hôm nay đưa ra mọi từ gắn sao của tập mỗi ngày, kể cả từ chưa đến hạn ôn; Lật thẻ cũng chỉ hiện từ gắn sao. Các từ khác của tập tạm dừng.
               </p>
             </div>
           </form>

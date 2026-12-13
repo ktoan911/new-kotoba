@@ -17,3 +17,11 @@ export function starredOnlyEnd(now: number, days: number, dayStartsAt: number): 
   start.setDate(start.getDate() + days)
   return start.getTime()
 }
+
+/**
+ * In "Chỉ học từ gắn sao", every starred word comes up once a day whatever its schedule: a started card is
+ * studied today unless it was already reviewed today (its last review is at or after today's start).
+ */
+export function starredReviewToday(lastReview: number | undefined, now: number, dayStartsAt: number): boolean {
+  return lastReview === undefined || lastReview < dayStart(now, dayStartsAt)
+}
