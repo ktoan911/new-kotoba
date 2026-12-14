@@ -10,7 +10,7 @@ export const ENV = {
   TURSO_TOKEN: 'turso-token',
   ACCOUNT_SECRET: 'a-long-random-test-secret',
   GROQ_API_KEY: 'gsk_test',
-  LEGACY_PASSWORD: 'owner-password',
+  LEGACY_PASSWORD: 'mật-khẩu-chủ-app', // a placeholder: the real one is only ever set on Vercel
 }
 
 export function setup(env: Record<string, string | undefined> = ENV) {

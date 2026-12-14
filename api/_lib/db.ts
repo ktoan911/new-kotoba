@@ -9,6 +9,10 @@ export interface Turso {
 
 export type Cell = string | number | null
 
+/**
+ * `account` / `id` of an account is always its key, base64url(SHA-256(token)) (auth.ts `accountKey`), never
+ * the token. In `kotoba_ai_usage` the account '*' is the whole app's count (no key can be '*').
+ */
 const SCHEMA: Stmt[] = [
   { sql: 'CREATE TABLE IF NOT EXISTS kotoba_accounts (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)' },
   {
@@ -21,9 +25,19 @@ const SCHEMA: Stmt[] = [
   // MAX(seq) over the whole table on every push: this index makes it a lookup instead of a scan.
   { sql: 'CREATE INDEX IF NOT EXISTS kotoba_account_records_gseq ON kotoba_account_records (seq)' },
   { sql: 'CREATE TABLE IF NOT EXISTS kotoba_ai_usage (account TEXT, day TEXT, n INTEGER, PRIMARY KEY (account, day))' },
+  // `ip` in the rate-limit tables is an address bucket (limits.ts `ipBucket`: IPv6 by /64).
   {
     sql: 'CREATE TABLE IF NOT EXISTS kotoba_login_attempts (ip TEXT, minute INTEGER, n INTEGER, PRIMARY KEY (ip, minute))',
   },
+  {
+    sql: 'CREATE TABLE IF NOT EXISTS kotoba_account_creations (ip TEXT, day TEXT, n INTEGER, PRIMARY KEY (ip, day))',
+  },
+  {
+    sql: 'CREATE TABLE IF NOT EXISTS kotoba_sync_attempts (ip TEXT, minute INTEGER, n INTEGER, PRIMARY KEY (ip, minute))',
+  },
+  // How many rows each account has in kotoba_account_records (for SYNC_ACCOUNT_MAX_ROWS), kept by each push so
+  // a push does not count them all. It may count high (see sync.ts); near the cap a push counts them again.
+  { sql: 'CREATE TABLE IF NOT EXISTS kotoba_account_rows (account TEXT PRIMARY KEY, n INTEGER NOT NULL)' },
 ]
 
 /** Databases whose tables exist already, per `fetch` (one per process in production, one per fake in tests). */

@@ -1,4 +1,4 @@
-import type { PushRow, RemoteRow } from '../sync/engine'
+import type { PushRow, RemoteRow, SyncedTable } from '../sync/engine'
 
 /**
  * The contract between the app and its Vercel functions (spec 2026-12-15 accounts). Shared by the client
@@ -16,13 +16,20 @@ export const API = {
 export const PASSWORD_MIN = 4
 export const PASSWORD_MAX = 200
 
-/** Largest request body each function accepts (bytes). */
-export const BODY_MAX = { account: 2 * 1024, sync: 1024 * 1024, ai: 96 * 1024 } as const
+/** Largest request body each function accepts (bytes); Vercel itself refuses bodies over 4.5 MB. */
+export const BODY_MAX = { account: 2 * 1024, sync: 4 * 1024 * 1024, ai: 96 * 1024 } as const
 
 /** The model every AI call uses; the server sets it, the client never sends it. */
 export const AI_MODEL = 'qwen/qwen3.8-27b'
 /** AI calls each account may make per UTC day unless the server's AI_DAILY_LIMIT says otherwise. */
 export const AI_DAILY_LIMIT_DEFAULT = 30
+/**
+ * AI calls all accounts together may make per UTC day unless the server's AI_GLOBAL_DAILY_LIMIT says
+ * otherwise (the app's Groq key allows about 100 a day).
+ */
+export const AI_GLOBAL_DAILY_LIMIT_DEFAULT = 90
+/** New accounts one address (an IPv6 /64) may create per UTC day unless ACCOUNT_CREATE_DAILY_LIMIT says otherwise. */
+export const ACCOUNT_CREATE_DAILY_LIMIT_DEFAULT = 5
 
 // ---- POST /api/account ----
 
@@ -33,7 +40,10 @@ export interface AccountRequest {
 }
 
 export interface AccountResponse {
-  /** the account id: base64url(HMAC-SHA256(ACCOUNT_SECRET, password)); also the bearer credential */
+  /**
+   * base64url(HMAC-SHA256(ACCOUNT_SECRET, password)): the bearer credential. The server keeps only
+   * base64url(SHA-256(token)) as the account's key, so its database alone does not sign anyone in.
+   */
   token: string
   created: boolean
   /** this is the owner's account (LEGACY_PASSWORD): it takes over the data already on each device */
@@ -47,11 +57,34 @@ export type SyncRequest =
   | { op: 'push'; rows: PushRow[] }
   | { op: 'pull'; after: number; limit: number }
 
-export type SyncResponse = { ok: true } | { rows: RemoteRow[] }
+/** A pushed row the server did not keep (its `data` JSON is over `SYNC_ROW_MAX_BYTES`); pushing it again will not help. */
+export interface SkippedRow {
+  tbl: SyncedTable
+  id: string
+}
+
+/**
+ * `init` and `push` → `{ ok: true }`; a push lists the rows it did not keep in `skipped` (only when there are
+ * some; the others were saved). `pull` → `{ rows }`, in `seq` order: at most `limit` rows and about
+ * `SYNC_PULL_MAX_BYTES` of JSON, so a page may hold fewer than `limit` rows even when more follow. Keep
+ * pulling (after the last `seq`) until a page comes back empty.
+ */
+export type SyncResponse = { ok: true; skipped?: SkippedRow[] } | { rows: RemoteRow[] }
 
 /** Most rows one push may carry, and one pull may return. */
 export const SYNC_PUSH_MAX = 500
 export const SYNC_PULL_MAX = 500
+/** Largest `data` JSON (UTF-8 bytes) of one pushed row; a larger row comes back in `skipped`. */
+export const SYNC_ROW_MAX_BYTES = 512 * 1024
+/** A pull page stops adding rows once its JSON would pass this many bytes (it always has at least one row). */
+export const SYNC_PULL_MAX_BYTES = 3_000_000
+/** Sync requests one address (an IPv6 /64) may make per minute; more → 429 "per minute … try again in Ns". */
+export const SYNC_PER_MINUTE = 120
+/**
+ * Rows (records, deleted ones included) one account may keep unless the server's SYNC_ACCOUNT_MAX_ROWS says
+ * otherwise. A push that would add rows past it is refused whole: 413 `too_large`.
+ */
+export const SYNC_ACCOUNT_MAX_ROWS_DEFAULT = 200_000
 
 // ---- POST /api/ai (bearer) ----
 
@@ -77,14 +110,20 @@ export type ErrorCode =
   | 'bad_request' // 400: malformed body, password too short/long
   | 'unauthorized' // 401: missing or unknown token
   | 'not_found' // 404: /api/account with create=false and no such account
-  | 'too_large' // 413
-  | 'rate_limited' // 429: too many sign-in attempts from this address, or the account's AI calls for today
-  | 'not_configured' // 503: a server env variable is missing
+  | 'too_large' // 413: body over BODY_MAX, or a push past the account's stored-row cap
+  // 429: too many sign-in attempts, new accounts or sync requests from this address; the account's or the
+  // whole app's AI calls for today
+  | 'rate_limited'
+  | 'not_configured' // 503: a server env variable is missing, or the server's Groq key is not valid
   | 'server' // 500/502: Turso or Groq failed
 
 /**
  * `{ error: { code, message } }`. For 429 the message is written like Groq's ("… per day … Please try
- * again in 3h2m.", or "… per minute … try again in 40s.") so the client's 429 parser reads it.
+ * again in 3h2m.", or "… per minute … try again in 40s.") so the client's 429 parser reads it:
+ * - "Rate limit reached on requests per minute. Please try again in 37s." (sign-in, sync)
+ * - "Rate limit reached on account creation per day. Please try again in 5h12m."
+ * - "Rate limit reached on requests per day (RPD) for this account: Limit 30. Please try again in 5h12m."
+ * - "Rate limit reached on requests per day (RPD) for this app: Limit 90. Please try again in 5h12m."
  */
 export interface ApiError {
   error: { code: ErrorCode; message: string }

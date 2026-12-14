@@ -1,17 +1,22 @@
-import { BODY_MAX, PASSWORD_MAX, PASSWORD_MIN, type AccountResponse } from '../../src/account/protocol.js'
-import { accountId, normalizePassword } from './auth.js'
+import {
+  ACCOUNT_CREATE_DAILY_LIMIT_DEFAULT,
+  BODY_MAX,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  type AccountResponse,
+} from '../../src/account/protocol.js'
+import { accountId, accountKey, normalizePassword } from './auth.js'
 import { query } from './db.js'
-import { need, optional } from './env.js'
+import { need, optional, wholeNumber } from './env.js'
 import { badRequest, endpoint, HttpError, isObject, json, type Deps } from './http.js'
+import { countUnder, DAY_MS, minuteOf, perMinuteLimited, requestBucket, untilUtcMidnight, utcDay } from './limits.js'
 
 /** Sign-in requests one address may make per minute (each counts, right or wrong). */
 export const LOGIN_PER_MINUTE = 10
 
-/** The client's address as Vercel passes it: the first `x-forwarded-for` entry. */
-export function clientIp(request: Request): string {
-  const first = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return first ? first.slice(0, 100) : 'unknown'
-}
+/** ACCOUNT_CREATE_DAILY_LIMIT when it is a whole number ≥ 0, else the default. */
+export const createLimit = (env: Record<string, string | undefined>) =>
+  wholeNumber(env, 'ACCOUNT_CREATE_DAILY_LIMIT', ACCOUNT_CREATE_DAILY_LIMIT_DEFAULT)
 
 /** POST /api/account: sign in with a password, or create its account (spec 2026-12-15 accounts §5.1). */
 export function handleAccount(request: Request, deps: Deps): Promise<Response> {
@@ -26,32 +31,44 @@ export function handleAccount(request: Request, deps: Deps): Promise<Response> {
 
     const db = { url: env.TURSO_URL, token: env.TURSO_TOKEN, fetch: deps.fetch }
     const token = await accountId(env.ACCOUNT_SECRET, body.password)
+    const key = await accountKey(token)
+    const ip = requestBucket(request)
     const now = deps.now?.() ?? Date.now()
-    const minute = Math.floor(now / 60_000)
+    const minute = minuteOf(now)
     const [[attempts], , found] = await query(db, [
       {
         sql:
           'INSERT INTO kotoba_login_attempts (ip, minute, n) VALUES (?, ?, 1) ' +
           'ON CONFLICT (ip, minute) DO UPDATE SET n = n + 1 RETURNING n',
-        args: [clientIp(request), minute],
+        args: [ip, minute],
       },
       { sql: 'DELETE FROM kotoba_login_attempts WHERE minute < ?', args: [minute - 1] },
-      { sql: 'SELECT 1 FROM kotoba_accounts WHERE id = ?', args: [token] },
+      { sql: 'SELECT 1 FROM kotoba_accounts WHERE id = ?', args: [key] },
     ])
-    if (Number(attempts?.[0] ?? 0) > LOGIN_PER_MINUTE) {
-      const wait = Math.max(1, Math.ceil(((minute + 1) * 60_000 - now) / 1000))
-      throw new HttpError(429, 'rate_limited', `Rate limit reached on requests per minute. Please try again in ${wait}s.`)
-    }
+    if (Number(attempts?.[0] ?? 0) > LOGIN_PER_MINUTE) throw perMinuteLimited(now)
 
     const legacyPassword = optional(deps.env, 'LEGACY_PASSWORD')
     const legacy = legacyPassword !== undefined && token === (await accountId(env.ACCOUNT_SECRET, legacyPassword))
     if (found.length > 0) return json(200, { token, created: false, legacy } satisfies AccountResponse)
     if (!body.create) throw new HttpError(404, 'not_found', 'There is no account with this password.')
 
+    // A new account: at most ACCOUNT_CREATE_DAILY_LIMIT per address per UTC day (signing in is not counted).
+    const day = utcDay(now)
+    const [counted] = await query(db, [
+      countUnder('kotoba_account_creations', 'ip', 'day', ip, day, createLimit(deps.env)),
+      { sql: 'DELETE FROM kotoba_account_creations WHERE day < ?', args: [utcDay(now - DAY_MS)] },
+    ])
+    if (counted.length === 0) {
+      throw new HttpError(
+        429,
+        'rate_limited',
+        `Rate limit reached on account creation per day. Please try again in ${untilUtcMidnight(now)}.`,
+      )
+    }
     const [inserted] = await query(db, [
       {
         sql: 'INSERT INTO kotoba_accounts (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING RETURNING id',
-        args: [token, now],
+        args: [key, now],
       },
     ])
     return json(200, { token, created: inserted.length > 0, legacy } satisfies AccountResponse)
