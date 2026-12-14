@@ -229,11 +229,16 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 | `TURSO_TOKEN` | token Turso |
 | `ACCOUNT_SECRET` | chuỗi ở bước 2 (đừng đổi về sau: đổi là mọi tài khoản thành tài khoản mới) |
 | `GROQ_API_KEY` | khóa Groq |
-| `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ) |
+| `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ). **Chọn mật khẩu mới, dài, chưa từng ghi ở đâu**: repo này công khai |
 | `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày, mặc định 30 |
+| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app, mặc định 90 (khóa Groq miễn phí ~100/ngày) |
+| `ACCOUNT_CREATE_DAILY_LIMIT` | (tùy chọn) số tài khoản mới mỗi ngày từ một địa chỉ IP, mặc định 5 |
+| `SYNC_ACCOUNT_MAX_ROWS` | (tùy chọn) số dòng tối đa một tài khoản lưu trên máy chủ, mặc định 200000 |
 
 5. **Deployments → Redeploy** bản mới nhất (biến môi trường chỉ có hiệu lực sau khi deploy lại).
 6. Trên từng máy đang có dữ liệu: mở app, đăng nhập bằng mật khẩu chủ app, đợi "Đồng bộ lần cuối" hiện ra.
+
+**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì tạo tài khoản mới rồi dùng Trợ lý/xuất .tsv để chuyển thẻ. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP, 30 lượt AI mỗi tài khoản và 90 lượt AI cả app mỗi ngày, và dung lượng đồng bộ của mỗi tài khoản. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
 
 Chạy thử trên máy: tạo `.env.local` (không commit) với 5 biến trên rồi `npm run dev`; Vite phục vụ `/api/*` bằng chính các hàm đó. `vite preview` và e2e không có máy chủ (e2e giả lập `/api/*`).
 
