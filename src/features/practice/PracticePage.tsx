@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAiReady } from '../../ai/config'
 import { getDb } from '../../db/db'
@@ -8,6 +8,7 @@ import { TARGETS_MAX } from '../../ai/tasks'
 import { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Icon from '../../ui/icons'
+import RoleplayPractice from './RoleplayPractice'
 import SentencePractice from './SentencePractice'
 import './practice.css'
 
@@ -30,14 +31,26 @@ function useTargetWords(): Note[] | undefined {
   return notes
 }
 
+type Mode = 'roleplay' | 'sentence'
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'roleplay', label: 'Nhập vai' },
+  { value: 'sentence', label: 'Đặt câu' },
+]
+
 /**
- * Luyện giao tiếp (spec 2026-12-14 §5.2), a sub-screen of Học: Đặt câu sends a typed Japanese sentence for
- * correction, with today's new words as optional targets. Without an AI key it only offers to set one up.
+ * Luyện giao tiếp (spec 2026-12-14 §5.2), a sub-screen of Học: Nhập vai chats with a character in a
+ * situation; Đặt câu checks one sentence, with today's new words as optional targets. Both stay mounted, so
+ * switching keeps what was typed. Without an AI key it only offers to set one up.
  */
 export default function PracticePage() {
   const ready = useAiReady()
   const online = useOnline()
   const words = useTargetWords()
+  const [params] = useSearchParams()
+  // "Đặt câu với từ vừa học" (?words=) opens Đặt câu; the link in Học opens Nhập vai.
+  const [mode, setMode] = useState<Mode>(params.has('words') ? 'sentence' : 'roleplay')
+  const name = useId()
 
   return (
     <div className="page practice-page">
@@ -70,7 +83,25 @@ export default function PracticePage() {
           Đang tải…
         </p>
       ) : (
-        <SentencePractice initialTargets={words} online={online} />
+        <>
+          <fieldset className="segmented practice-modes">
+            <legend className="visually-hidden">Cách luyện</legend>
+            <div className="segmented-track">
+              {MODES.map((m) => (
+                <label key={m.value} className="segment">
+                  <input type="radio" name={name} checked={mode === m.value} onChange={() => setMode(m.value)} />
+                  {m.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div hidden={mode !== 'roleplay'}>
+            <RoleplayPractice online={online} />
+          </div>
+          <div hidden={mode !== 'sentence'}>
+            <SentencePractice initialTargets={words} online={online} />
+          </div>
+        </>
       )}
     </div>
   )

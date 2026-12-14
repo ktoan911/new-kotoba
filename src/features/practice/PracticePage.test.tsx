@@ -44,6 +44,12 @@ function renderAt(path = '/luyen') {
 }
 
 const box = () => screen.getByLabelText('Câu của bạn')
+
+/** Opens the Đặt câu tab (the page opens on Nhập vai unless ?words= is given) and returns its box. */
+async function sentenceBox() {
+  await userEvent.click(await screen.findByRole('radio', { name: 'Đặt câu' }))
+  return box()
+}
 const send = () => screen.getByRole('button', { name: 'Nhận góp ý' })
 
 beforeEach(async () => {
@@ -108,7 +114,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     await withKey()
     network(() => groqReply({ ...FEEDBACK, targets: [] }))
     renderAt()
-    await userEvent.type(await screen.findByLabelText('Câu của bạn'), 'あ{Enter}い')
+    await userEvent.type(await sentenceBox(), 'あ{Enter}い')
     expect(bodies).toHaveLength(0)
     expect(box()).toHaveValue('あ\nい')
     fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true })
@@ -121,7 +127,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     let release!: () => void
     network(() => new Promise<Response>((r) => (release = () => r(groqReply({ ...FEEDBACK, targets: [] })))))
     renderAt()
-    await userEvent.type(await screen.findByLabelText('Câu của bạn'), '猫です。')
+    await userEvent.type(await sentenceBox(), '猫です。')
     await userEvent.click(send())
     await userEvent.click(await screen.findByRole('button', { name: 'Dừng' }))
     await waitFor(() => expect(release).toBeTypeOf('function'))
@@ -136,7 +142,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     await withKey()
     network(() => new Response('{}', { status: 429, headers: { 'Retry-After': '20' } }))
     renderAt()
-    await userEvent.type(await screen.findByLabelText('Câu của bạn'), '猫です。')
+    await userEvent.type(await sentenceBox(), '猫です。')
     await userEvent.click(send())
     expect(await screen.findByRole('alert')).toHaveTextContent('Đang gửi quá nhanh. Thử lại sau 20 giây.')
     expect(box()).toHaveValue('猫です。')
@@ -149,7 +155,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     try {
       renderAt()
-      await userEvent.type(await screen.findByLabelText('Câu của bạn'), '猫です。')
+      await userEvent.type(await sentenceBox(), '猫です。')
       expect(screen.getByText('Mất kết nối. Bạn vẫn có thể sửa câu đang gõ.')).toBeInTheDocument()
       expect(send()).toBeDisabled()
       onLine.mockReturnValue(true)
@@ -164,7 +170,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     await withKey()
     network(() => groqReply(FEEDBACK))
     renderAt()
-    fireEvent.change(await screen.findByLabelText('Câu của bạn'), { target: { value: 'あ'.repeat(301) } })
+    fireEvent.change(await sentenceBox(), { target: { value: 'あ'.repeat(301) } })
     expect(screen.getByText('301/300 ký tự · quá dài')).toBeInTheDocument()
     expect(send()).toBeDisabled()
   })

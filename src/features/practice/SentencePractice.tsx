@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { runTask } from '../../ai/client'
-import { correctionTask, SENTENCE_MAX, type Correction, type CorrectionStatus } from '../../ai/tasks'
+import { correctionTask, SENTENCE_MAX, type Correction } from '../../ai/tasks'
 import { errorMessage } from '../../ai/types'
 import type { Note } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
@@ -8,20 +8,7 @@ import { useSettings } from '../../hooks/useLiveQuery'
 import { speak } from '../../lib/speech'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
-
-const STATUS_TEXT: Record<CorrectionStatus, string> = {
-  dung: 'Câu đúng và tự nhiên',
-  can_tu_nhien_hon: 'Cách nói tự nhiên hơn',
-  can_sua: 'Nên sửa',
-  chua_ro_y: 'Chưa rõ ý',
-}
-
-const STATUS_TONE: Record<CorrectionStatus, string> = {
-  dung: 'chip-success',
-  can_tu_nhien_hon: 'chip-info',
-  can_sua: 'chip-warning',
-  chua_ro_y: 'chip-muted',
-}
+import { chipWord, STATUS_TEXT, STATUS_TONE } from './feedback'
 
 interface Feedback {
   sentence: string
@@ -133,11 +120,11 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
           <ul className="target-chips" aria-labelledby={`${ids}-targets`}>
             {targets.map((n) => (
               <li key={n.id} className="chip chip-primary target-chip">
-                <span lang="ja">{n.front.split('\n')[0]}</span>
+                <span lang="ja">{chipWord(n.front)}</span>
                 <button
                   type="button"
                   className="target-remove"
-                  aria-label={`Bỏ từ ${n.front.split('\n')[0]}`}
+                  aria-label={`Bỏ từ ${chipWord(n.front)}`}
                   onClick={() => setTargets((ts) => ts.filter((t) => t.id !== n.id))}
                 >
                   <Icon name="close" size={14} />
@@ -243,7 +230,7 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
           {feedback.correction.targets.length > 0 && (
             <ul className="target-chips" aria-label="Từ mục tiêu">
               {feedback.correction.targets.map((t) => {
-                const word = feedback.targets[t.index - 1]?.front.split('\n')[0] ?? ''
+                const word = chipWord(feedback.targets[t.index - 1]?.front ?? '')
                 return (
                   <li key={t.index} className={t.used ? 'chip chip-success' : 'chip chip-muted'}>
                     {t.used ? <Icon name="check" size={14} /> : null}

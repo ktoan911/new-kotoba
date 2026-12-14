@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createDb, type KotobaDB } from './db'
 import { addNote } from './notes'
-import { loadRecentNewWords } from './recentWords'
+import { loadPracticeWords, loadRecentNewWords } from './recentWords'
 import type { ReviewLog } from './types'
 import { newId } from '../lib/ids'
 
@@ -67,5 +67,22 @@ describe('loadRecentNewWords', () => {
     ])
     expect((await loadRecentNewWords(d, FROM, ['x'])).map((n) => n.front)).toEqual(['ok'])
     expect((await loadRecentNewWords(d, FROM, [])).map((n) => n.front)).toEqual(['他', 'ok'])
+  })
+})
+
+describe('loadPracticeWords', () => {
+  it('today’s new words first, then the words of Từ cần ôn, up to five', async () => {
+    const now = FROM + 6 * 3_600_000
+    const fresh = await word('新')
+    const weak = await Promise.all(['弱一', '弱二', '弱三', '弱四', '弱五'].map((f) => word(f)))
+    for (const w of weak) await d.cards.update(w.card.id, { fsrs: { ...w.card.fsrs, state: 2 } })
+    await d.reviewLogs.bulkAdd([
+      log(fresh.card.id, FROM + 1000),
+      ...weak.map((w, i) => log(w.card.id, FROM - (i + 1) * 86_400_000, { rating: 1, newNote: false })),
+    ])
+    const fronts = (await loadPracticeWords(d, now)).map((n) => n.front)
+    expect(fronts).toHaveLength(5)
+    expect(fronts[0]).toBe('新') // equally weak words follow in Từ cần ôn's (id) order
+    expect(fronts.slice(1).every((f) => f.startsWith('弱'))).toBe(true)
   })
 })
