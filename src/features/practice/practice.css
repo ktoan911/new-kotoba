@@ -1,0 +1,169 @@
+/* Luyện giao tiếp. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.practice-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  margin-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.practice-back:hover {
+  color: var(--color-text);
+}
+
+.practice-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.practice-panel .section-title {
+  margin: 0;
+}
+
+.target-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.target-chip {
+  max-width: 100%;
+  padding-right: 0.25rem;
+  font-size: var(--fs-sm);
+}
+
+.target-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.target-remove:hover {
+  background: var(--color-surface-sunken);
+}
+
+.target-faces > summary {
+  min-height: var(--touch-min);
+  padding-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.target-faces dl {
+  margin: 0;
+}
+
+.target-face {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.target-face dt {
+  font-weight: 700;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.target-face dd {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.practice-box {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.practice-count {
+  text-align: right;
+}
+
+.practice-offline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.practice-busy {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.practice-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.practice-result p {
+  margin: 0;
+}
+
+.practice-sent {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.practice-fixed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.practice-fixed-text {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.practice-notes {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.practice-notes li + li {
+  margin-top: var(--space-1);
+}
+
+@media (min-width: 768px) {
+  .practice-panel {
+    padding: var(--space-5);
+  }
+}
