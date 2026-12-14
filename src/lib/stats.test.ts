@@ -9,9 +9,11 @@ import {
   retention,
   statusDistribution,
   studyTimeToday,
+  reviewsToday,
   topLapses,
+  weakWords,
 } from './stats'
-import type { Card, FsrsState, Note, ReviewLog } from '../db/types'
+import type { Card, Deck, FsrsState, Note, ReviewLog } from '../db/types'
 
 const DAY = 86_400_000
 const DS = 4
@@ -223,6 +225,99 @@ describe('performance', () => {
     forecast(cards, NOW, 30, DS)
     statusDistribution(notes, cardsByNote)
     topLapses(notes, cardsByNote)
+    weakWords({ logs, cards, notes, decks: [{ id: 'd', name: 'd', archived: false, createdAt: 0 }], now: NOW, dayStartsAt: DS })
+    reviewsToday(logs, NOW, DS)
     expect(performance.now() - t0).toBeLessThan(3000)
+  })
+})
+
+describe('weakWords', () => {
+  const AGAIN = { rating: 1 as const }
+  const deck = (id: string, over: Partial<Deck> = {}): Deck => ({ id, name: id, archived: false, createdAt: 0, ...over })
+  const decks = [deck('d')]
+  const noteIn = (id: string, deckId = 'd'): Note => ({ ...note(id), deckId })
+  /** A Review card `c-<noteId>` of note `noteId`. */
+  const cardOf = (noteId: string, over: Partial<Card['fsrs']> & { suspended?: boolean; buriedUntil?: number } = {}): Card => {
+    const { suspended, buriedUntil, ...fsrs } = over
+    return { ...card(2, { noteId, suspended }), id: `c-${noteId}`, buriedUntil, fsrs: { ...card(2).fsrs, ...fsrs } }
+  }
+  // NOW is 10:00, so today's answers default to 9:00
+  const on = (noteId: string, daysAgo: number, over: Partial<ReviewLog> = {}, hour = daysAgo === 0 ? 9 : 12) =>
+    log(daysAgo, { cardId: `c-${noteId}`, ...over }, hour)
+  const run = (logs: ReviewLog[], cards: Card[], notes: Note[], ds = decks, limit?: number) =>
+    weakWords({ logs, cards, notes, decks: ds, now: NOW, dayStartsAt: DS }, limit)
+  const ids = (rows: { note: Note }[]) => rows.map((r) => r.note.id)
+
+  it('ranks Again on more study days above more Again presses in one day', () => {
+    const notes = [noteIn('a'), noteIn('b')]
+    const cards = [cardOf('a'), cardOf('b')]
+    const logs = [on('a', 1, AGAIN), on('a', 1, AGAIN), on('a', 1, AGAIN), on('b', 1, AGAIN), on('b', 3, AGAIN)]
+    expect(ids(run(logs, cards, notes))).toEqual(['b', 'a'])
+  })
+
+  it('breaks ties by lapses, then lower stability, then card id', () => {
+    const notes = ['a', 'b', 'c', 'd'].map((n) => noteIn(n))
+    const cards = [
+      cardOf('a', { lapses: 1, stability: 5 }),
+      cardOf('b', { lapses: 2, stability: 9 }),
+      cardOf('c', { lapses: 1, stability: 2 }),
+      cardOf('d', { lapses: 1, stability: 2 }),
+    ]
+    const logs = ['a', 'b', 'c', 'd'].map((n) => on(n, 0, AGAIN))
+    expect(ids(run(logs, cards, notes))).toEqual(['b', 'c', 'd', 'a'])
+  })
+
+  it('counts every SRS answer of the window and Again days by study day', () => {
+    const notes = [noteIn('a')]
+    // 2026-12-09 03:00 belongs to the study day of 12-08 when days start at 4:00
+    const logs = [on('a', 1, AGAIN, 12), on('a', 1, AGAIN, 3), on('a', 2, {}, 12), on('a', 0, {}, 9)]
+    expect(run(logs, [cardOf('a')], notes)).toEqual([
+      { note: notes[0], cardId: 'c-a', again: 2, total: 4, againDays: 2 },
+    ])
+  })
+
+  it('keeps 30 study days including today', () => {
+    const notes = [noteIn('in'), noteIn('out'), noteIn('early')]
+    const cards = notes.map((n) => cardOf(n.id))
+    const logs = [on('in', 29, AGAIN, 12), on('out', 30, AGAIN, 12), on('early', 29, AGAIN, 3)]
+    expect(ids(run(logs, cards, notes))).toEqual(['in'])
+  })
+
+  it('leaves out practice and future logs, suspended, New and orphan cards, archived decks', () => {
+    const ds = [deck('d'), deck('arch', { archived: true }), deck('under', { parentId: 'arch' })]
+    const notes = [noteIn('ok'), noteIn('prac'), noteIn('fut'), noteIn('susp'), noteIn('new'), noteIn('a1', 'arch'), noteIn('a2', 'under'), noteIn('gone', 'nodeck')]
+    const cards = [
+      cardOf('ok'), cardOf('prac'), cardOf('fut'), cardOf('susp', { suspended: true }), cardOf('new', { state: 0 }),
+      cardOf('a1'), cardOf('a2'), cardOf('gone'),
+    ]
+    const logs = [
+      on('ok', 0, AGAIN), on('prac', 0, { ...AGAIN, mode: 'practice' }), { ...on('fut', 0, AGAIN), reviewedAt: NOW + 1000 },
+      on('susp', 0, AGAIN), on('new', 0, AGAIN), on('a1', 0, AGAIN), on('a2', 0, AGAIN), on('gone', 0, AGAIN),
+      on('nocard', 0, AGAIN),
+    ]
+    expect(ids(run(logs, cards, notes, ds))).toEqual(['ok'])
+  })
+
+  it('keeps a buried card and only words with at least one Again', () => {
+    const notes = [noteIn('bur'), noteIn('good')]
+    const cards = [cardOf('bur', { buriedUntil: NOW + DAY }), cardOf('good')]
+    expect(ids(run([on('bur', 0, AGAIN), on('good', 0)], cards, notes))).toEqual(['bur'])
+  })
+
+  it('gives one row per note, its best-ranked card, and stops at the limit', () => {
+    const notes = [noteIn('a'), noteIn('b'), noteIn('c')]
+    const second: Card = { ...cardOf('a'), id: 'c-a2' }
+    const cards = [cardOf('a'), second, cardOf('b'), cardOf('c')]
+    const logs = [on('a', 0, AGAIN), log(0, { cardId: 'c-a2', ...AGAIN }, 9), log(2, { cardId: 'c-a2', ...AGAIN }), on('b', 0, AGAIN), on('c', 0, AGAIN)]
+    const rows = run(logs, cards, notes)
+    expect(rows.map((r) => [r.note.id, r.cardId])).toEqual([['a', 'c-a2'], ['b', 'c-b'], ['c', 'c-c']])
+    expect(run(logs, cards, notes, decks, 2)).toHaveLength(2)
+  })
+})
+
+describe('reviewsToday', () => {
+  it('counts the SRS answers of the current study day only', () => {
+    const logs = [log(0, {}, 5), log(0, {}, 9), log(0, { mode: 'practice' }, 9), log(0, {}, 3), log(1, {}, 12)]
+    expect(reviewsToday(logs, NOW, DS)).toBe(2)
   })
 })
