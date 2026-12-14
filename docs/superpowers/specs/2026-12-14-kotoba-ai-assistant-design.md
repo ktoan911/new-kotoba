@@ -413,7 +413,7 @@ giao diện. Gom theo nhóm để bớt token (đo thật: 11 công cụ ≈ 1.2
 | `data_action` | Tải sao lưu, tải file nhắc học .ics, đồng bộ ngay; **ngắt đồng bộ, xóa toàn bộ dữ liệu** | write / **danger** |
 | `open_screen` | Mở màn: Học, Kho từ/một tập/một thẻ, Lật thẻ, Nhập, Thống kê, Cài đặt, Luyện giao tiếp (Nhập vai/Đặt câu kèm từ) | read |
 
-**Quy tắc (Quyết định của Claude, chủ dự án xem lại):**
+**Quy tắc (chủ dự án duyệt hai điều đầu, 2026-12-15):**
 - **Việc không hoàn tác được phải bấm xác nhận.** Công cụ `danger` (xóa thẻ/tập, gộp tập, học lại từ đầu, ngắt
   đồng bộ, xóa toàn bộ dữ liệu) không chạy ngay: chat hiện thẻ xác nhận ghi rõ việc và số lượng, **Xóa**/**Hủy**.
   Trợ lý vẫn làm được việc đó, chỉ chờ một cú bấm (một câu lệnh mơ hồ của AI không được xóa dữ liệu).
