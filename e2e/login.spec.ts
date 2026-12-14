@@ -67,9 +67,9 @@ test.describe('signed out', () => {
   })
 
   test('two accounts on one browser never see each other’s decks', async ({ page, api }) => {
-    const a = api.register('toan0911', true)
+    const a = api.register('mật-khẩu-chủ-app', true)
     await page.goto('/')
-    await signIn(page, 'toan0911')
+    await signIn(page, 'mật-khẩu-chủ-app')
     await sampleButton(page).click()
     await expect(studyCard(page)).toBeVisible()
     // The sample went up to account A.
@@ -82,7 +82,7 @@ test.describe('signed out', () => {
     await expect(page.getByText('Mẫu N5')).toHaveCount(0)
 
     await signOut(page)
-    await signIn(page, 'toan0911')
+    await signIn(page, 'mật-khẩu-chủ-app')
     await expect(studyCard(page)).toBeVisible()
     await page.goto('/#/decks')
     await expect(page.getByText('Mẫu N5').first()).toBeVisible()
@@ -120,4 +120,21 @@ test('Đăng xuất in Cài đặt goes back to the sign-in screen, and stays th
   expect(await page.evaluate(() => localStorage.getItem('kotoba.account'))).toBeNull()
   await page.reload()
   await expect(loginHeading(page)).toBeVisible()
+})
+
+test('another account that claims to be the owner’s gets its own empty database, not the owner’s', async ({ page }) => {
+  // Signed in as the owner (the fixture): the sample goes into `kotoba`, which this account now owns.
+  await page.goto('/')
+  await sampleButton(page).click()
+  await expect(studyCard(page)).toBeVisible()
+
+  await page.evaluate(() => localStorage.setItem('kotoba.account', JSON.stringify({ token: 'forgedtoken'.padEnd(24, '0'), legacy: true })))
+  await page.reload()
+  await expect(sampleButton(page)).toBeVisible()
+  await page.goto('/#/decks')
+  await expect(page.getByText('Mẫu N5')).toHaveCount(0)
+  await page.goto('/#/settings')
+  await expect(page.getByText('Đã đăng nhập', { exact: true })).toBeVisible()
+  const stored = await page.evaluate(() => localStorage.getItem('kotoba.account'))
+  expect(JSON.parse(stored ?? 'null')).toMatchObject({ legacy: false })
 })

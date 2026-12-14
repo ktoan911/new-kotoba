@@ -50,6 +50,22 @@ describe('AccountSection', () => {
     expect(screen.getByText('Đã đăng nhập · Tài khoản chính')).toBeInTheDocument()
   })
 
+  it('says which records were too large to sync, without calling it an error', async () => {
+    server = fakeAccountServer({ rowMax: 10_000 })
+    resetSyncForTest(server.fetch)
+    token = server.create('mật khẩu')
+    setAccount({ token, legacy: false })
+    const note = await d.notes.toCollection().first()
+    await d.notes.update(note!.id, { image: `data:image/png;base64,${'A'.repeat(20_000)}` })
+    const user = userEvent.setup()
+    render(<AccountSection />)
+    await user.click(screen.getByRole('button', { name: 'Đồng bộ ngay' }))
+    expect(await screen.findByText('1 thẻ quá lớn (có ảnh cũ) không đồng bộ được; chúng vẫn ở trên máy này.')).toBeInTheDocument()
+    expect(screen.getByText(/Lần đồng bộ gần nhất/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(server.tablesOf(token)).toEqual(['decks', 'cards'])
+  })
+
   it('shows a sync error', async () => {
     server.setOffline(true)
     const user = userEvent.setup()

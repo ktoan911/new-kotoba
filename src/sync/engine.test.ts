@@ -5,7 +5,7 @@ import { createDeck } from '../db/decks'
 import { addNote, deleteNotes, updateNote } from '../db/notes'
 import { newId } from '../lib/ids'
 import { fakeTurso } from '../test/fakeTurso'
-import { SyncEngine, SyncStateDb, type Remote } from './engine'
+import { SyncEngine, SyncStateDb, type PushRow, type Remote, type RemoteRow } from './engine'
 import { tursoRemote } from './turso'
 
 const CFG = { url: 'libsql://kotoba-me.aws-ap-northeast-1.turso.io', token: 'secret' }
@@ -195,5 +195,80 @@ describe('SyncEngine with a Turso database', () => {
     const phone = await device(server)
     expect((await sync(phone)).pulled).toBe(601)
     expect(await phone.db.notes.count()).toBe(600)
+  })
+})
+
+describe('SyncEngine with any server', () => {
+  const deckRow = (i: number): RemoteRow => ({
+    tbl: 'decks',
+    id: `d${i}`,
+    data: { id: `d${i}`, name: `Tập ${i}`, archived: false, createdAt: i },
+    mod: 10 + i,
+    deleted: false,
+    seq: i,
+  })
+
+  it('keeps pulling after a short page, and stops at an empty one', async () => {
+    const pages = [[deckRow(1), deckRow(2)], [deckRow(3)], [deckRow(4), deckRow(5)], []]
+    const asked: number[] = []
+    const remote: Remote = {
+      init: async () => {},
+      push: async () => {},
+      pull: async (after) => {
+        asked.push(after)
+        return pages.shift() ?? []
+      },
+    }
+    const engine = new SyncEngine(createDb(`t-${newId()}`), new SyncStateDb(`s-${newId()}`), () => time)
+    expect(await engine.sync(remote)).toEqual({ pushed: 0, pulled: 5 })
+    expect(asked).toEqual([0, 2, 3, 5])
+    expect(await engine.db.decks.count()).toBe(5)
+    expect((await engine.state.meta.get('cursor'))?.value).toBe(5)
+  })
+
+  it('stops when the server does not move forward', async () => {
+    let calls = 0
+    const remote: Remote = {
+      init: async () => {},
+      push: async () => {},
+      pull: async () => {
+        calls++
+        return [deckRow(1)]
+      },
+    }
+    const engine = new SyncEngine(createDb(`t-${newId()}`), new SyncStateDb(`s-${newId()}`), () => time)
+    await engine.sync(remote)
+    expect(calls).toBe(2)
+  })
+
+  it('a row the server skipped as too large is not sent again until it changes', async () => {
+    const sent: string[][] = []
+    let skip = true
+    const remote: Remote = {
+      init: async () => {},
+      push: async (rows: PushRow[]) => {
+        sent.push(rows.map((r) => r.id))
+        return { skipped: skip ? rows.filter((r) => r.tbl === 'decks').map(({ tbl, id }) => ({ tbl, id })) : [] }
+      },
+      pull: async () => [],
+    }
+    const db = createDb(`t-${newId()}`)
+    const engine = new SyncEngine(db, new SyncStateDb(`s-${newId()}`), () => time)
+    engine.enable()
+    const deck = await createDeck(db, { name: 'N2' })
+    await addNote(db, deck.id, { front: '潰す', back: 'つぶす' })
+    await settle()
+    expect(await engine.sync(remote)).toEqual({ pushed: 2, pulled: 0, tooLarge: 1 })
+    expect(await engine.tooLargeCount()).toBe(1)
+    expect(await engine.sync(remote)).toEqual({ pushed: 0, pulled: 0 })
+    expect(sent).toHaveLength(1)
+
+    skip = false
+    time += 1000
+    await db.decks.update(deck.id, { name: 'N2 mới' })
+    await settle()
+    expect(await engine.sync(remote)).toEqual({ pushed: 1, pulled: 0 })
+    expect(sent[1]).toEqual([deck.id])
+    expect(await engine.tooLargeCount()).toBe(0)
   })
 })

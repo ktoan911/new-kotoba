@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type KotobaDB } from './db'
+import { OWNER_META_KEY, SCHEMA_VERSION, type KotobaDB } from './db'
 import { migrateLegacy, type LegacyCard, type LegacyNote } from './legacy'
 import { sanitizeSettings } from './settings'
 import { clearUndo } from './study'
@@ -135,7 +135,7 @@ export async function exportBackup(d: KotobaDB, now = Date.now()): Promise<Backu
     notes: await d.notes.toArray(),
     cards: await d.cards.toArray(),
     reviewLogs: await d.reviewLogs.toArray(),
-    meta: await d.meta.toArray(),
+    meta: (await d.meta.toArray()).filter((m) => m.key !== OWNER_META_KEY),
   }))
   // Recorded after the snapshot, so the file does not contain its own timestamp.
   await d.meta.put({ key: 'lastBackupAt', value: now })
@@ -193,6 +193,7 @@ export function validateBackup(raw: unknown): BackupFile {
  */
 export function sanitizeMeta(rows: MetaRow[]): MetaRow[] {
   return rows.flatMap((row) => {
+    if (row.key === OWNER_META_KEY) return []
     if (row.key === 'settings') return [{ key: row.key, value: sanitizeSettings(row.value) }]
     if (row.key.startsWith('extraNew:') && !isNum(row.value)) return []
     return [row]
@@ -207,7 +208,9 @@ export async function restoreBackup(d: KotobaDB, unchecked: BackupFile): Promise
   const file = validateBackup(unchecked)
   const meta = sanitizeMeta(file.meta)
   await d.transaction('rw', d.tables, async () => {
+    const owner = await d.meta.get(OWNER_META_KEY)
     await Promise.all(d.tables.map((t) => t.clear()))
+    if (owner) await d.meta.put(owner)
     await d.decks.bulkAdd(file.decks)
     await d.notes.bulkAdd(file.notes)
     await d.cards.bulkAdd(file.cards)
@@ -223,7 +226,9 @@ export async function restoreBackup(d: KotobaDB, unchecked: BackupFile): Promise
 
 export async function wipeAll(d: KotobaDB): Promise<void> {
   await d.transaction('rw', d.tables, async () => {
+    const owner = await d.meta.get(OWNER_META_KEY)
     await Promise.all(d.tables.map((t) => t.clear()))
+    if (owner) await d.meta.put(owner)
   })
   clearUndo()
 }

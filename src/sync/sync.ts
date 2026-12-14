@@ -20,6 +20,13 @@ export interface SyncStatus {
   syncing: boolean
   lastAt?: number
   error?: string
+  /** not an error: something the sync could not do but the rest went through (records too large to send) */
+  note?: string
+}
+
+/** What the Tài khoản section says about records the server refused as too large. */
+export function tooLargeNote(n: number): string | undefined {
+  return n > 0 ? `${n} thẻ quá lớn (có ảnh cũ) không đồng bộ được; chúng vẫn ở trên máy này.` : undefined
 }
 
 let engine: SyncEngine | undefined
@@ -94,7 +101,7 @@ export async function syncNow(): Promise<void> {
     await e.sync(accountRemote(fetchFn))
     const now = Date.now()
     await e.state.meta.put({ key: 'lastAt', value: now })
-    setStatus({ lastAt: now, error: undefined })
+    setStatus({ lastAt: now, error: undefined, note: tooLargeNote(await e.tooLargeCount()) })
   } catch (err) {
     setStatus({ error: err instanceof SyncError ? err.message : 'Không đồng bộ được. Hãy thử lại.' })
   } finally {
@@ -155,6 +162,12 @@ export function startSync(): Promise<void> {
   started = true
   forgetOldConfig()
   const e = engineFor(getDb())
+  void e.tooLargeCount().then(
+    (n) => {
+      if (status.note === undefined) setStatus({ note: tooLargeNote(n) })
+    },
+    () => {},
+  )
   void e.state.meta.get('lastAt').then(
     (row) => {
       if (typeof row?.value === 'number' && status.lastAt === undefined) setStatus({ lastAt: row.value })

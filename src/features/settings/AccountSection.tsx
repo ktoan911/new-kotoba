@@ -46,6 +46,7 @@ export default function AccountSection() {
           {status.error}
         </p>
       )}
+      {status.note && <p className="field-hint">{status.note}</p>}
       <p className="field-hint">
         Tập, thẻ và tiến độ học được đồng bộ với tài khoản: đăng nhập cùng mật khẩu trên máy khác là thấy. App tự
         đồng bộ khi mở, khi quay lại app và vài giây sau mỗi thay đổi. Cài đặt vẫn riêng từng máy.
