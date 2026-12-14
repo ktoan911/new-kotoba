@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { loadSampleN5, studyCard } from './helpers'
 
 test('Lật thẻ tự do: mở từ Kho từ, đi tới lui, lật bằng Space, trộn; không đổi lịch học', async ({ page }) => {

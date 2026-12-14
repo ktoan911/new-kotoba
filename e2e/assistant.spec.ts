@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Page, type Route } from './fixtures'
 import { loadSampleN5 } from './helpers'
 
 // Groq is mocked: CI has no key and a real call costs quota. The service worker is blocked so every

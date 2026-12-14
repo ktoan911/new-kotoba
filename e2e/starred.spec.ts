@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { frontText, loadSampleN5, studyCard } from './helpers'
 
 test('Gắn sao khi học, rồi chỉ học từ gắn sao của tập trong vài ngày', async ({ page }) => {

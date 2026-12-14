@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDb, type KotobaDB } from '../../db/db'
+import { getAccount, page, setAccount } from '../../account/account'
+import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { createDeck } from '../../db/decks'
 import { addNote } from '../../db/notes'
 import { getSettings } from '../../db/settings'
 import { newId } from '../../lib/ids'
+import { fakeAccountServer } from '../../sync/fakeAccountServer'
+import { resetSyncForTest } from '../../sync/sync'
 import { saveAiConfig, readAiConfig } from '../config'
 import { TOOL_BY_NAME, ToolInputError, type Args } from './tools'
 
@@ -153,17 +156,39 @@ describe('Trợ lý tools', () => {
     expect((await run('study_action', { action: 'more_new' })).done).toBe('Thêm 10 từ mới cho hôm nay')
   })
 
-  it('data_action: wipe_all and disconnect_sync are danger; wipe_all also forgets the AI key', async () => {
+  it('data_action: wipe_all and sign_out are danger; wipe_all also forgets the AI key', async () => {
     await n5()
     saveAiConfig({ providerId: 'groq', modelId: 'm', apiKey: 'gsk' })
     expect(kind('data_action', { action: 'wipe_all' })).toBe('danger')
-    expect(kind('data_action', { action: 'disconnect_sync' })).toBe('danger')
+    expect(kind('data_action', { action: 'sign_out' })).toBe('danger')
+    expect(await confirm('data_action', { action: 'sign_out' })).toBe('Đăng xuất khỏi tài khoản trên máy này')
     expect(kind('data_action', { action: 'download_backup' })).toBe('write')
-    expect((await run('data_action', { action: 'sync_now' })).data).toMatchObject({ error: expect.stringContaining('chưa kết nối') })
+    expect((await run('data_action', { action: 'sync_now' })).data).toMatchObject({ error: expect.stringContaining('chưa đăng nhập') })
     expect((await run('data_action', { action: 'download_backup' })).done).toBe('Tải file sao lưu')
     await run('data_action', { action: 'wipe_all' })
     expect(await d.notes.count()).toBe(0)
     expect(readAiConfig()).toBeNull()
+  })
+
+  it('data_action: sign_out forgets the account and starts the app again; sync_now syncs with the account', async () => {
+    const server = fakeAccountServer()
+    resetSyncForTest(server.fetch)
+    setDb(d)
+    await n5()
+    const token = server.create('mật khẩu')
+    setAccount({ token, legacy: false })
+    expect((await run('data_action', { action: 'sync_now' })).done).toBe('Đồng bộ ngay')
+    expect(server.tablesOf(token)).toContain('notes')
+
+    const real = page.reload
+    page.reload = vi.fn()
+    try {
+      expect((await run('data_action', { action: 'sign_out' })).done).toBe('Đăng xuất')
+      expect(getAccount()).toBeNull()
+      expect(page.reload).toHaveBeenCalledTimes(1)
+    } finally {
+      page.reload = real
+    }
   })
 
   it('open_screen gives the route; lookup_kanji reads the dictionary; get_overview lists decks', async () => {

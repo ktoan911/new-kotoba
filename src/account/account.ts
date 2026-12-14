@@ -118,3 +118,20 @@ export async function login(password: string, create: boolean, fetchFn: typeof f
   if (res.status === 503) return { ok: false, reason: 'not_configured', message: 'Máy chủ chưa được cấu hình. Hãy báo chủ app.' }
   return { ok: false, reason: 'server', message: 'Máy chủ đang lỗi. Hãy thử lại sau.' }
 }
+
+/** How the app starts again after signing in or out, on its first screen (tests replace it). */
+export const page = {
+  reload: (): void => {
+    history.replaceState(null, '', location.pathname + location.search)
+    location.reload()
+  },
+}
+
+/**
+ * Signs this device out and starts the app again on the sign-in screen (reloading drops everything held in
+ * memory: Trợ lý, sync, undo). The account's local database stays, so signing in again is quick.
+ */
+export function signOut(): void {
+  clearAccount()
+  page.reload()
+}
