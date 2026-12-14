@@ -7,7 +7,7 @@ phần "khóa AI của từng người" của `2026-12-14-kotoba-ai-assistant-de
 
 > "tôi muốn thêm tính năng đăng nhập, tách biệt các tập từ giữa các tài khoản nhưng chỉ đăng nhập bằng mật khẩu,
 > không cần xác thực gì, có thể tạo tài khoản thoải mái. tất cả các db hiện tại đều thuộc tài khoản có mật khẩu
-> toan0911" — chọn **dữ liệu theo tài khoản trên mọi máy (đám mây)** — "đưa api key groq lên vercel" — "làm đi".
+> <mật khẩu chủ app>" — chọn **dữ liệu theo tài khoản trên mọi máy (đám mây)** — "đưa api key groq lên vercel" — "làm đi".
 
 ## 2. Mục tiêu / không làm / phản mục tiêu
 
@@ -15,7 +15,7 @@ phần "khóa AI của từng người" của `2026-12-14-kotoba-ai-assistant-de
 1. Màn **Đăng nhập** chỉ có ô mật khẩu. Mật khẩu có tài khoản → vào. Chưa có → hỏi "Chưa có tài khoản với mật khẩu
    này. Tạo tài khoản mới?" (tránh gõ nhầm thành kho trống). Không email, không xác minh, tạo thoải mái.
 2. Mỗi tài khoản một kho từ riêng; đăng nhập ở máy nào cũng thấy đúng kho của mình (đồng bộ qua máy chủ).
-3. Dữ liệu đang có trên **mọi máy** thuộc tài khoản `toan0911`: đăng nhập bằng mật khẩu đó thì dùng lại kho cũ và
+3. Dữ liệu đang có trên **mọi máy** thuộc tài khoản `<mật khẩu chủ app>`: đăng nhập bằng mật khẩu đó thì dùng lại kho cũ và
    đẩy lên tài khoản. Mật khẩu khác không thấy kho cũ.
 4. AI (Trợ lý, Đặt câu, Nhập vai) dùng **khóa Groq của chủ app** đặt trên Vercel; người dùng không dán khóa; chỉ tài
    khoản đã đăng nhập mới gọi được.
@@ -30,9 +30,9 @@ chữ mà âm thầm mở kho trống; người chưa đăng nhập đốt hạn
 ## 3. Ràng buộc
 
 - Vercel: app Vite tĩnh + **Vercel Functions** trong `api/` (Node, chữ ký Web `export async function POST(request: Request)`).
-  Repo GitHub **công khai**: không ghi mật khẩu `toan0911` trong mã; dùng biến môi trường.
+  Repo GitHub **công khai**: không ghi mật khẩu `<mật khẩu chủ app>` trong mã; dùng biến môi trường.
 - Biến môi trường (Production + Preview): `TURSO_URL` (libsql://…), `TURSO_TOKEN`, `ACCOUNT_SECRET` (chuỗi ngẫu
-  nhiên dài), `GROQ_API_KEY`, `LEGACY_PASSWORD` (= `toan0911`), `AI_DAILY_LIMIT` (tùy chọn, mặc định 30).
+  nhiên dài), `GROQ_API_KEY`, `LEGACY_PASSWORD` (mật khẩu chủ app, chỉ đặt trên Vercel), `AI_DAILY_LIMIT` (tùy chọn, mặc định 30).
 - Hợp đồng API cố định ở `src/account/protocol.ts`; tài khoản phía máy ở `src/account/account.ts` (đã viết, có test).
 - Đồng bộ dùng lại `SyncEngine` (`src/sync/engine.ts`): chỉ thay `Remote` bằng một remote gọi `/api/sync`.
 - CSP: AI và đồng bộ giờ đi `'self'`; bỏ `https://*.turso.io` và `https://api.groq.com` khỏi `connect-src`.
@@ -89,7 +89,7 @@ chữ mà âm thầm mở kho trống; người chưa đăng nhập đốt hạn
 - `src/sync/sync.ts`: bỏ URL/token tự dán; remote = `accountRemote(fetch)` gọi `/api/sync` với `authHeader()`. Đồng bộ
   chạy khi đã đăng nhập (mở app, quay lại, có mạng, 2 giây sau thay đổi, 5 phút một lần). Lần đầu của một tài khoản
   trên máy (meta `remote` trong kho trạng thái khác `account:<16 ký tự token>`) → `engine.reset()` rồi đồng bộ: kho cũ
-  của `toan0911` được đẩy lên hết, máy mới kéo về hết. 401 → đăng xuất và về màn Đăng nhập.
+  của `<mật khẩu chủ app>` được đẩy lên hết, máy mới kéo về hết. 401 → đăng xuất và về màn Đăng nhập.
 - Xóa toàn bộ dữ liệu: như cũ (đồng bộ xóa cả trên tài khoản), vẫn đăng nhập.
 - Trợ lý: bỏ `data_action` `disconnect_sync`, thêm `sign_out` (danger). `open_screen settings` vẫn mở Cài đặt.
 
@@ -115,7 +115,7 @@ chữ mà âm thầm mở kho trống; người chưa đăng nhập đốt hạn
 
 ## 6. Hướng dẫn chủ app (README)
 
-Tạo `ACCOUNT_SECRET` (`openssl rand -base64 32`), đặt 5 biến trên Vercel, redeploy; đăng nhập bằng `toan0911` trên từng
+Tạo `ACCOUNT_SECRET` (`openssl rand -base64 32`), đặt 5 biến trên Vercel, redeploy; đăng nhập bằng `<mật khẩu chủ app>` trên từng
 máy đang có dữ liệu để đẩy lên. Nên tạo khóa Groq mới thay khóa đã lộ trong chat.
 
 ## 7. Quyết định (Claude)
