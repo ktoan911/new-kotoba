@@ -591,7 +591,7 @@ const dataAction: ToolDef = {
   kind: (args) => (args.action === 'sign_out' || args.action === 'wipe_all' ? 'danger' : 'write'),
   async confirm(args) {
     return args.action === 'wipe_all'
-      ? 'Xóa toàn bộ dữ liệu trên máy này: mọi tập, thẻ, tiến độ, cài đặt và khóa AI (không hoàn tác được; nếu đang đồng bộ, các máy kia cũng bị xóa)'
+      ? 'Xóa toàn bộ dữ liệu trên máy này: mọi tập, thẻ, tiến độ và cài đặt của tài khoản này (không hoàn tác được; các máy khác của tài khoản cũng bị xóa khi đồng bộ)'
       : 'Đăng xuất khỏi tài khoản trên máy này'
   },
   async run(args, d) {
@@ -632,7 +632,7 @@ const openScreen: ToolDef = {
   spec: tool(
     'open_screen',
     'Open a screen: study, decks, deck (deckId), card (id, edit form), flashcards (free flip, optional deckId), import (optional deckId), stats, ' +
-      'settings (also: link sync, change AI key, restore a backup file, enable notifications), practice_roleplay, practice_sentence (ids: up to 3 target cards), about.',
+      'settings (also: account and sync status, restore a backup file, enable notifications), practice_roleplay, practice_sentence (ids: up to 3 target cards), about.',
     { screen: { type: 'string', enum: [...SCREENS] }, deckId: S, id: S, ids: IDS },
     ['screen'],
   ),

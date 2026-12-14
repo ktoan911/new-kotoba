@@ -1,8 +1,9 @@
 import { expect, test, type Page, type Route } from './fixtures'
 import { loadSampleN5 } from './helpers'
 
-// Groq is mocked: CI has no key and a real call costs quota. The service worker is blocked so every
-// request reaches page.route.
+// The app's AI function (/api/ai, which forwards to Groq) is mocked with Groq-shaped replies: CI has no
+// key and a real call costs quota. The fixture signs in. The service worker is blocked so every request
+// reaches page.route.
 test.use({ serviceWorkers: 'block' })
 
 const CORS = {
@@ -19,18 +20,18 @@ interface ChatBody {
 type Reply = { text: string } | { calls: { name: string; args: object }[] }
 
 /**
- * Mocks Groq. The first request without `tools` (the key probe from Cài đặt) gets `{ok:true}`; each chat
- * request (with `tools`) gets `reply(n, body)`, n counting chat requests from 1. Returns the bodies of the
- * chat requests and the count of every request.
+ * Mocks /api/ai. Each chat request (with `tools`) gets `reply(n, body)`, n counting chat requests from 1;
+ * every request must carry the account and no model. Returns the chat bodies and the count of every request.
  */
 async function mockGroq(page: Page, reply: (n: number, body: ChatBody) => Reply) {
   const chats: ChatBody[] = []
   const all = { count: 0 }
-  await page.route('https://api.groq.com/**', async (route) => {
+  await page.route('**/api/ai', async (route) => {
     const req = route.request()
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
     all.count++
     const body = JSON.parse(req.postData() ?? '{}') as ChatBody
+    expect(req.headers().authorization).toMatch(/^Bearer [A-Za-z0-9_-]{20,}$/)
+    expect(body).not.toHaveProperty('model')
     if (!Array.isArray(body.tools)) return fulfill(route, { content: JSON.stringify({ ok: true }) }, 'stop')
     chats.push(body)
     const r = reply(chats.length, body)
@@ -67,13 +68,6 @@ function deckIdFromPrompt(body: ChatBody, path: string): string {
   return m[1]
 }
 
-async function setUpKey(page: Page) {
-  await page.goto('/#/settings')
-  await page.getByLabel('Khóa API Groq').fill('gsk_e2e')
-  await page.getByRole('button', { name: 'Kiểm tra và lưu' }).click()
-  await expect(page.getByText(/Đã thiết lập trên thiết bị này/)).toBeVisible()
-}
-
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Điều hướng chính' })
 const box = (page: Page) => page.getByRole('textbox', { name: 'Nhắn cho trợ lý' })
 const chat = (page: Page) => page.getByRole('list', { name: 'Cuộc trò chuyện' })
@@ -89,16 +83,10 @@ async function ask(page: Page, text: string) {
   await expect(chat(page).getByText(text, { exact: true })).toBeVisible()
 }
 
-test('chưa có khóa thì không có tab Trợ lý; có khóa thì có 5 tab, mở trang không gửi gì', async ({ page }) => {
+test('đã đăng nhập thì có 5 tab và Trợ lý; mở trang hay gõ không gửi gì', async ({ page }) => {
   const { all } = await mockGroq(page, () => ({ text: 'không được gọi' }))
   await loadSampleN5(page)
-  await expect(nav(page).locator('.nav-label')).toHaveText(['Học', 'Kho từ', 'Thống kê', 'Cài đặt'])
-  await expect(nav(page).getByRole('link', { name: 'Trợ lý' })).toHaveCount(0)
-  await page.goto('/#/tro-ly')
-  await expect(page.getByText('Chưa thiết lập trợ lý AI')).toBeVisible()
-
-  await setUpKey(page)
-  expect(all.count).toBe(1) // the probe
+  expect(all.count).toBe(0)
   await expect(nav(page).locator('.nav-label')).toHaveText(['Học', 'Kho từ', 'Thống kê', 'Trợ lý', 'Cài đặt'])
 
   await openAssistant(page)
@@ -108,7 +96,7 @@ test('chưa có khóa thì không có tab Trợ lý; có khóa thì có 5 tab, m
   await box(page).fill('Xin chào')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Trợ lý' })).toBeVisible()
-  expect(all.count).toBe(1)
+  expect(all.count).toBe(0)
 })
 
 test('thêm 猫 vào Mẫu N5 rồi gắn sao: hiện Đã làm, câu trả lời, và 猫 có trong Kho từ', async ({ page }) => {
@@ -121,7 +109,6 @@ test('thêm 猫 vào Mẫu N5 rồi gắn sao: hiện Đã làm, câu trả lờ
     return { text: 'Đã thêm và gắn sao 猫.' }
   })
   await loadSampleN5(page)
-  await setUpKey(page)
   await openAssistant(page)
   await ask(page, 'thêm 猫 vào Mẫu N5 rồi gắn sao')
 
@@ -151,7 +138,6 @@ test('xóa tập phải xác nhận: Hủy thì giữ tập, Xác nhận thì t�
     return { text: 'Đã xóa tập Mẫu N5.' }
   })
   await loadSampleN5(page)
-  await setUpKey(page)
   await openAssistant(page)
 
   await ask(page, 'xóa tập Mẫu N5')
@@ -185,7 +171,6 @@ test('xóa tập phải xác nhận: Hủy thì giữ tập, Xác nhận thì t�
 test('open_screen mở Thống kê; quay lại Trợ lý vẫn còn cuộc trò chuyện với "Mở lại màn này"', async ({ page }) => {
   await mockGroq(page, (n) => (n === 1 ? { calls: [{ name: 'open_screen', args: { screen: 'stats' } }] } : { text: 'Mình đã mở Thống kê cho bạn.' }))
   await loadSampleN5(page)
-  await setUpKey(page)
   await openAssistant(page)
   await box(page).fill('mở thống kê')
   await box(page).press('Control+Enter')
@@ -215,8 +200,7 @@ test.describe('360×740', () => {
         : { text: 'a'.repeat(300) },
     )
     await loadSampleN5(page)
-    await setUpKey(page)
-    await openAssistant(page)
+      await openAssistant(page)
     await box(page).fill('d'.repeat(300))
     await box(page).press('Control+Enter')
     await expect(chat(page)).toContainText('a'.repeat(300))

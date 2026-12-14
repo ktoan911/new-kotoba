@@ -7,7 +7,6 @@ import { getSettings } from '../../db/settings'
 import { newId } from '../../lib/ids'
 import { fakeAccountServer } from '../../sync/fakeAccountServer'
 import { resetSyncForTest } from '../../sync/sync'
-import { saveAiConfig, readAiConfig } from '../config'
 import { TOOL_BY_NAME, ToolInputError, type Args } from './tools'
 
 vi.mock('../../lib/download', () => ({ downloadText: vi.fn() }))
@@ -156,9 +155,8 @@ describe('Trợ lý tools', () => {
     expect((await run('study_action', { action: 'more_new' })).done).toBe('Thêm 10 từ mới cho hôm nay')
   })
 
-  it('data_action: wipe_all and sign_out are danger; wipe_all also forgets the AI key', async () => {
+  it('data_action: wipe_all and sign_out are danger', async () => {
     await n5()
-    saveAiConfig({ providerId: 'groq', modelId: 'm', apiKey: 'gsk' })
     expect(kind('data_action', { action: 'wipe_all' })).toBe('danger')
     expect(kind('data_action', { action: 'sign_out' })).toBe('danger')
     expect(await confirm('data_action', { action: 'sign_out' })).toBe('Đăng xuất khỏi tài khoản trên máy này')
@@ -167,7 +165,6 @@ describe('Trợ lý tools', () => {
     expect((await run('data_action', { action: 'download_backup' })).done).toBe('Tải file sao lưu')
     await run('data_action', { action: 'wipe_all' })
     expect(await d.notes.count()).toBe(0)
-    expect(readAiConfig()).toBeNull()
   })
 
   it('data_action: sign_out forgets the account and starts the app again; sync_now syncs with the account', async () => {

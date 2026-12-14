@@ -68,7 +68,7 @@ export default function PracticePage() {
         <EmptyState
           icon="assistant"
           title="Chưa thiết lập trợ lý AI"
-          body={<p>Dán khóa API Groq của bạn ở Cài đặt để luyện đặt câu với trợ lý.</p>}
+          body={<p>Hãy đăng nhập lại để dùng trợ lý AI.</p>}
           actions={
             <>
               <LinkButton variant="primary" to="/settings">

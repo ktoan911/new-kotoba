@@ -138,7 +138,7 @@ export default function AssistantPage() {
         <EmptyState
           icon="assistant"
           title="Chưa thiết lập trợ lý AI"
-          body={<p>Dán khóa API Groq của bạn ở Cài đặt để trợ lý trả lời và làm việc trong app giúp bạn.</p>}
+          body={<p>Hãy đăng nhập lại để dùng trợ lý AI.</p>}
           actions={
             <LinkButton variant="primary" to="/settings">
               Thiết lập AI
