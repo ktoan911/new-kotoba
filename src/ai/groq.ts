@@ -1,9 +1,12 @@
+import { authHeader } from '../account/account'
+import { API, type AiProxyRequest } from '../account/protocol'
 import { AiError, type AiProvider, type AiRequest, type ChatRequest, type GenerateOptions, type ToolCall } from './types'
 
-/** Groq's OpenAI-style chat API. Its CORS allows any origin, so the browser calls it directly. */
-
-export const GROQ_ORIGIN = 'https://api.groq.com'
-const ENDPOINT = `${GROQ_ORIGIN}/openai/v1/chat/completions`
+/**
+ * Groq's OpenAI-style chat API, reached through our server (`/api/ai`, spec 2026-12-15 accounts §5.3): the
+ * browser sends the body without `model` and the account's token; the server adds the model and the owner's
+ * key and answers with Groq's own status and JSON, so replies and errors read exactly as from Groq.
+ */
 
 function retryAfterMs(res: Response): number | undefined {
   const s = Number(res.headers.get('retry-after'))
@@ -19,19 +22,21 @@ export function parseWait(text: string): number | undefined {
 }
 
 /**
- * Groq's CORS does not expose Retry-After to the page, but its 429 body is readable: "… on requests per
- * day (RPD): Limit 100, Used 100 … Please try again in 10h33m36s. …".
+ * A 429 body reads like Groq's: "… on requests per day (RPD): Limit 100, Used 100 … Please try again in
+ * 10h33m36s. …". Our server's own daily limit per account says "… (RPD) for this account: Limit 30. …".
  */
 async function rateLimitOf(res: Response): Promise<AiError> {
   const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
   const message = body?.error?.message ?? ''
   const wait = /try again in ([\d.hms]+?)\.?(?:\s|$)/i.exec(message)?.[1]
   const daily = /per day|\(RPD\)|\(TPD\)/i.test(message)
-  return new AiError('rate_limit', (wait && parseWait(wait)) || retryAfterMs(res), daily)
+  const account = /for this account/i.test(message)
+  return new AiError('rate_limit', (wait && parseWait(wait)) || retryAfterMs(res), daily || account, account)
 }
 
 async function errorOf(res: Response): Promise<AiError> {
-  if (res.status === 401) return new AiError('auth')
+  // Our server refuses a missing or unknown token: the account has to sign in again.
+  if (res.status === 401) return new AiError('not_configured')
   if (res.status === 403 || res.status === 404) return new AiError('forbidden')
   if (res.status === 429) return rateLimitOf(res)
   if (res.status === 400) {
@@ -44,13 +49,19 @@ async function errorOf(res: Response): Promise<AiError> {
   return new AiError('server')
 }
 
-async function post(body: object, { apiKey, signal, fetchFn }: GenerateOptions): Promise<Response> {
-  const res = await fetchFn(ENDPOINT, {
+async function post(body: AiProxyRequest, { signal, fetchFn }: GenerateOptions): Promise<Response> {
+  let auth: { Authorization: string }
+  try {
+    auth = authHeader()
+  } catch {
+    throw new AiError('not_configured')
+  }
+  const res = await fetchFn(API.ai, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...auth },
     body: JSON.stringify(body),
     signal,
-    credentials: 'omit',
+    credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
   })
@@ -69,7 +80,6 @@ export const groqProvider: AiProvider = {
   async chat(req: ChatRequest, opts: GenerateOptions) {
     const res = await post(
       {
-        model: opts.model,
         messages: req.messages,
         tools: req.tools,
         tool_choice: 'auto',
@@ -94,10 +104,8 @@ export const groqProvider: AiProvider = {
     return { content, toolCalls: calls.map((c) => ({ id: c.id, type: 'function' as const, function: { name: c.function.name, arguments: c.function.arguments } })) }
   },
   async generate(req: AiRequest, opts: GenerateOptions) {
-    const { model } = opts
     const res = await post(
       {
-        model,
         messages: [
           { role: 'system', content: req.system },
           { role: 'user', content: req.user },

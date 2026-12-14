@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { agent } from '../../ai/agent/store'
 import { setAiFetch } from '../../ai/client'
-import { clearAiConfig, saveAiConfig } from '../../ai/config'
+import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { createDeck } from '../../db/decks'
 import { newId } from '../../lib/ids'
@@ -48,7 +48,7 @@ beforeEach(() => {
   agent.reset()
   d = createDb(`t-${newId()}`)
   setDb(d)
-  saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+  setAccount({ token: 't'.repeat(24), legacy: false })
 })
 afterEach(() => {
   setAiFetch()
@@ -60,7 +60,7 @@ describe('Trợ lý', () => {
     renderAt()
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Học', 'Kho từ', 'Thống kê', 'Trợ lý', 'Cài đặt'])
-    clearAiConfig()
+    clearAccount()
     await waitFor(() => expect(within(nav).queryByRole('link', { name: /Trợ lý/ })).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Chưa thiết lập trợ lý AI' })).toBeInTheDocument()
   })
@@ -124,7 +124,7 @@ describe('Trợ lý', () => {
     renderAt('/tro-ly?q=K%E1%BA%BF%20ho%E1%BA%A1ch%20%C3%B4n')
     expect(box()).toHaveValue('Kế hoạch ôn')
     await userEvent.click(screen.getByRole('button', { name: 'Gửi' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Khóa API không đúng')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Phiên đăng nhập đã hết. Hãy đăng nhập lại.')
   })
 
   it('Cuộc mới clears the chat', async () => {

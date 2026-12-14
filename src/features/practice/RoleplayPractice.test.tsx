@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { setAiFetch } from '../../ai/client'
-import { saveAiConfig } from '../../ai/config'
+import { setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
 import { dayStart } from '../../lib/srs/day'
@@ -79,7 +79,7 @@ beforeEach(async () => {
   d = createDb(`t-${newId()}`)
   setDb(d)
   await d.decks.add({ id: 'x', name: 'N5', archived: false, createdAt: 0 })
-  saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+  setAccount({ token: 't'.repeat(24), legacy: false })
 })
 afterEach(() => setAiFetch())
 

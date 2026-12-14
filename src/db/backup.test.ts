@@ -1,4 +1,4 @@
-import { readAiConfig, saveAiConfig } from '../ai/config'
+import { clearAccount, setAccount } from '../account/account'
 import { describe, expect, it } from 'vitest'
 import {
   backupFileName,
@@ -117,13 +117,12 @@ describe('backup round trip', () => {
     expect(undoDepth()).toBe(0)
   })
 
-  it('wipeAll forgets the AI key, and a backup never carries it', async () => {
+  it('a backup never carries the account’s token (the AI credential)', async () => {
     const d = fresh()
     await seed(d)
-    saveAiConfig({ providerId: 'groq', modelId: 'm', apiKey: 'gsk_secret' })
-    expect(JSON.stringify(await exportBackup(d, NOW))).not.toContain('gsk_secret')
-    await wipeAll(d)
-    expect(readAiConfig()).toBeNull()
+    setAccount({ token: 'secret'.repeat(4), legacy: false })
+    expect(JSON.stringify(await exportBackup(d, NOW))).not.toContain('secret'.repeat(4))
+    clearAccount()
   })
 
   it('a write failing midway rolls back and keeps the old data', async () => {

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { setAiFetch } from '../../ai/client'
-import { saveAiConfig } from '../../ai/config'
+import { setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
 import type { Note } from '../../db/types'
@@ -61,7 +61,7 @@ beforeEach(async () => {
 afterEach(() => setAiFetch())
 
 async function withKey(): Promise<Note> {
-  saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+  setAccount({ token: 't'.repeat(24), legacy: false })
   return addNote(d, 'x', { front: 'コーヒー', back: 'cà phê' })
 }
 

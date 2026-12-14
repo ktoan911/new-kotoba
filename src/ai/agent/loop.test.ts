@@ -3,8 +3,8 @@ import { createDb, type KotobaDB } from '../../db/db'
 import { createDeck } from '../../db/decks'
 import { addNote } from '../../db/notes'
 import { newId } from '../../lib/ids'
+import { setAccount } from '../../account/account'
 import { setAiFetch } from '../client'
-import { saveAiConfig } from '../config'
 import type { ChatMessage } from '../types'
 import { MAX_STEPS, recentHistory, resolve, send, type AgentSession } from './loop'
 import { TOOL_BY_NAME } from './tools'
@@ -12,15 +12,18 @@ import { TOOL_BY_NAME } from './tools'
 let d: KotobaDB
 let session: AgentSession
 let requests: { messages: ChatMessage[]; tools: unknown[] }[]
+let sentTo: { url: string; init: RequestInit }[]
 
 type Reply = { content?: string; calls?: [string, object][] } | Response
 
 /** Groq answering with `replies` in order: text, or tool calls [name, args]. */
 function script(...replies: Reply[]) {
   requests = []
+  sentTo = []
   let n = 0
-  setAiFetch(async (_u, init) => {
+  setAiFetch(async (u, init) => {
     requests.push(JSON.parse(init!.body as string))
+    sentTo.push({ url: String(u), init: init! })
     const r = replies[n++]
     if (!r) throw new Error('no more scripted replies')
     if (r instanceof Response) return r
@@ -31,7 +34,7 @@ function script(...replies: Reply[]) {
 
 beforeEach(async () => {
   localStorage.clear()
-  saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+  setAccount({ token: 't'.repeat(24), legacy: false })
   d = createDb(`t-${newId()}`)
   session = { d, messages: [] }
 })
@@ -51,6 +54,10 @@ describe('Trợ lý loop', () => {
     expect(requests[0].messages[0].content).toContain(`N5 (id ${deck.id}, 0 cards)`)
     expect(requests[0].tools.length).toBeGreaterThan(10)
     expect(requests[0].messages.at(-1)).toEqual({ role: 'user', content: 'Phân biệt 用意 và 準備' })
+    expect(sentTo[0].url).toBe('/api/ai')
+    expect((sentTo[0].init.headers as Record<string, string>).Authorization).toBe(`Bearer ${'t'.repeat(24)}`)
+    expect(requests[0]).not.toHaveProperty('model')
+    expect(requests[0]).toMatchObject({ tool_choice: 'auto', stream: false })
   })
 
   it('runs the tools the model asks for, sends the results back, and collects what was done', async () => {
