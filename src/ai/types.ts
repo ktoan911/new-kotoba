@@ -34,11 +34,41 @@ export interface GenerateOptions {
   fetchFn: typeof fetch
 }
 
+/** A chat message in the OpenAI shape Groq takes (the Trợ lý's tool-calling loop). */
+export type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string }
+
+export interface ToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
+}
+
+export interface ToolSpec {
+  type: 'function'
+  function: { name: string; description: string; parameters: JsonSchema }
+}
+
+export interface ChatRequest {
+  messages: ChatMessage[]
+  tools: ToolSpec[]
+  maxOutputTokens: number
+}
+
+export interface ChatReply {
+  content: string | null
+  toolCalls: ToolCall[]
+}
+
 export interface AiProvider {
   id: string
   /** shown in Cài đặt */
   name: string
   generate(request: AiRequest, opts: GenerateOptions): Promise<AiResult>
+  /** One step of a tool-calling chat: the model answers in text or asks for tools. */
+  chat(request: ChatRequest, opts: GenerateOptions): Promise<ChatReply>
 }
 
 /** What this device keeps in localStorage (`kotoba.ai`). */

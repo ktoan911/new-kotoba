@@ -1,4 +1,4 @@
-import { AiError, type AiProvider, type AiRequest, type GenerateOptions } from './types'
+import { AiError, type AiProvider, type AiRequest, type ChatRequest, type GenerateOptions, type ToolCall } from './types'
 
 /** Groq's OpenAI-style chat API. Its CORS allows any origin, so the browser calls it directly. */
 
@@ -44,14 +44,57 @@ async function errorOf(res: Response): Promise<AiError> {
   return new AiError('server')
 }
 
+async function post(body: object, { apiKey, signal, fetchFn }: GenerateOptions): Promise<Response> {
+  const res = await fetchFn(ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+  })
+  if (!res.ok) throw await errorOf(res)
+  return res
+}
+
+const isToolCall = (c: unknown): c is ToolCall => {
+  const f = (c as ToolCall | null)?.function
+  return typeof (c as ToolCall | null)?.id === 'string' && typeof f?.name === 'string' && typeof f.arguments === 'string'
+}
+
 export const groqProvider: AiProvider = {
   id: 'groq',
   name: 'Groq',
-  async generate(req: AiRequest, { apiKey, model, signal, fetchFn }: GenerateOptions) {
-    const res = await fetchFn(ENDPOINT, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+  async chat(req: ChatRequest, opts: GenerateOptions) {
+    const res = await post(
+      {
+        model: opts.model,
+        messages: req.messages,
+        tools: req.tools,
+        tool_choice: 'auto',
+        temperature: 0.2,
+        max_completion_tokens: req.maxOutputTokens,
+        stream: false,
+      },
+      opts,
+    )
+    const body = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: unknown; tool_calls?: unknown }; finish_reason?: string }[]
+    } | null
+    const choice = body?.choices?.[0]
+    const message = choice?.message
+    if (!message || choice?.finish_reason === 'length') throw new AiError('invalid_output')
+    const calls = Array.isArray(message.tool_calls) ? message.tool_calls : []
+    if (!calls.every(isToolCall)) throw new AiError('invalid_output')
+    const content = typeof message.content === 'string' && message.content.trim() ? message.content.trim() : null
+    if (!content && calls.length === 0) throw new AiError('invalid_output')
+    return { content, toolCalls: calls.map((c) => ({ id: c.id, type: 'function' as const, function: { name: c.function.name, arguments: c.function.arguments } })) }
+  },
+  async generate(req: AiRequest, opts: GenerateOptions) {
+    const { model } = opts
+    const res = await post(
+      {
         model,
         messages: [
           { role: 'system', content: req.system },
@@ -64,13 +107,9 @@ export const groqProvider: AiProvider = {
           type: 'json_schema',
           json_schema: { name: req.schemaName, strict: true, schema: req.schema },
         },
-      }),
-      signal,
-      credentials: 'omit',
-      cache: 'no-store',
-      redirect: 'error',
-    })
-    if (!res.ok) throw await errorOf(res)
+      },
+      opts,
+    )
     const body = (await res.json().catch(() => null)) as {
       choices?: { message?: { content?: unknown }; finish_reason?: string }[]
       usage?: { prompt_tokens?: number; completion_tokens?: number }

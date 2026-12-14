@@ -3,9 +3,16 @@ import { Link } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { setStarred } from '../../db/starred'
 import type { WeakWord } from '../../lib/stats'
-import Button from '../../ui/Button'
+import Button, { LinkButton } from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
+
+/** The Trợ lý request "Ví dụ với các từ này" opens with: the first three words. */
+const askAbout = (words: WeakWord[]) =>
+  `Mình hay quên các từ: ${words
+    .slice(0, 3)
+    .map((w) => w.note.front.split('\n')[0])
+    .join(', ')}. Giải thích cách dùng, cho mỗi từ một câu ví dụ và mẹo phân biệt nếu dễ nhầm.`
 
 /** Rows shown before "Xem thêm". */
 const FIRST_ROWS = 5
@@ -14,7 +21,7 @@ const FIRST_ROWS = 5
  * "Từ cần ôn" on Thống kê (spec 2026-12-14 §5.1): words answered Chưa thuộc in the last 30 study days, with
  * the reason, a link to the card and a ☆ to pick them for "Chỉ học từ gắn sao".
  */
-export default function WeakWordsSection({ words }: { words: WeakWord[] }) {
+export default function WeakWordsSection({ words, aiReady = false }: { words: WeakWord[]; aiReady?: boolean }) {
   const [all, setAll] = useState(false)
   const shown = all ? words : words.slice(0, FIRST_ROWS)
 
@@ -64,11 +71,19 @@ export default function WeakWordsSection({ words }: { words: WeakWord[] }) {
               </li>
             ))}
           </ol>
-          {!all && words.length > FIRST_ROWS && (
-            <Button variant="ghost" className="weak-more" onClick={() => setAll(true)}>
-              Xem thêm
-            </Button>
-          )}
+          <div className="weak-actions">
+            {!all && words.length > FIRST_ROWS && (
+              <Button variant="ghost" onClick={() => setAll(true)}>
+                Xem thêm
+              </Button>
+            )}
+            {aiReady && (
+              <LinkButton to={`/tro-ly?q=${encodeURIComponent(askAbout(words))}`}>
+                <Icon name="assistant" />
+                Ví dụ với các từ này
+              </LinkButton>
+            )}
+          </div>
         </>
       )}
     </section>

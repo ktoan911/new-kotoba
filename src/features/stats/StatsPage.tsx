@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { loadStats, type StatsData } from '../../db/statsService'
+import { useAiReady } from '../../ai/config'
 import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
 import { formatDate, formatDuration, formatPercent } from '../../lib/format'
 import { dayStart } from '../../lib/srs/day'
@@ -97,6 +98,7 @@ export default function StatsPage() {
   // Re-read when a new study day starts, so "Hôm nay" and the 30-day window roll over on an open page.
   const now = useNow()
   const settings = useSettings()
+  const aiReady = useAiReady()
   const today = settings ? dayStart(now, settings.dayStartsAt) : 0
   const stats = useLiveQuery(() => loadStats(getDb()), [today])
   const view = useMemo(() => (stats ? deriveView(stats) : undefined), [stats])
@@ -144,6 +146,14 @@ export default function StatsPage() {
           <h1 className="page-title">Thống kê</h1>
           <p className="page-sub">Tiến độ học, lịch ôn sắp tới và những từ hay quên.</p>
         </div>
+        {aiReady && (
+          <div className="page-head-actions">
+            <LinkButton to={`/tro-ly?q=${encodeURIComponent('Xem số liệu học của mình và cho mình một kế hoạch ôn ngắn cho hôm nay.')}`}>
+              <Icon name="assistant" />
+              Hỏi trợ lý
+            </LinkButton>
+          </div>
+        )}
       </header>
 
       {view.overload && (
@@ -179,7 +189,7 @@ export default function StatsPage() {
         <Tile label="Đã thuộc" value={num(stats.matureNotes)} unit="từ" />
       </dl>
 
-      <WeakWordsSection words={stats.weakWords} />
+      <WeakWordsSection words={stats.weakWords} aiReady={aiReady} />
 
       <div className="stats-grid">
         <Section title="Dự báo 30 ngày tới" icon="calendar">

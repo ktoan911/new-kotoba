@@ -21,6 +21,7 @@ import { speak } from '../../lib/speech'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { chipWord, STATUS_TEXT, STATUS_TONE } from './feedback'
+import '../../ui/chat.css'
 
 interface Turn extends RoleplayTurn {
   learner: string

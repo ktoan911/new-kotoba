@@ -13,6 +13,7 @@ const StatsPage = lazy(() => import('./features/stats/StatsPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const AboutPage = lazy(() => import('./features/about/AboutPage'))
 const PracticePage = lazy(() => import('./features/practice/PracticePage'))
+const AssistantPage = lazy(() => import('./features/assistant/AssistantPage'))
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="about" element={<AboutPage />} />
           <Route path="luyen" element={<PracticePage />} />
+          <Route path="tro-ly" element={<AssistantPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

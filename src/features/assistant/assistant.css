@@ -1,0 +1,125 @@
+/* Trợ lý. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
+
+.assistant-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.assistant-suggestion {
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-suggestion:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.assistant-chat {
+  margin-bottom: var(--space-3);
+}
+
+.assistant-bubble {
+  max-width: 94%;
+}
+
+.assistant-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.assistant-done li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.assistant-done .icon {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--color-known);
+}
+
+.assistant-open {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.assistant-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-card);
+  background: var(--color-warning-bg);
+  overflow-wrap: anywhere;
+}
+
+.assistant-confirm p {
+  margin: 0;
+}
+
+.assistant-confirm-text {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-weight: 600;
+}
+
+.assistant-confirm-text .icon {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.assistant-error {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-unknown) 12%, var(--color-surface));
+  font-size: var(--fs-sm);
+}
+
+.assistant-busy {
+  margin-bottom: var(--space-3);
+}
+
+.assistant-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.assistant-box {
+  min-height: 4rem;
+  resize: vertical;
+}
+
+.assistant-composer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.assistant-composer-row .field-hint {
+  margin: 0;
+}
+
+.assistant-composer-row .btn {
+  flex: none;
+}

@@ -70,6 +70,11 @@ function engineFor(db: KotobaDB): SyncEngine {
 }
 
 /** Syncs if this device is connected; never throws (a failure shows in the status and retries later). */
+/** Whether this device has a Turso database to sync with. */
+export function syncConnected(): boolean {
+  return readConfig() !== null
+}
+
 export async function syncNow(): Promise<void> {
   const cfg = readConfig()
   if (!cfg) return

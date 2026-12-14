@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDb, type KotobaDB } from '../../db/db'
+import { createDeck } from '../../db/decks'
+import { addNote } from '../../db/notes'
+import { newId } from '../../lib/ids'
+import { setAiFetch } from '../client'
+import { saveAiConfig } from '../config'
+import type { ChatMessage } from '../types'
+import { MAX_STEPS, recentHistory, resolve, send, type AgentSession } from './loop'
+
+let d: KotobaDB
+let session: AgentSession
+let requests: { messages: ChatMessage[]; tools: unknown[] }[]
+
+type Reply = { content?: string; calls?: [string, object][] } | Response
+
+/** Groq answering with `replies` in order: text, or tool calls [name, args]. */
+function script(...replies: Reply[]) {
+  requests = []
+  let n = 0
+  setAiFetch(async (_u, init) => {
+    requests.push(JSON.parse(init!.body as string))
+    const r = replies[n++]
+    if (!r) throw new Error('no more scripted replies')
+    if (r instanceof Response) return r
+    const tool_calls = r.calls?.map(([name, args], i) => ({ id: `c${n}-${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }))
+    return new Response(JSON.stringify({ choices: [{ message: { content: r.content ?? null, tool_calls }, finish_reason: tool_calls ? 'tool_calls' : 'stop' }] }), { status: 200 })
+  })
+}
+
+beforeEach(async () => {
+  localStorage.clear()
+  saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+  d = createDb(`t-${newId()}`)
+  session = { d, messages: [] }
+})
+afterEach(() => {
+  setAiFetch()
+  vi.useRealTimers()
+})
+
+describe('Trợ lý loop', () => {
+  it('answers in text without tools in one call; the system prompt lists the decks and the tools go along', async () => {
+    const deck = await createDeck(d, { name: 'N5' })
+    script({ content: '用意 là chuẩn bị sẵn đồ.' })
+    const out = await send(session, 'Phân biệt 用意 và 準備')
+    expect(out).toEqual({ text: '用意 là chuẩn bị sẵn đồ.', done: [] })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].messages[0].role).toBe('system')
+    expect(requests[0].messages[0].content).toContain(`N5 (id ${deck.id}, 0 cards)`)
+    expect(requests[0].tools.length).toBeGreaterThan(10)
+    expect(requests[0].messages.at(-1)).toEqual({ role: 'user', content: 'Phân biệt 用意 và 準備' })
+  })
+
+  it('runs the tools the model asks for, sends the results back, and collects what was done', async () => {
+    const deck = await createDeck(d, { name: 'N5' })
+    script(
+      { calls: [['add_cards', { deckId: deck.id, cards: [{ front: '猫', back: 'ねこ · con mèo' }] }]] },
+      { content: 'Đã thêm 猫 vào N5.' },
+    )
+    const out = await send(session, 'thêm 猫 vào N5')
+    expect(out).toEqual({ text: 'Đã thêm 猫 vào N5.', done: ['Thêm 1 thẻ vào N5: 猫'] })
+    expect(await d.notes.count()).toBe(1)
+    const toolMsg = requests[1].messages.find((m) => m.role === 'tool')!
+    expect(JSON.parse((toolMsg as { content: string }).content)).toMatchObject({ deck: 'N5', added: [{ front: '猫' }] })
+  })
+
+  it('a wrong call goes back to the model as an error so it can fix it', async () => {
+    script({ calls: [['card_action', { action: 'star', ids: ['missing'] }]] }, { calls: [['no_such_tool', {}]] }, { content: 'Không tìm thấy thẻ đó.' })
+    const out = await send(session, 'gắn sao thẻ x')
+    expect(out.text).toBe('Không tìm thấy thẻ đó.')
+    const errors = requests[2].messages.filter((m) => m.role === 'tool').map((m) => JSON.parse((m as { content: string }).content))
+    expect(errors).toEqual([{ error: expect.stringContaining('Không có thẻ với id: missing') }, { error: 'Không có công cụ no_such_tool.' }])
+  })
+
+  it('danger work waits for confirmation: nothing is deleted until approved, then the model goes on', async () => {
+    const deck = await createDeck(d, { name: 'Bài 3' })
+    await addNote(d, deck.id, { front: '猫', back: 'ねこ' })
+    script({ calls: [['deck_action', { action: 'delete', deckId: deck.id }]] }, { content: 'Đã xóa tập Bài 3.' })
+    const out = await send(session, 'xóa tập Bài 3')
+    expect(out.pending?.summary).toBe('Xóa tập "Bài 3" và 1 thẻ trong đó (cả tập con và tiến độ học)')
+    expect(requests).toHaveLength(1)
+    expect(await d.decks.count()).toBe(1)
+
+    const after = await resolve(session, out.pending!, true)
+    expect(after).toEqual({ text: 'Đã xóa tập Bài 3.', done: ['Xóa tập Bài 3'] })
+    expect(await d.decks.count()).toBe(0)
+  })
+
+  it('Hủy keeps the data and tells the model it was cancelled', async () => {
+    const deck = await createDeck(d, { name: 'Bài 3' })
+    script({ calls: [['deck_action', { action: 'delete', deckId: deck.id }]] }, { content: 'Được, mình không xóa.' })
+    const out = await send(session, 'xóa tập Bài 3')
+    const after = await resolve(session, out.pending!, false)
+    expect(after.text).toBe('Được, mình không xóa.')
+    expect(await d.decks.count()).toBe(1)
+    const tool = requests[1].messages.find((m) => m.role === 'tool') as { content: string }
+    expect(JSON.parse(tool.content)).toEqual({ cancelled: expect.stringContaining('Hủy') })
+  })
+
+  it('open_screen hands the route to the page', async () => {
+    script({ calls: [['open_screen', { screen: 'stats' }]] }, { content: 'Mở Thống kê.' })
+    expect((await send(session, 'mở thống kê')).navigate).toBe('/stats')
+  })
+
+  it(`stops after ${MAX_STEPS} model calls in one message`, async () => {
+    script(...Array.from({ length: MAX_STEPS }, () => ({ calls: [['get_overview', {}]] as [string, object][] })))
+    const out = await send(session, 'lặp mãi')
+    expect(requests).toHaveLength(MAX_STEPS)
+    expect(out.text).toContain('dừng ở đây')
+  })
+
+  it('waits out a short per-minute rate limit, then goes on', async () => {
+    vi.useFakeTimers()
+    const limited = new Response(JSON.stringify({ error: { message: 'Rate limit reached on tokens per minute (TPM). Please try again in 4s.' } }), { status: 429 })
+    script(limited, { content: 'Xong.' })
+    const waits: number[] = []
+    const p = send(session, 'chào', { onWait: (ms) => waits.push(ms) })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await p).toEqual({ text: 'Xong.', done: [] })
+    expect(waits).toEqual([4500, 0])
+  })
+
+  it('a daily limit is reported, not waited out', async () => {
+    script(new Response(JSON.stringify({ error: { message: 'Rate limit reached on requests per day (RPD). Please try again in 3h2m.' } }), { status: 429 }))
+    await expect(send(session, 'chào')).rejects.toMatchObject({ kind: 'rate_limit', daily: true })
+  })
+
+  it('history keeps the newest messages that fit, starting at a learner message', () => {
+    const long = 'x'.repeat(3000)
+    const messages: ChatMessage[] = []
+    for (let i = 0; i < 10; i++) messages.push({ role: 'user', content: `${i}${long}` }, { role: 'assistant', content: long })
+    const kept = recentHistory(messages, 20_000)
+    expect(kept[0].role).toBe('user')
+    expect(kept.length).toBeLessThan(messages.length)
+    expect(kept.at(-1)).toBe(messages.at(-1))
+    expect(recentHistory([{ role: 'user', content: 'y'.repeat(30_000) }], 20_000)).toHaveLength(1)
+  })
+})

@@ -1,6 +1,6 @@
 import { readAiConfig } from './config'
 import type { TaskSpec } from './tasks'
-import { AiError, type AiConfig, type AiProvider } from './types'
+import { AiError, type AiConfig, type AiProvider, type ChatReply, type ChatRequest, type GenerateOptions } from './types'
 
 /** Sends one task: one request at a time per caller, 30 s limit, Dừng, size budget, validated output. */
 
@@ -22,13 +22,19 @@ async function providerFor(cfg: AiConfig): Promise<AiProvider> {
 
 const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 
-export async function runTask<T>(
-  spec: TaskSpec<T>,
-  opts: { signal?: AbortSignal; config?: AiConfig } = {},
+/**
+ * Calls the provider with the device's key, a 30 s limit and the caller's Dừng; any failure becomes an
+ * `AiError`, and a reply arriving after Dừng is dropped.
+ */
+async function call<T>(
+  maxBodyBytes: number,
+  body: unknown,
+  opts: { signal?: AbortSignal; config?: AiConfig },
+  run: (provider: AiProvider, o: GenerateOptions) => Promise<T>,
 ): Promise<T> {
   const cfg = opts.config ?? readAiConfig()
   if (!cfg) throw new AiError('not_configured')
-  if (utf8Bytes(JSON.stringify(spec.request)) > spec.maxBodyBytes) throw new AiError('too_long')
+  if (utf8Bytes(JSON.stringify(body)) > maxBodyBytes) throw new AiError('too_long')
   if (opts.signal?.aborted) throw new AiError('aborted')
 
   const ctrl = new AbortController()
@@ -41,14 +47,9 @@ export async function runTask<T>(
   opts.signal?.addEventListener('abort', onAbort)
   try {
     const provider = await providerFor(cfg)
-    const { data } = await provider.generate(spec.request, {
-      apiKey: cfg.apiKey,
-      model: cfg.modelId,
-      signal: ctrl.signal,
-      fetchFn,
-    })
+    const out = await run(provider, { apiKey: cfg.apiKey, model: cfg.modelId, signal: ctrl.signal, fetchFn })
     if (opts.signal?.aborted) throw new AiError('aborted')
-    return spec.validate(data)
+    return out
   } catch (e) {
     if (opts.signal?.aborted) throw new AiError('aborted')
     if (timedOut) throw new AiError('timeout')
@@ -58,4 +59,20 @@ export async function runTask<T>(
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onAbort)
   }
+}
+
+export async function runTask<T>(
+  spec: TaskSpec<T>,
+  opts: { signal?: AbortSignal; config?: AiConfig } = {},
+): Promise<T> {
+  const { data } = await call(spec.maxBodyBytes, spec.request, opts, (p, o) => p.generate(spec.request, o))
+  return spec.validate(data)
+}
+
+/** Requests of the Trợ lý (system prompt, tools, trimmed history) stay under this. */
+export const CHAT_MAX_BYTES = 48 * 1024
+
+/** One step of the Trợ lý's tool-calling loop. */
+export function runChat(req: ChatRequest, opts: { signal?: AbortSignal; config?: AiConfig } = {}): Promise<ChatReply> {
+  return call(CHAT_MAX_BYTES, req, opts, (p, o) => p.chat(req, o))
 }
