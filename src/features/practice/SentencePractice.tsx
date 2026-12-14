@@ -86,6 +86,8 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
       if (ctrl.current === c) {
         ctrl.current = undefined
         setBusy(false)
+        // The send button was replaced by Dừng while waiting: give focus back to the sentence.
+        box.current?.focus()
       }
     }
   }
@@ -94,6 +96,7 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
     ctrl.current?.abort()
     ctrl.current = undefined
     setBusy(false)
+    box.current?.focus()
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {

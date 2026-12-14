@@ -17,7 +17,7 @@ function useTargetWords(): Note[] | undefined {
   const raw = params.get('words') ?? ''
   const [notes, setNotes] = useState<Note[]>()
   useEffect(() => {
-    const ids = raw.split(',').filter(Boolean).slice(0, TARGETS_MAX)
+    const ids = [...new Set(raw.split(',').filter(Boolean))].slice(0, TARGETS_MAX)
     let live = true
     getDb()
       .notes.bulkGet(ids)

@@ -79,6 +79,21 @@ describe('Groq request', () => {
     expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 12 giây.')
   })
 
+  it('another 400 (model gone, format refused) says to update the app; 413 is too long', async () => {
+    fakeFetch(() => new Response(JSON.stringify({ error: { code: 'model_decommissioned' } }), { status: 400 }))
+    await expect(runTask(probeTask(), { config: CFG })).rejects.toMatchObject({ kind: 'unsupported' })
+    fakeFetch(() => new Response('{}', { status: 413 }))
+    await expect(runTask(probeTask(), { config: CFG })).rejects.toMatchObject({ kind: 'too_long' })
+  })
+
+  it('a request at every per-field limit still fits the size budget', async () => {
+    fakeFetch(() => reply({ ...GOOD, targets: [] }))
+    const face = '語'.repeat(120)
+    const { task } = correctionTask('語'.repeat(300), [1, 2, 3].map(() => ({ front: face, back: face })))
+    await expect(runTask(task, { config: CFG })).resolves.toMatchObject({ status: 'can_sua' })
+    expect(calls).toHaveLength(1)
+  })
+
   it('429 reads the wait and the daily quota from Groq’s body (its CORS hides Retry-After)', async () => {
     const limited = (message: string) =>
       new Response(JSON.stringify({ error: { message, type: 'tokens', code: 'rate_limit_exceeded' } }), { status: 429 })
@@ -153,9 +168,8 @@ describe('runTask', () => {
 
   it('refuses a request over its size budget before sending', async () => {
     fakeFetch(() => reply(GOOD))
-    const long = '語'.repeat(120)
-    const { task } = correctionTask('あ'.repeat(300), [1, 2, 3].map(() => ({ front: long, back: long })))
-    await expect(runTask(task, { config: CFG })).rejects.toMatchObject({ kind: 'too_long' })
+    const { task } = correctionTask('猫', [])
+    await expect(runTask({ ...task, maxBodyBytes: 100 }, { config: CFG })).rejects.toMatchObject({ kind: 'too_long' })
     expect(calls).toHaveLength(0)
   })
 })

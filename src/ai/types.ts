@@ -59,6 +59,7 @@ export type AiErrorKind =
   | 'invalid_output'
   | 'too_long'
   | 'aborted'
+  | 'unsupported'
 
 export class AiError extends Error {
   readonly kind: AiErrorKind
@@ -114,6 +115,8 @@ export function errorMessage(e: unknown): string {
       return 'Câu quá dài. Rút ngắn hoặc bỏ bớt từ mục tiêu.'
     case 'aborted':
       return 'Đã dừng.'
+    case 'unsupported':
+      return 'Groq không nhận yêu cầu này (model có thể đã ngừng). Hãy cập nhật app.'
     default:
       return 'Không kết nối được Groq. Kiểm tra mạng rồi thử lại.'
   }

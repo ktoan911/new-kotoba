@@ -38,8 +38,9 @@ async function errorOf(res: Response): Promise<AiError> {
     // A reply that broke the schema comes back as 400 json_validate_failed.
     const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
     if (body?.error?.code === 'json_validate_failed') return new AiError('invalid_output')
-    return new AiError('server')
+    return new AiError('unsupported')
   }
+  if (res.status === 413) return new AiError('too_long')
   return new AiError('server')
 }
 

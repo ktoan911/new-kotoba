@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { runTask } from '../../ai/client'
 import { clearAiConfig, GROQ_MODEL, saveAiConfig, useAiModel } from '../../ai/config'
 import { probeTask } from '../../ai/tasks'
-import { errorMessage, type AiConfig } from '../../ai/types'
+import { AiError, errorMessage, type AiConfig } from '../../ai/types'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 
@@ -16,24 +16,44 @@ export default function AiSection() {
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const probe = useRef<AbortController>(undefined)
+
+  // Leaving Cài đặt drops a check in flight: its key is never saved.
+  useEffect(() => () => probe.current?.abort(), [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const apiKey = key.trim()
-    if (!apiKey) return
+    if (!apiKey || busy) return
+    const c = new AbortController()
+    probe.current = c
     setBusy(true)
     setError(undefined)
     const cfg: AiConfig = { providerId: 'groq', modelId: GROQ_MODEL, apiKey }
     try {
-      await runTask(probeTask(), { config: cfg })
+      await runTask(probeTask(), { config: cfg, signal: c.signal })
+      if (c.signal.aborted) return
       saveAiConfig(cfg)
       setKey('')
       setEditing(false)
     } catch (err) {
-      setError(err instanceof Error && err.name !== 'AiError' ? err.message : errorMessage(err))
+      if (c.signal.aborted) return
+      setError(err instanceof AiError ? errorMessage(err) : 'Trình duyệt không cho lưu khóa. Thử thoát chế độ ẩn danh.')
     } finally {
-      setBusy(false)
+      if (probe.current === c) {
+        probe.current = undefined
+        setBusy(false)
+      }
     }
+  }
+
+  const cancel = () => {
+    probe.current?.abort()
+    probe.current = undefined
+    setBusy(false)
+    setEditing(false)
+    setError(undefined)
+    setKey('')
   }
 
   if (model && !editing) {
@@ -94,15 +114,7 @@ export default function AiSection() {
           {busy ? 'Đang kiểm tra…' : 'Kiểm tra và lưu'}
         </Button>
         {editing && (
-          <Button
-            onClick={() => {
-              setEditing(false)
-              setError(undefined)
-              setKey('')
-            }}
-          >
-            Hủy
-          </Button>
+          <Button onClick={cancel}>Hủy</Button>
         )}
       </div>
     </form>

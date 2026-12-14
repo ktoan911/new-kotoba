@@ -138,7 +138,8 @@ export function correctionTask(sentence: string, targets: TargetCard[]): Correct
         schema: CORRECTION_SCHEMA,
         maxOutputTokens: 320,
       },
-      maxBodyBytes: 5 * 1024,
+      // the most the per-field limits allow (300-char sentence, 3 targets × 2 faces × 120 chars, all CJK) is ~5.2 KiB
+      maxBodyBytes: 6 * 1024,
       validate: (data) => validateCorrection(data, n),
     },
   }

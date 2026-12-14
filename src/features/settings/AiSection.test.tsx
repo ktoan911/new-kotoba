@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setAiFetch } from '../../ai/client'
 import { readAiConfig, saveAiConfig } from '../../ai/config'
@@ -21,6 +21,21 @@ beforeEach(() => localStorage.clear())
 afterEach(() => setAiFetch())
 
 describe('AiSection', () => {
+  it('Hủy during the check keeps the working key even when the new one answers later', async () => {
+    saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_old' })
+    let release!: () => void
+    setAiFetch(() => new Promise<Response>((r) => (release = () => r(ok()))))
+    render(<AiSection />)
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi khóa' }))
+    await userEvent.type(screen.getByLabelText('Khóa API Groq'), 'gsk_new')
+    await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra và lưu' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    release()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(readAiConfig()?.apiKey).toBe('gsk_old')
+  })
+
   it('checks the key with one request and saves it only then; the key is not shown again', async () => {
     network(ok)
     render(<AiSection />)
