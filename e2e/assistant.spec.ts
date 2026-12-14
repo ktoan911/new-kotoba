@@ -220,7 +220,8 @@ test.describe('360×740', () => {
     await box(page).fill('d'.repeat(300))
     await box(page).press('Control+Enter')
     await expect(chat(page)).toContainText('a'.repeat(300))
-    await expect(chat(page).getByRole('list', { name: 'Đã làm' })).toContainText(`Thêm 1 thẻ vào Mẫu N5: ${'b'.repeat(200)}`)
+    // A ✓ line shows each front cut to 30 characters.
+    await expect(chat(page).getByRole('list', { name: 'Đã làm' })).toHaveText(`Thêm 1 thẻ vào Mẫu N5: ${'b'.repeat(30)}`)
 
     const width = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(width).toBeLessThanOrEqual(360)

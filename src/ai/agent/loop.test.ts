@@ -7,6 +7,7 @@ import { setAiFetch } from '../client'
 import { saveAiConfig } from '../config'
 import type { ChatMessage } from '../types'
 import { MAX_STEPS, recentHistory, resolve, send, type AgentSession } from './loop'
+import { TOOL_BY_NAME } from './tools'
 
 let d: KotobaDB
 let session: AgentSession
@@ -135,5 +136,75 @@ describe('Trợ lý loop', () => {
     expect(kept.length).toBeLessThan(messages.length)
     expect(kept.at(-1)).toBe(messages.at(-1))
     expect(recentHistory([{ role: 'user', content: 'y'.repeat(30_000) }], 20_000)).toHaveLength(1)
+  })
+
+  it('Dừng while tools run: the calls not run are answered as cancelled, so the next message is valid', async () => {
+    const deck = await createDeck(d, { name: 'Bài 3' })
+    const ctrl = new AbortController()
+    requests = []
+    let n = 0
+    setAiFetch(async (_u, init) => {
+      requests.push(JSON.parse(init!.body as string))
+      n++
+      if (n === 1) {
+        const calls = [['get_overview', {}], ['deck_action', { action: 'delete', deckId: deck.id }]].map(([name, args], i) => ({
+          id: `c${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) },
+        }))
+        return new Response(JSON.stringify({ choices: [{ message: { content: null, tool_calls: calls }, finish_reason: 'tool_calls' }] }))
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Chào.' }, finish_reason: 'stop' }] }))
+    })
+    // The learner presses Dừng while the first tool (get_overview) runs.
+    const overview = TOOL_BY_NAME.get('get_overview')!
+    const original = overview.run
+    const spy = vi.spyOn(overview, 'run').mockImplementation(async (args, db) => {
+      ctrl.abort()
+      return original(args, db)
+    })
+    await expect(send(session, 'xem rồi xóa', { signal: ctrl.signal })).rejects.toMatchObject({ kind: 'aborted' })
+    spy.mockRestore()
+    expect(session.messages.filter((m) => m.role === 'tool')).toHaveLength(2) // overview ran, delete cancelled
+    expect(await d.decks.count()).toBe(1)
+    await send(session, 'chào')
+    const msgs = requests.at(-1)!.messages
+    const asked = msgs.flatMap((m) => ('tool_calls' in m && m.tool_calls ? m.tool_calls.map((c) => c.id) : []))
+    const answered = msgs.flatMap((m) => (m.role === 'tool' ? [m.tool_call_id] : []))
+    expect(answered.sort()).toEqual(asked.sort())
+  })
+
+  it('Hủy also drops the work queued after the danger call', async () => {
+    const deck = await createDeck(d, { name: 'Bài 3' })
+    script({ calls: [['deck_action', { action: 'delete', deckId: deck.id }], ['deck_action', { action: 'create', name: 'Bài 4' }]] }, { content: 'Không làm gì cả.' })
+    const out = await send(session, 'xóa Bài 3 rồi tạo Bài 4')
+    await resolve(session, out.pending!, false)
+    expect((await d.decks.toArray()).map((x) => x.name)).toEqual(['Bài 3'])
+  })
+
+  it('a card whose data changed while waiting is asked again with the new numbers', async () => {
+    const deck = await createDeck(d, { name: 'Bài 3' })
+    script({ calls: [['deck_action', { action: 'delete', deckId: deck.id }]] })
+    const out = await send(session, 'xóa Bài 3')
+    expect(out.pending!.summary).toContain('0 thẻ')
+    await addNote(d, deck.id, { front: '猫', back: 'ねこ' })
+    const again = await resolve(session, out.pending!, true)
+    expect(again.pending!.summary).toContain('1 thẻ')
+    expect(await d.decks.count()).toBe(1)
+  })
+
+  it('thinking in <think> is not shown', async () => {
+    script({ content: '<think>hmm, the user greets</think>Chào bạn!' })
+    expect((await send(session, 'chào')).text).toBe('Chào bạn!')
+  })
+
+  it('a turn of big tool results is shortened to fit instead of failing', () => {
+    const big = 'x'.repeat(3000)
+    const turn: ChatMessage[] = [{ role: 'user', content: 'tìm' }]
+    for (let i = 0; i < 10; i++) {
+      turn.push({ role: 'assistant', content: null, tool_calls: [{ id: `t${i}`, type: 'function', function: { name: 'search_cards', arguments: '{}' } }] })
+      turn.push({ role: 'tool', tool_call_id: `t${i}`, content: big })
+    }
+    const kept = recentHistory(turn, 20_000)
+    expect(kept).toHaveLength(turn.length)
+    expect(new TextEncoder().encode(JSON.stringify(kept)).length).toBeLessThanOrEqual(20_000)
   })
 })

@@ -137,4 +137,13 @@ describe('Trợ lý', () => {
     expect(screen.queryByText('Chào!')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Gợi ý' })).toBeInTheDocument()
   })
+
+  it('a reply that opens a screen after the learner left does not move them when they come back', async () => {
+    script({ calls: [['open_screen', { screen: 'stats' }]] }, { content: 'Mở Thống kê.' })
+    // Sent with no Trợ lý page on screen (the learner switched tabs while it ran).
+    await agent.send('mở thống kê')
+    renderAt()
+    expect(screen.getByText('Mở Thống kê.')).toBeInTheDocument()
+    expect(screen.queryByText('Trang /stats')).not.toBeInTheDocument()
+  })
 })

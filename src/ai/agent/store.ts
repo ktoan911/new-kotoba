@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { getDb } from '../../db/db'
-import { errorMessage } from '../types'
+import { AiError, errorMessage } from '../types'
 import { abandon, resolve, send, type AgentSession, type Outcome, type Pending, type RunOptions } from './loop'
 
 /**
@@ -27,6 +27,8 @@ let state: AgentState = { items: [], busy: false, waitMs: 0 }
 let session: AgentSession | undefined
 let pending: Pending | undefined
 let ctrl: AbortController | undefined
+/** Trợ lý pages on screen: open_screen moves only while the learner is looking at the chat. */
+let attached = 0
 const listeners = new Set<() => void>()
 
 function set(next: Partial<AgentState>): void {
@@ -42,7 +44,7 @@ function show(out: Outcome): void {
   if (out.done.length || out.text || out.navigate) items.push({ kind: 'assistant', text: out.text, done: out.done, navigate: out.navigate })
   pending = out.pending
   if (out.pending) items.push({ kind: 'confirm', summary: out.pending.summary, status: 'pending' })
-  set({ items, navigateTo: out.pending ? undefined : out.navigate })
+  set({ items, navigateTo: out.pending || attached === 0 ? undefined : out.navigate })
 }
 
 async function run(work: (opts: RunOptions) => Promise<Outcome>): Promise<void> {
@@ -52,8 +54,12 @@ async function run(work: (opts: RunOptions) => Promise<Outcome>): Promise<void> 
   try {
     const out = await work({ signal: c.signal, onWait: (ms) => ctrl === c && set({ waitMs: ms }) })
     if (!c.signal.aborted) show(out)
+    else if (out.pending && session) abandon(session, out.pending)
   } catch (e) {
-    if (!c.signal.aborted) set({ items: [...state.items, { kind: 'error', text: errorMessage(e) }] })
+    if (!c.signal.aborted) {
+      const text = e instanceof AiError && e.kind === 'too_long' ? 'Cuộc trò chuyện đã quá dài. Bấm Cuộc mới để bắt đầu lại.' : errorMessage(e)
+      set({ items: [...state.items, { kind: 'error', text }] })
+    }
   } finally {
     if (ctrl === c) {
       ctrl = undefined
@@ -98,11 +104,19 @@ export const agent = {
     const p = closePending('cancelled')!
     return run((o) => resolve(sessionNow(), p, false, o))
   },
-  /** Dừng: the model call in flight is dropped; work already done stays done. */
+  /**
+   * Dừng: the model call in flight is dropped and tools not run yet are cancelled; work already done stays
+   * done. The chat stays busy until the loop has actually stopped, so a new message never lands mid-turn.
+   */
   stop(): void {
     ctrl?.abort()
-    ctrl = undefined
-    set({ busy: false, waitMs: 0 })
+  },
+  /** The Trợ lý page calls this while it is on screen; returns the detach function. */
+  attach(): () => void {
+    attached++
+    return () => {
+      attached--
+    }
   },
   /** Cuộc mới */
   reset(): void {

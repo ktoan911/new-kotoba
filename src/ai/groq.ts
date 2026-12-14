@@ -87,7 +87,9 @@ export const groqProvider: AiProvider = {
     if (!message || choice?.finish_reason === 'length') throw new AiError('invalid_output')
     const calls = Array.isArray(message.tool_calls) ? message.tool_calls : []
     if (!calls.every(isToolCall)) throw new AiError('invalid_output')
-    const content = typeof message.content === 'string' && message.content.trim() ? message.content.trim() : null
+    // A reasoning model may put its thinking in <think>…</think>; only the answer is shown.
+    const text = typeof message.content === 'string' ? message.content.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim() : ''
+    const content = text || null
     if (!content && calls.length === 0) throw new AiError('invalid_output')
     return { content, toolCalls: calls.map((c) => ({ id: c.id, type: 'function' as const, function: { name: c.function.name, arguments: c.function.arguments } })) }
   },

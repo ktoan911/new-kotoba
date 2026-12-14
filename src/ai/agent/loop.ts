@@ -111,9 +111,22 @@ export function recentHistory(messages: ChatMessage[], maxBytes = HISTORY_BYTES)
     if (bytes > maxBytes) break
     if (messages[i].role === 'user') start = i
   }
-  // Always keep the newest learner message, even alone over budget.
+  // Always keep the newest learner message, even alone over budget; its turn's tool results are then
+  // shortened, oldest first, so a turn of big searches still fits.
   if (start === messages.length) {
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === 'user') return messages.slice(i)
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role !== 'user') continue
+      const turn = messages.slice(i)
+      let size = new TextEncoder().encode(JSON.stringify(turn)).length
+      for (let j = 0; j < turn.length && size > maxBytes; j++) {
+        const m = turn[j]
+        if (m.role !== 'tool' || m.content.length <= 300) continue
+        const short = { ...m, content: `${m.content.slice(0, 300)}… (đã cắt bớt)` }
+        size -= new TextEncoder().encode(JSON.stringify(m)).length - new TextEncoder().encode(JSON.stringify(short)).length
+        turn[j] = short
+      }
+      return turn
+    }
   }
   return messages.slice(start)
 }
@@ -135,10 +148,22 @@ function parseArgs(call: ToolCall): Args {
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Không làm được.')
 
-/** Runs `calls` in order into `out`; stops at the first danger call and returns it as pending. */
-async function runCalls(session: AgentSession, calls: ToolCall[], out: Outcome): Promise<Pending | undefined> {
+/** Answers every call in `calls` as cancelled, so the conversation stays valid for the API. */
+function cancelAll(session: AgentSession, calls: ToolCall[], why: string): void {
+  for (const call of calls) session.messages.push(toolMessage(call, { cancelled: why }))
+}
+
+/**
+ * Runs `calls` in order into `out`; stops at the first danger call and returns it as pending. On Dừng the
+ * calls not run yet are answered as cancelled and the loop ends.
+ */
+async function runCalls(session: AgentSession, calls: ToolCall[], out: Outcome, signal?: AbortSignal): Promise<Pending | undefined> {
   for (let i = 0; i < calls.length; i++) {
     const call = calls[i]
+    if (signal?.aborted) {
+      cancelAll(session, calls.slice(i), 'Người dùng đã bấm Dừng.')
+      throw new AiError('aborted')
+    }
     const tool = TOOL_BY_NAME.get(call.function.name)
     if (!tool) {
       session.messages.push(toolMessage(call, { error: `Không có công cụ ${call.function.name}.` }))
@@ -170,8 +195,14 @@ async function steps(session: AgentSession, out: Outcome, opts: RunOptions): Pro
     )
     session.messages.push({ role: 'assistant', content: reply.content, ...(reply.toolCalls.length ? { tool_calls: reply.toolCalls } : {}) })
     if (reply.toolCalls.length === 0) return { ...out, text: reply.content }
-    const pending = await runCalls(session, reply.toolCalls, out)
-    if (pending) return { ...out, pending }
+    const pending = await runCalls(session, reply.toolCalls, out, opts.signal)
+    if (pending) {
+      if (opts.signal?.aborted) {
+        cancelAll(session, [pending.call, ...pending.rest], 'Người dùng đã bấm Dừng.')
+        throw new AiError('aborted')
+      }
+      return { ...out, pending }
+    }
   }
   return { ...out, text: out.text ?? 'Mình đã làm nhiều bước liền nên dừng ở đây. Bạn muốn làm tiếp thì nhắn tiếp nhé.' }
 }
@@ -189,6 +220,9 @@ export function send(session: AgentSession, text: string, opts: RunOptions = {})
 export async function resolve(session: AgentSession, pending: Pending, approved: boolean, opts: RunOptions = {}): Promise<Outcome> {
   const out: Outcome = { text: null, done: [] }
   if (approved) {
+    // The data may have changed while the card waited: a different summary is asked again.
+    const now = await pending.tool.confirm!(pending.args, session.d).catch(() => pending.summary)
+    if (now !== pending.summary) return { ...out, pending: { ...pending, summary: now } }
     try {
       const result = await pending.tool.run(pending.args, session.d)
       session.messages.push(toolMessage(pending.call, result.data))
@@ -198,16 +232,16 @@ export async function resolve(session: AgentSession, pending: Pending, approved:
       session.messages.push(toolMessage(pending.call, { error: errorText(e) }))
     }
   } else {
-    session.messages.push(toolMessage(pending.call, { cancelled: 'Người dùng đã bấm Hủy, không làm việc này.' }))
+    // Hủy also drops the work queued after it in the same reply ("xóa A rồi tạo B").
+    cancelAll(session, [pending.call, ...pending.rest], 'Người dùng đã bấm Hủy, không làm việc này và các việc sau nó.')
+    return steps(session, out, opts)
   }
-  const next = await runCalls(session, pending.rest, out)
+  const next = await runCalls(session, pending.rest, out, opts.signal)
   if (next) return { ...out, pending: next }
   return steps(session, out, opts)
 }
 
 /** Drops a pending confirmation without asking the model (the learner wrote something else instead). */
 export function abandon(session: AgentSession, pending: Pending): void {
-  for (const call of [pending.call, ...pending.rest]) {
-    session.messages.push(toolMessage(call, { cancelled: 'Người dùng không xác nhận, không làm việc này.' }))
-  }
+  cancelAll(session, [pending.call, ...pending.rest], 'Người dùng không xác nhận, không làm việc này.')
 }

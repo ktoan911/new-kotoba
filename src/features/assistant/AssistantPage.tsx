@@ -105,6 +105,8 @@ export default function AssistantPage() {
     end.current?.scrollIntoView?.({ block: 'end' })
   }, [items.length, busy])
 
+  useEffect(() => agent.attach(), [])
+
   // open_screen: go there once the reply is on screen.
   useEffect(() => {
     if (!navigateTo) return

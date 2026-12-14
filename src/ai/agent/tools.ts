@@ -128,10 +128,11 @@ async function deckRef(d: KotobaDB, args: Args, create: boolean): Promise<{ deck
 }
 
 const pathOf = async (d: KotobaDB, id: string) => deckPath(await d.decks.toArray(), id)
+/** The first fronts of `notes` for a ✓ line or a confirmation card, each cut to 30 characters. */
 const words = (notes: Note[], n = 3) =>
   notes
     .slice(0, n)
-    .map((x) => x.front.split('\n')[0])
+    .map((x) => clip(x.front.split('\n')[0], 30).text)
     .join(', ') + (notes.length > n ? '…' : '')
 
 // ---- the tools ----
@@ -188,7 +189,7 @@ const searchCards: ToolDef = {
       d.notes.toArray(),
       d.cards.toArray(),
       d.decks.toArray(),
-      d.reviewLogs.toArray(),
+      filter === 'weak' ? d.reviewLogs.toArray() : Promise.resolve([]),
       getSettings(d),
     ])
     let inDecks: Set<string> | undefined
