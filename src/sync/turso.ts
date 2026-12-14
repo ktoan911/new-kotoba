@@ -2,7 +2,9 @@ import type { PushRow, Remote, RemoteRow, SyncedTable } from './engine'
 
 /**
  * A Turso (libSQL) database over its HTTP API ("Hrana over HTTP", `POST /v2/pipeline`), with plain `fetch`:
- * no SDK in the bundle. The URL and token are the user's own, pasted in Cài đặt on each device.
+ * no SDK. The app's server (`api/`) reaches its database with `pipeline`; the browser syncs through the
+ * server (`accountRemote`). `tursoRemote` talks to a Turso database directly (one store, no accounts): the
+ * sync engine's tests run against it.
  */
 
 export interface TursoConfig {

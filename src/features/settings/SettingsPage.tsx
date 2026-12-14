@@ -7,8 +7,8 @@ import Icon, { type IconName } from '../../ui/icons'
 import BackupSection from './BackupSection'
 import DangerZone from './DangerZone'
 import ReminderSection from './ReminderSection'
+import AccountSection from './AccountSection'
 import AiSection from './AiSection'
-import SyncSection from './SyncSection'
 import { NumberField, RangeField, saveSetting, StepsField } from './SettingFields'
 import './settings.css'
 
@@ -292,8 +292,8 @@ export default function SettingsPage() {
         <AiSection />
       </Section>
 
-      <Section title="Đồng bộ giữa các máy" icon="sync">
-        <SyncSection />
+      <Section title="Tài khoản" icon="sync">
+        <AccountSection />
       </Section>
 
       <Section title="Sao lưu và khôi phục" icon="download">

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { frontText, loadSampleN5, navBadge, newCount, studyCard, tabTo } from './helpers'
 
 // Default settings: 10 new words a day, so the 15-word N5 set starts with Mới = 10.

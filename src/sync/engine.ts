@@ -28,7 +28,7 @@ export interface RemoteRow extends Omit<PushRow, 'data'> {
   seq: number
 }
 
-/** The server side, as the engine needs it; `tursoRemote` is the real one. */
+/** The server side, as the engine needs it; `accountRemote` is the real one. */
 export interface Remote {
   init(): Promise<void>
   /** Each row replaces the server's copy only when its `mod` is newer. */
@@ -48,9 +48,10 @@ interface StateRow {
   deleted: 0 | 1
 }
 
+/** `cursor`: the last `seq` pulled; the app's sync also keeps `remote` (whose records) and `lastAt` here. */
 interface CursorRow {
   key: string
-  value: number
+  value: number | string
 }
 
 export class SyncStateDb extends Dexie {
@@ -236,7 +237,8 @@ export class SyncEngine {
   private async pull(remote: Remote): Promise<number> {
     let applied = 0
     for (;;) {
-      const cursor = (await this.state.meta.get('cursor'))?.value ?? 0
+      const stored = (await this.state.meta.get('cursor'))?.value
+      const cursor = typeof stored === 'number' ? stored : 0
       const rows = await remote.pull(cursor, PULL_PAGE)
       if (rows.length === 0) break
       applied += await this.apply(rows)

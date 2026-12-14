@@ -16,7 +16,8 @@ import { planImport } from '../../lib/flashImport/plan'
 import { detectFaceSep, splitCards, type CardSep, type FaceSep } from '../../lib/flashImport/split'
 import { loadKanjiDict, lookupKanji } from '../../lib/kanji/dict'
 import { noteStatus, weakWords } from '../../lib/stats'
-import { disconnect, syncConnected, syncNow } from '../../sync/sync'
+import { getAccount, signOut } from '../../account/account'
+import { getSyncStatus, syncNow } from '../../sync/sync'
 import { clip } from '../tasks'
 import type { JsonSchema, ToolSpec } from '../types'
 
@@ -578,20 +579,20 @@ const studyAction: ToolDef = {
   },
 }
 
-const DATA_ACTIONS = ['download_backup', 'download_reminder', 'sync_now', 'disconnect_sync', 'wipe_all'] as const
+const DATA_ACTIONS = ['download_backup', 'download_reminder', 'sync_now', 'sign_out', 'wipe_all'] as const
 
 const dataAction: ToolDef = {
   spec: tool(
     'data_action',
-    'download_backup, download_reminder (.ics), sync_now, disconnect_sync, wipe_all (erase all data). The app asks to confirm disconnect_sync and wipe_all.',
+    'download_backup, download_reminder (.ics), sync_now (with the account), sign_out (of the account on this device), wipe_all (erase all data). The app asks to confirm sign_out and wipe_all.',
     { action: { type: 'string', enum: [...DATA_ACTIONS] } },
     ['action'],
   ),
-  kind: (args) => (args.action === 'disconnect_sync' || args.action === 'wipe_all' ? 'danger' : 'write'),
+  kind: (args) => (args.action === 'sign_out' || args.action === 'wipe_all' ? 'danger' : 'write'),
   async confirm(args) {
     return args.action === 'wipe_all'
       ? 'Xóa toàn bộ dữ liệu trên máy này: mọi tập, thẻ, tiến độ, cài đặt và khóa AI (không hoàn tác được; nếu đang đồng bộ, các máy kia cũng bị xóa)'
-      : 'Ngắt đồng bộ trên máy này (dữ liệu trên máy vẫn còn)'
+      : 'Đăng xuất khỏi tài khoản trên máy này'
   },
   async run(args, d) {
     const action = oneOf(args, 'action', DATA_ACTIONS)
@@ -606,13 +607,16 @@ const dataAction: ToolDef = {
         downloadText(ICS_NAME, await reminderIcs(d, reminderTime), 'text/calendar;charset=utf-8')
         return { data: { ok: true, time: reminderTime }, done: `Tải file nhắc học lúc ${reminderTime}` }
       }
-      case 'sync_now':
-        if (!syncConnected()) return { data: { error: 'Máy này chưa kết nối đồng bộ. Mở Cài đặt › Đồng bộ để dán URL và token.' } }
+      case 'sync_now': {
+        if (!getAccount()) return { data: { error: 'Máy này chưa đăng nhập.' } }
         await syncNow()
-        return { data: { ok: true }, done: 'Đồng bộ ngay' }
-      case 'disconnect_sync':
-        await disconnect()
-        return { data: { ok: true }, done: 'Ngắt đồng bộ trên máy này' }
+        const { error } = getSyncStatus()
+        return error ? { data: { error } } : { data: { ok: true }, done: 'Đồng bộ ngay' }
+      }
+      case 'sign_out':
+        // Starts the app again on the sign-in screen.
+        signOut()
+        return { data: { ok: true }, done: 'Đăng xuất' }
       case 'wipe_all':
         await wipeAll(d)
         return { data: { ok: true }, done: 'Xóa toàn bộ dữ liệu' }

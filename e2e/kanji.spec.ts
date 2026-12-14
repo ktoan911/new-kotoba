@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { frontText, loadSampleN5, newCount, studyCard } from './helpers'
 
 /** Selects the whole front text of the study card, as a mouse drag over it would. */

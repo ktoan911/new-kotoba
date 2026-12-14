@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { frontText, loadSampleN5, newCount, studyCard } from './helpers'
 
 // The full path of a new user. Pieces are covered in depth by study, import, browse, kanji, offline and
