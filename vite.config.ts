@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { apiDevServer } from './api/_lib/devServer.ts'
 
 const YEAR_SECONDS = 365 * 24 * 60 * 60
 
@@ -8,6 +9,8 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    // `npm run dev` only: /api/* answered by the Vercel Functions in api/, env from .env.local.
+    apiDevServer(),
     VitePWA({
       registerType: 'prompt',
       // src/pwa/registerSW.ts registers through virtual:pwa-register: no inline script (CSP script-src 'self').
