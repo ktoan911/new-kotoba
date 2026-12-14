@@ -371,43 +371,68 @@ cung cấp. Không gọi thêm API đếm token và không tự thử lại. H�
   và Safari/iOS (cả app cài), xác nhận CSP, preflight, quyền khóa, model/schema, dự toán, bàn phím và nút Nghe.
   CI chạy lint, typecheck, Vitest, build, size và e2e. CI không cần khóa thật.
 
-### 5.8 Tab Trợ lý (`#/tro-ly`, lát 4)
+### 5.8 Tab Trợ lý: trợ lý làm được mọi việc trong app (`#/tro-ly`, lát 4)
 
-Chủ dự án yêu cầu (2026-12-14): “thêm tab Trợ lý chat”. Tab thứ năm **Trợ lý** chỉ hiện khi đã thiết lập AI
-(không có màn giữ chỗ). Mở thẳng `#/tro-ly` khi chưa thiết lập thì hiện lối **Thiết lập AI** như `#/luyen`.
+Chủ dự án (2026-12-14): “thêm tab Trợ lý chat”, rồi “nói chung là AI cần làm được tất cả mọi thứ mà user làm được
+trong app”. Vậy Trợ lý không chỉ trả lời: nó **gọi các thao tác của app** (tool calling của Groq, dạng OpenAI)
+để thêm/sửa/xóa thẻ, quản lý tập, nhập văn bản, đổi cài đặt, mở màn hình… thay người dùng, theo lời người dùng.
 
 ```text
 Trợ lý                              [ Cuộc mới ]
-Bạn       用意 và 準備 khác nhau thế nào?
-Trợ lý    Cả hai đều là “chuẩn bị”. 用意 nghiêng về
-          sắp sẵn đồ vật cho việc sắp tới…
-          お茶を用意します。  [ Nghe ]
-          Pha sẵn trà.
-          [ Đặt câu với 用意 ]
-[ Số liệu học × ]  [ 用意 × ]  [ + Gắn từ ]
+Bạn       thêm 猫 (ねこ, con mèo) và 犬 vào N5 rồi gắn sao
+Trợ lý    ✓ Thêm 2 thẻ vào N5 · ✓ Gắn sao 2 thẻ
+          Đã thêm 猫, 犬 vào N5 và gắn sao.  [ Mở tập N5 ]
+Bạn       xóa tập Bài 3
+Trợ lý    ┌ Xóa tập "Bài 3" (42 thẻ, cả tiến độ)? ┐
+          │ [ Xóa ]  [ Hủy ]                      │
+          └───────────────────────────────────────┘
 ┌────────────────────────────┐
-│ Hỏi bằng tiếng Việt…       │
+│ Nhắn cho trợ lý…           │
 └────────────────────────────┘
                               [ Gửi ]
 Học   Kho từ   Thống kê   Trợ lý   Cài đặt
 ```
 
-- **Hỏi gì cũng được** về tiếng Nhật và việc học: ngữ pháp, phân biệt từ, cách nói, tiến độ, cách ôn. Trả lời
-  bằng tiếng Việt, ví dụ tiếng Nhật tách riêng có **Nghe**. Không trả lời chủ đề ngoài việc học tiếng Nhật (nhắc
-  nhẹ và quay lại).
-- **Ngữ cảnh gắn kèm bằng chip**, thấy và bỏ được trước khi gửi: **Số liệu học** (cùng ảnh chụp như “Hỏi về tiến
-  độ”, §5.3) và tối đa 5 thẻ qua **+ Gắn từ** (tìm theo mặt trước/sau trong kho, hoặc chọn từ **Từ cần ôn**).
-  Không chip thì không gửi dữ liệu học nào. Chip giữ qua các lượt của cuộc chat cho tới khi bỏ.
-- **Nhiều lượt trong bộ nhớ**: gửi kèm tối đa 6 cặp hỏi/đáp gần nhất (bỏ cũ nhất trước khi vượt 8 KiB). Tối đa
-  30 lượt mỗi cuộc, rồi gợi ý **Cuộc mới**. Tải lại trang hoặc **Cuộc mới** là hết cuộc; không lưu lịch sử,
-  không sao lưu, không đồng bộ (như §5.6).
-- **Đầu ra** JSON: `answerVi` (chữ thuần, xuống dòng giữ nguyên, tối đa ~1200 ký tự), `examples` (tối đa 3
-  `{ja, vi}`), `action` tùy chọn trong danh sách app cho phép (`study_today`, `review_weak`, `practice_sentence`
-  kèm chỉ số thẻ đã gắn). App dựng nút từ `action`; AI không tạo liên kết.
-- Gợi ý khi cuộc trống: **Từ nào mình hay quên?**, **Phân biệt hai từ đã gắn**, **Giải thích ngữ pháp trong câu…**.
-- Dữ liệu gửi: câu hỏi, các lượt trước (rút gọn), chip đã gắn. Ước tính ~900 token vào / 250 ra mỗi lượt thường.
-- Gửi bằng nút; Ctrl/⌘+Enter cũng gửi trên máy tính, Enter xuống dòng, bộ gõ Nhật đang chọn chữ không gửi.
-- Menu năm mục ở 360 px: mỗi mục ~72 px, nhãn một dòng, thêm icon `assistant` vào `src/ui/icons.tsx`.
+**Công cụ** (`src/ai/agent/tools.ts`): mỗi công cụ có tên, mô tả tiếng Việt, JSON Schema tham số, loại
+(`read` | `write` | `danger`) và hàm chạy gọi đúng hàm của app (`src/db/*`, `sync`, `kanji`), không điều khiển
+giao diện. Gom theo nhóm để bớt token (đo thật: 11 công cụ ≈ 1.250 token/lượt):
+
+| Công cụ | Làm gì | Loại |
+|---|---|---|
+| `get_overview` | Các tập (id, tên, số thẻ, cha), số thẻ đến hạn/mới hôm nay, chuỗi, mục tiêu | read |
+| `search_cards` | Tìm thẻ theo chữ, tập, bộ lọc (gắn sao, cần ôn, tạm ẩn, mới); tối đa 20, mặt cắt 80 ký tự | read |
+| `get_stats` | Tỉ lệ nhớ, Từ cần ôn, dự báo 7 ngày, phân bố trạng thái | read |
+| `lookup_kanji` | Tra Hán tự offline (Hán Việt, On, Kun, nghĩa) | read |
+| `add_cards` | Thêm thẻ (front/back/nhãn) vào tập theo id hoặc tên (tạo tập nếu chưa có) | write |
+| `edit_cards` | Sửa mặt trước/sau của các thẻ | write |
+| `card_action` | Gắn/bỏ sao, tạm ẩn/bỏ, chuyển tập, thêm/bỏ nhãn, chấm Đã thuộc/Chưa thuộc; **xóa, học lại từ đầu** | write / **danger** |
+| `deck_action` | Tạo, đổi tên, mô tả, đặt tập cha, từ mới/ngày, lưu trữ/bỏ, chỉ học từ gắn sao N ngày/tắt, bỏ sao tất cả, xuất .tsv; **xóa, gộp tập** | write / **danger** |
+| `import_text` | Nhập văn bản dán vào chat theo đúng bộ tách của trang Nhập (đoán dấu ngăn, đảo mặt), báo Mới/Cập nhật/Trùng/Thiếu mặt | write |
+| `update_settings` | Đổi mọi cài đặt (đi qua `sanitizeSettings`), kể cả giao diện, giờ sang ngày, nhắc học | write |
+| `study_action` | Học thêm 10 từ mới hôm nay, hoàn tác lượt chấm vừa rồi, bộ mẫu N5 | write |
+| `data_action` | Tải sao lưu, tải file nhắc học .ics, đồng bộ ngay; **ngắt đồng bộ, xóa toàn bộ dữ liệu** | write / **danger** |
+| `open_screen` | Mở màn: Học, Kho từ/một tập/một thẻ, Lật thẻ, Nhập, Thống kê, Cài đặt, Luyện giao tiếp (Nhập vai/Đặt câu kèm từ) | read |
+
+**Quy tắc (Quyết định của Claude, chủ dự án xem lại):**
+- **Việc không hoàn tác được phải bấm xác nhận.** Công cụ `danger` (xóa thẻ/tập, gộp tập, học lại từ đầu, ngắt
+  đồng bộ, xóa toàn bộ dữ liệu) không chạy ngay: chat hiện thẻ xác nhận ghi rõ việc và số lượng, **Xóa**/**Hủy**.
+  Trợ lý vẫn làm được việc đó, chỉ chờ một cú bấm (một câu lệnh mơ hồ của AI không được xóa dữ liệu).
+- **Bí mật không đi qua chat.** Khóa Groq và token Turso không được dán vào chat (chat gửi lên Groq). Cần kết nối
+  đồng bộ hay đổi khóa thì Trợ lý mở đúng ô trong Cài đặt. Khôi phục từ file cần chọn file: Trợ lý mở hộp
+  Khôi phục. Đây là hai việc duy nhất Trợ lý chỉ dẫn đường thay vì tự làm.
+- **Mỗi tin nhắn tối đa 4 bước gọi model.** Mỗi bước gửi system prompt, công cụ, lịch sử rút gọn. Đọc dữ liệu
+  trả kết quả gọn (tối đa 20 thẻ, mặt cắt 80 ký tự). Việc ghi hiện thành dòng “✓ Thêm 2 thẻ vào N5” do app dựng.
+- **Kết quả do app kiểm tra.** Tham số công cụ được kiểm theo schema và tồn tại (id tập/thẻ có thật); lỗi trả về cho
+  model dạng `{error: "…"}` để nó sửa hoặc báo người dùng. Không bao giờ chạy mã hay URL từ model.
+- Gửi kèm system prompt: hướng dẫn tách mặt thẻ (mặt trước = chữ Nhật, mặt sau = cách đọc · nghĩa), danh sách
+  tập (tối đa 30) để khỏi tốn một bước `get_overview` cho câu đơn giản.
+- Lịch sử chat nằm trong bộ nhớ của app (giữ khi chuyển màn, mất khi tải lại); không sao lưu, không đồng bộ.
+  Mở màn bằng `open_screen` thì app chuyển màn sau khi trả lời xong; quay lại tab Trợ lý vẫn thấy cuộc chat.
+- Hạn mức: một lệnh thường 2–3 lượt gọi. Với gói miễn phí (100 lượt/ngày, 8.000 token/phút) là khoảng 30–40 lệnh
+  mỗi ngày, 2–3 lệnh mỗi phút. Lỗi 429 báo rõ như các màn khác.
+- Thống kê: nút **Hỏi trợ lý** mở tab Trợ lý với câu gợi ý về tiến độ; Từ cần ôn có **Ví dụ với từ này** (mở Trợ lý
+  kèm các từ đã chọn).
+- Tab **Trợ lý** là mục thứ năm của thanh điều hướng, chỉ hiện khi đã thiết lập AI (không có màn giữ chỗ).
 
 ## 6. Chia lát phát hành
 
@@ -419,7 +444,10 @@ Học   Kho từ   Thống kê   Trợ lý   Cài đặt
 3. **Nhập vai.** Thêm thẻ **Nhập vai** vào `#/luyen`: ba tình huống, tự nhập tình huống, **Dùng từ đang học**,
    kết thúc phiên và Nghe. Xong khi hoàn thành một cuộc nhập vai, bộ gõ đúng, offline giữ bản nháp của phiên
    đang mở, không có thay đổi lịch ôn.
-4. **Tab Trợ lý và trợ lý trong Thống kê.** Thêm tab **Trợ lý** chat (§5.8), nút **Hỏi về tiến độ** và
+4. **Tab Trợ lý làm được mọi việc** (§5.8): công cụ, vòng gọi model tối đa 4 bước, thẻ xác nhận cho việc nguy hiểm,
+   nút Hỏi trợ lý ở Thống kê. Xong khi mỗi công cụ có test với DB thật, vòng gọi có test với model giả, e2e: thêm thẻ
+   và gắn sao bằng một câu, xóa tập phải bấm xác nhận. (Bản cũ của lát 4, giữ để đối chiếu:)
+   **Tab Trợ lý và trợ lý trong Thống kê.** Thêm tab **Trợ lý** chat (§5.8), nút **Hỏi về tiến độ** và
    **Ví dụ với từ này** trong Thống kê, chuyển sang Đặt câu. Xong khi người dùng chat nhiều lượt với số liệu/từ
    gắn kèm, nhận một gợi ý có ích hoặc biết thiếu dữ liệu, menu năm mục vừa 360 px. Kiểm e2e Thống kê → Trợ lý →
    Đặt câu, bảo đảm kích thước tải đầu và khóa luôn nằm ngoài sao lưu/đồng bộ.
