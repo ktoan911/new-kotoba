@@ -1,7 +1,7 @@
 /**
  * The AI assistant's provider-agnostic core (spec 2026-12-14 §5.4). Screens never call a provider directly:
- * they build a task (system prompt, context JSON, output schema) and `runTask` sends it with the key this
- * device was given.
+ * they build a task (system prompt, context JSON, output schema) and `runTask` sends it through our server
+ * (`/api/ai`), which adds the model and the owner's Groq key (spec 2026-12-15 accounts §5.3).
  */
 
 export type JsonSchema = Record<string, unknown>
@@ -28,8 +28,6 @@ export interface AiResult {
 }
 
 export interface GenerateOptions {
-  apiKey: string
-  model: string
   signal: AbortSignal
   fetchFn: typeof fetch
 }
@@ -71,16 +69,14 @@ export interface AiProvider {
   chat(request: ChatRequest, opts: GenerateOptions): Promise<ChatReply>
 }
 
-/** What this device keeps in localStorage (`kotoba.ai`). */
+/** The AI this device uses when signed in: the server picks the model, this only names it. */
 export interface AiConfig {
   providerId: 'groq'
   modelId: string
-  apiKey: string
 }
 
 export type AiErrorKind =
   | 'not_configured'
-  | 'auth'
   | 'forbidden'
   | 'rate_limit'
   | 'server'
@@ -96,13 +92,16 @@ export class AiError extends Error {
   readonly retryAfterMs?: number
   /** a rate limit on requests or tokens per day: the day's quota is used up */
   readonly daily: boolean
+  /** the limit is this account's AI calls for the day (our server), not the Groq key's */
+  readonly account: boolean
 
-  constructor(kind: AiErrorKind, retryAfterMs?: number, daily = false) {
+  constructor(kind: AiErrorKind, retryAfterMs?: number, daily = false, account = false) {
     super(kind)
     this.name = 'AiError'
     this.kind = kind
     this.retryAfterMs = retryAfterMs
     this.daily = daily
+    this.account = account
   }
 }
 
@@ -121,13 +120,16 @@ export function errorMessage(e: unknown): string {
   const kind = e instanceof AiError ? e.kind : 'network'
   switch (kind) {
     case 'not_configured':
-      return 'Chưa thiết lập trợ lý AI. Dán khóa Groq ở Cài đặt.'
-    case 'auth':
-      return 'Khóa API không đúng hoặc đã bị thu hồi. Kiểm tra lại ở Cài đặt.'
+      return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.'
     case 'forbidden':
-      return 'Khóa này không được dùng model này.'
+      return 'Khóa Groq của máy chủ không được dùng model này. Hãy báo chủ app.'
     case 'rate_limit': {
-      const { retryAfterMs, daily } = e as AiError
+      const { retryAfterMs, daily, account } = e as AiError
+      if (account) {
+        return retryAfterMs === undefined
+          ? 'Đã hết lượt AI hôm nay của tài khoản này. Thử lại vào ngày mai.'
+          : `Đã hết lượt AI hôm nay của tài khoản này. Thử lại sau ${waitText(retryAfterMs)}.`
+      }
       if (daily) {
         return retryAfterMs === undefined
           ? 'Đã hết lượt dùng Groq hôm nay. Thử lại vào ngày mai.'

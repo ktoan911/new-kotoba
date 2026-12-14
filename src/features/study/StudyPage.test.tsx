@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { clearAiConfig, saveAiConfig } from '../../ai/config'
+import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote, type NoteInput } from '../../db/notes'
 import { getMeta, getSettings, saveSettings } from '../../db/settings'
@@ -412,7 +412,7 @@ describe('StudyPage — thời gian', () => {
   })
 
   it('với khóa AI: nút Luyện giao tiếp ở đầu Học, và màn xong bài mở Đặt câu với từ vừa học', async () => {
-    saveAiConfig({ providerId: 'groq', modelId: 'qwen/qwen3.8-27b', apiKey: 'gsk_t' })
+    setAccount({ token: 't'.repeat(24), legacy: false })
     try {
       await addDeck()
       const note = await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
@@ -426,7 +426,7 @@ describe('StudyPage — thời gian', () => {
       const link = await within(done).findByRole('link', { name: 'Đặt câu với từ vừa học' })
       expect(link).toHaveAttribute('href', `/luyen?words=${note.id}`)
     } finally {
-      clearAiConfig()
+      clearAccount()
     }
   })
 })

@@ -23,16 +23,16 @@ async function providerFor(cfg: AiConfig): Promise<AiProvider> {
 const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 
 /**
- * Calls the provider with the device's key, a 30 s limit and the caller's Dừng; any failure becomes an
- * `AiError`, and a reply arriving after Dừng is dropped.
+ * Calls the provider (through our server, as the signed-in account) with a 30 s limit and the caller's
+ * Dừng; any failure becomes an `AiError`, and a reply arriving after Dừng is dropped.
  */
 async function call<T>(
   maxBodyBytes: number,
   body: unknown,
-  opts: { signal?: AbortSignal; config?: AiConfig },
+  opts: { signal?: AbortSignal },
   run: (provider: AiProvider, o: GenerateOptions) => Promise<T>,
 ): Promise<T> {
-  const cfg = opts.config ?? readAiConfig()
+  const cfg = readAiConfig()
   if (!cfg) throw new AiError('not_configured')
   if (utf8Bytes(JSON.stringify(body)) > maxBodyBytes) throw new AiError('too_long')
   if (opts.signal?.aborted) throw new AiError('aborted')
@@ -47,7 +47,7 @@ async function call<T>(
   opts.signal?.addEventListener('abort', onAbort)
   try {
     const provider = await providerFor(cfg)
-    const out = await run(provider, { apiKey: cfg.apiKey, model: cfg.modelId, signal: ctrl.signal, fetchFn })
+    const out = await run(provider, { signal: ctrl.signal, fetchFn })
     if (opts.signal?.aborted) throw new AiError('aborted')
     return out
   } catch (e) {
@@ -63,7 +63,7 @@ async function call<T>(
 
 export async function runTask<T>(
   spec: TaskSpec<T>,
-  opts: { signal?: AbortSignal; config?: AiConfig } = {},
+  opts: { signal?: AbortSignal } = {},
 ): Promise<T> {
   const { data } = await call(spec.maxBodyBytes, spec.request, opts, (p, o) => p.generate(spec.request, o))
   return spec.validate(data)
@@ -73,6 +73,6 @@ export async function runTask<T>(
 export const CHAT_MAX_BYTES = 48 * 1024
 
 /** One step of the Trợ lý's tool-calling loop. */
-export function runChat(req: ChatRequest, opts: { signal?: AbortSignal; config?: AiConfig } = {}): Promise<ChatReply> {
+export function runChat(req: ChatRequest, opts: { signal?: AbortSignal } = {}): Promise<ChatReply> {
   return call(CHAT_MAX_BYTES, req, opts, (p, o) => p.chat(req, o))
 }
