@@ -1,13 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import type { ApiError, SyncRequest } from '../../src/account/protocol.js'
+import {
+  BODY_MAX,
+  SYNC_PER_MINUTE,
+  SYNC_PULL_MAX_BYTES,
+  SYNC_ROW_MAX_BYTES,
+  type ApiError,
+  type SyncRequest,
+} from '../../src/account/protocol.js'
 import { SYNCED, type PushRow, type RemoteRow } from '../../src/sync/engine.js'
 import type { Deps } from './http.js'
-import { handleSync, SYNCED_TABLES } from './sync.js'
+import { accountKey } from './auth.js'
+import { accountMaxRows, handleSync, SYNCED_TABLES } from './sync.js'
 import { bearer, ENV, post, setup, signUp } from './testing.js'
 
-const sync = (deps: Deps, token: string, req: SyncRequest | Record<string, unknown>) =>
-  handleSync(post('/api/sync', req, bearer(token)), deps)
+const sync = (deps: Deps, token: string, req: SyncRequest | Record<string, unknown>, ip = '1.2.3.4') =>
+  handleSync(post('/api/sync', req, { ...bearer(token), 'x-forwarded-for': ip }), deps)
 
 async function pull(deps: Deps, token: string, after = 0, limit = 500): Promise<RemoteRow[]> {
   const res = await sync(deps, token, { op: 'pull', after, limit })
@@ -131,6 +139,145 @@ describe('POST /api/sync', () => {
     }
     expect((await sync(deps, a, { op: 'drop' })).status).toBe(400)
     expect((await sync(deps, a, { op: 'pull', after: 0, limit: 500 })).status).toBe(200)
+  })
+
+  it('keeps rows under the account key (SHA-256 of the token), never the token', async () => {
+    const { deps, turso } = setup()
+    const a = await signUp(deps, 'account a')
+    await sync(deps, a, { op: 'push', rows: [row('n1', 10)] })
+    const accounts = turso.db.prepare('SELECT DISTINCT account FROM kotoba_account_records').all()
+    expect(accounts).toEqual([{ account: await accountKey(a) }])
+  })
+
+  it('skips a row whose data JSON is over SYNC_ROW_MAX_BYTES, keeps the others, and says which', async () => {
+    const { deps, turso } = setup()
+    const a = await signUp(deps, 'account a')
+    // {"x":"…"} is 8 bytes around the text; "ă" is 2 bytes in UTF-8, so bytes (not characters) count
+    const exactly = { x: 'ă'.repeat((SYNC_ROW_MAX_BYTES - 8) / 2) }
+    const over = { x: 'ă'.repeat((SYNC_ROW_MAX_BYTES - 8) / 2) + 'a' }
+    const res = await sync(deps, a, {
+      op: 'push',
+      rows: [row('n1', 1), row('big', 1, over), { ...row('fits', 1, exactly), tbl: 'cards' }, row('gone', 1, null)],
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, skipped: [{ tbl: 'notes', id: 'big' }] })
+    expect((await pull(deps, a)).map((r) => r.id)).toEqual(['n1', 'fits', 'gone'])
+    expect(turso.db.prepare('SELECT n FROM kotoba_account_rows').all()).toEqual([{ n: 3 }])
+    // only skipped rows: still 200
+    expect(await (await sync(deps, a, { op: 'push', rows: [row('big', 2, over)] })).json()).toEqual({
+      ok: true,
+      skipped: [{ tbl: 'notes', id: 'big' }],
+    })
+  })
+
+  it('accepts a push body up to BODY_MAX.sync (4 MiB)', async () => {
+    const { deps } = setup()
+    const a = await signUp(deps, 'account a')
+    expect(BODY_MAX.sync).toBe(4 * 1024 * 1024)
+    const rows = Array.from({ length: 8 }, (_, i) => row(`n${i}`, 1, { x: 'a'.repeat(480 * 1024) }))
+    const res = await sync(deps, a, { op: 'push', rows })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
+  })
+
+  it('stops a pull page at about SYNC_PULL_MAX_BYTES, then the next pages bring the rest', async () => {
+    const { deps } = setup()
+    const a = await signUp(deps, 'account a')
+    const big = (i: number) => row(`n${i}`, 1, { x: String(i).repeat(400 * 1024) })
+    await sync(deps, a, { op: 'push', rows: [0, 1, 2, 3, 4].map(big) })
+    await sync(deps, a, { op: 'push', rows: [5, 6, 7, 8, 9].map(big) })
+    await sync(deps, a, { op: 'push', rows: [row('small', 1)] })
+
+    const pages: string[][] = []
+    let after = 0
+    for (;;) {
+      const res = await sync(deps, a, { op: 'pull', after, limit: 500 })
+      const text = await res.text()
+      expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(SYNC_PULL_MAX_BYTES)
+      const rows = (JSON.parse(text) as { rows: { id: string; seq: number }[] }).rows
+      if (rows.length === 0) break
+      pages.push(rows.map((r) => r.id))
+      after = rows[rows.length - 1].seq
+    }
+    expect(pages).toEqual([
+      ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'],
+      ['n7', 'n8', 'n9', 'small'],
+    ])
+  })
+
+  it('sends a row larger than SYNC_PULL_MAX_BYTES alone, so a page is never empty while rows follow', async () => {
+    const { deps, turso } = setup()
+    const a = await signUp(deps, 'account a')
+    await sync(deps, a, { op: 'push', rows: [row('n1', 1), row('n2', 1)] })
+    turso.db
+      .prepare("UPDATE kotoba_account_records SET data = ? WHERE id = 'n2'")
+      .all(JSON.stringify({ x: 'a'.repeat(SYNC_PULL_MAX_BYTES) }))
+    expect((await pull(deps, a)).map((r) => r.id)).toEqual(['n1'])
+    expect((await pull(deps, a, 1)).map((r) => r.id)).toEqual(['n2'])
+  })
+
+  it('refuses a push that would take the account past SYNC_ACCOUNT_MAX_ROWS (413), and saves none of it', async () => {
+    const { deps, turso } = setup({ ...ENV, SYNC_ACCOUNT_MAX_ROWS: '3' })
+    const a = await signUp(deps, 'account a')
+    const b = await signUp(deps, 'account b')
+    expect((await sync(deps, a, { op: 'push', rows: [row('n1', 1), row('n2', 1, null)] })).status).toBe(200)
+    const over = await sync(deps, a, { op: 'push', rows: [row('n1', 2), row('n3', 1), row('n4', 1)] })
+    expect(over.status).toBe(413)
+    expect((await over.json()) as ApiError).toEqual({
+      error: {
+        code: 'too_large',
+        message: 'This account may keep at most 3 rows and has 2; this push would add 2. Nothing from it was saved.',
+      },
+    })
+    expect((await pull(deps, a)).map((r) => [r.id, r.mod])).toEqual([
+      ['n1', 1],
+      ['n2', 1],
+    ])
+    // one new row (twice in the push) and a change: fits
+    expect((await sync(deps, a, { op: 'push', rows: [row('n3', 1), row('n3', 2), row('n1', 2)] })).status).toBe(200)
+    // full: changes still go through, a new row does not
+    expect((await sync(deps, a, { op: 'push', rows: [row('n1', 3), row('n2', 3)] })).status).toBe(200)
+    expect((await sync(deps, a, { op: 'push', rows: [row('n4', 1)] })).status).toBe(413)
+    expect(turso.db.prepare('SELECT COUNT(*) AS n FROM kotoba_account_records').all()).toEqual([{ n: 3 }])
+    // each account has its own count
+    expect((await sync(deps, b, { op: 'push', rows: [row('n1', 1), row('n4', 1)] })).status).toBe(200)
+  })
+
+  it('counts the rows again when the kept count runs high, instead of refusing', async () => {
+    const { deps, turso } = setup({ ...ENV, SYNC_ACCOUNT_MAX_ROWS: '3' })
+    const a = await signUp(deps, 'account a')
+    await sync(deps, a, { op: 'push', rows: [row('n1', 1)] })
+    turso.db.prepare('UPDATE kotoba_account_rows SET n = 3').all() // e.g. a push saved in part, then again
+    expect((await sync(deps, a, { op: 'push', rows: [row('n2', 1), row('n3', 1)] })).status).toBe(200)
+    expect(turso.db.prepare('SELECT n FROM kotoba_account_rows').all()).toEqual([{ n: 3 }])
+  })
+
+  it('reads SYNC_ACCOUNT_MAX_ROWS, else 200000', () => {
+    expect(accountMaxRows({})).toBe(200_000)
+    expect(accountMaxRows({ SYNC_ACCOUNT_MAX_ROWS: '5000' })).toBe(5000)
+    expect(accountMaxRows({ SYNC_ACCOUNT_MAX_ROWS: 'all' })).toBe(200_000)
+  })
+
+  it(`allows ${SYNC_PER_MINUTE} requests a minute from one address (IPv6 by /64), then 429 with the wait`, async () => {
+    const { deps, setNow } = setup()
+    const a = await signUp(deps, 'account a')
+    setNow(Date.parse('2026-12-15T10:00:23Z'))
+    for (let i = 0; i < SYNC_PER_MINUTE; i++) {
+      expect((await sync(deps, a, { op: 'init' }, `2001:db8:5:6::${(i + 1).toString(16)}`)).status).toBe(200)
+    }
+    for (const req of [{ op: 'init' }, { op: 'push', rows: [row('n1', 1)] }, { op: 'pull', after: 0, limit: 10 }]) {
+      const limited = await sync(deps, a, req, '2001:db8:5:6:abcd::1')
+      expect(limited.status).toBe(429)
+      const { error } = (await limited.json()) as ApiError
+      expect(error).toEqual({ code: 'rate_limited', message: 'Rate limit reached on requests per minute. Please try again in 37s.' })
+      expect(/per day|\(RPD\)|\(TPD\)/i.test(error.message)).toBe(false)
+    }
+    // an unknown token from that address is limited too
+    expect((await sync(deps, 'A'.repeat(43), { op: 'init' }, '2001:db8:5:6::1')).status).toBe(429)
+    expect((await pull(deps, a)).length).toBe(0) // the limited push saved nothing (pull from 1.2.3.4)
+    expect((await sync(deps, a, { op: 'init' }, '2001:db8:5:7::1')).status).toBe(200)
+    setNow(Date.parse('2026-12-15T10:01:00Z'))
+    expect((await sync(deps, a, { op: 'init' }, '2001:db8:5:6::1')).status).toBe(200)
   })
 
   it('answers 503 without TURSO_URL or TURSO_TOKEN', async () => {
