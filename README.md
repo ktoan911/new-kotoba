@@ -7,7 +7,7 @@
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
 - **Tra Hán tự** offline: bôi đen chữ có kanji trên thẻ rồi bấm "Tra Hán tự" (hoặc nút 漢 để tra mọi kanji ở mặt đang hiện): âm **Hán Việt**, On, Kun, nghĩa tiếng Anh, số nét.
 - **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
-- Thống kê cơ bản, sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
+- **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
 Không AI, không máy chủ, không tài khoản, không API key: mọi dữ liệu nằm trong trình duyệt của bạn. Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
@@ -168,6 +168,15 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Cũng trong hộp đó: **Lật thẻ gắn sao** (lật tự do các từ gắn sao, không đổi lịch), **Bỏ sao tất cả**. Ở Lật thẻ, nút ☆ cạnh nút Trộn chỉ hiện thẻ gắn sao. Bảng từ có bộ lọc Trạng thái → **Gắn sao**.
 - Sao và chế độ này nằm trong file sao lưu và được đồng bộ (Turso) như mọi thay đổi khác.
 
+## Từ cần ôn (Thống kê)
+
+- Tính ngay trên máy, không cần mạng hay AI. Lấy các lượt chấm ở **Học hôm nay** trong 30 ngày học gần đây (tính cả hôm nay, theo "Giờ sang ngày mới"); từ nào có ít nhất một lần **Chưa thuộc** thì vào danh sách.
+- Thứ tự: bị Chưa thuộc ở **nhiều ngày khác nhau** trước (bấm sai ba lần trong một ngày nhẹ hơn quên ở hai ngày), rồi nhiều lượt Chưa thuộc hơn, rồi số lần quên (FSRS) cao hơn, rồi độ nhớ thấp hơn. Mỗi dòng ghi "Chưa thuộc 2/3 lượt · 2 ngày".
+- Bỏ thẻ tạm ẩn, thẻ đã "Học lại từ đầu" về Mới, tập đã lưu trữ (và tập con của nó). Thẻ đang hoãn vẫn hiện. Hoàn tác một lượt chấm thì dòng tự cập nhật.
+- Hiện 5 từ, **Xem thêm** tới 20. Bấm từ để mở thẻ; bấm ☆ để gắn sao, rồi dùng "Chỉ học từ gắn sao" của tập để ôn riêng các từ đó.
+- Danh sách cũ "20 từ hay quên nhất" (theo tổng số lần quên từ trước tới nay) nằm trong mục thu gọn **Số lần quên tích lũy**.
+- Đây là lát 1 của trợ lý học; thiết kế đầy đủ (tab Trợ lý chat, luyện giao tiếp bằng chữ) ở `docs/superpowers/specs/2026-12-14-kotoba-ai-assistant-design.md`.
+
 ## Đồng bộ giữa các máy (Turso)
 
 Để máy tính và điện thoại có cùng tập, thẻ và tiến độ học. Mỗi người dùng tạo **một cơ sở dữ liệu Turso của riêng mình** (gói miễn phí là đủ), rồi dán URL và token vào app trên từng máy. App là trang tĩnh nên không thể giấu một token chung trong mã; vì vậy không có token nào nằm trong mã nguồn hay bản build.
@@ -327,6 +336,13 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 ## Quyết định
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
+
+### Trợ lý AI, lát 1: Từ cần ôn (2026-12-14)
+
+- Chủ dự án duyệt hướng B của bản thiết kế 2026-12-14 kèm tab **Trợ lý** chat, và yêu cầu làm lát 1 ngay (chưa có khóa AI). Lát 1 không gọi mạng.
+- Xếp theo **số ngày** bị Chưa thuộc trước số lượt, để một buổi bấm nhầm nhiều lần không đẩy từ lên đầu.
+- Ô chuỗi hiện tại thay dòng "mỗi ngày từ N thẻ" bằng "Hôm nay x/N lượt · Còn y lượt" (hoặc "Đã đạt mục tiêu hôm nay"), vì đó là điều cần biết để giữ chuỗi.
+- Nút ☆ trong danh sách dùng `starredAt` của dòng đang hiện (không mở thêm truy vấn sống cho mỗi dòng); danh sách cập nhật lại qua truy vấn sống của Thống kê.
 
 ### Thiết kế lại giai đoạn 1.5: quyết định ở §7 của bản thiết kế (chủ dự án chưa duyệt từng điểm)
 
