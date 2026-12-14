@@ -1,3 +1,4 @@
+import { readAiConfig, saveAiConfig } from '../ai/config'
 import { describe, expect, it } from 'vitest'
 import {
   backupFileName,
@@ -114,6 +115,15 @@ describe('backup round trip', () => {
     await seed(d)
     await wipeAll(d)
     expect(undoDepth()).toBe(0)
+  })
+
+  it('wipeAll forgets the AI key, and a backup never carries it', async () => {
+    const d = fresh()
+    await seed(d)
+    saveAiConfig({ providerId: 'groq', modelId: 'm', apiKey: 'gsk_secret' })
+    expect(JSON.stringify(await exportBackup(d, NOW))).not.toContain('gsk_secret')
+    await wipeAll(d)
+    expect(readAiConfig()).toBeNull()
   })
 
   it('a write failing midway rolls back and keeps the old data', async () => {

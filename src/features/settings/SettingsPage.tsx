@@ -7,6 +7,7 @@ import Icon, { type IconName } from '../../ui/icons'
 import BackupSection from './BackupSection'
 import DangerZone from './DangerZone'
 import ReminderSection from './ReminderSection'
+import AiSection from './AiSection'
 import SyncSection from './SyncSection'
 import { NumberField, RangeField, saveSetting, StepsField } from './SettingFields'
 import './settings.css'
@@ -285,6 +286,10 @@ export default function SettingsPage() {
 
       <Section title="Nhắc học" icon="bell">
         <ReminderSection reminderTime={s.reminderTime} notificationsEnabled={s.notificationsEnabled} />
+      </Section>
+
+      <Section title="Trợ lý AI" icon="assistant">
+        <AiSection />
       </Section>
 
       <Section title="Đồng bộ giữa các máy" icon="sync">

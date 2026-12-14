@@ -1,3 +1,4 @@
+import { clearAiConfig } from '../ai/config'
 import { SCHEMA_VERSION, type KotobaDB } from './db'
 import { migrateLegacy, type LegacyCard, type LegacyNote } from './legacy'
 import { sanitizeSettings } from './settings'
@@ -226,6 +227,8 @@ export async function wipeAll(d: KotobaDB): Promise<void> {
     await Promise.all(d.tables.map((t) => t.clear()))
   })
   clearUndo()
+  // "Xóa toàn bộ dữ liệu" also forgets this device's AI key (spec 2026-12-14 §5.6).
+  clearAiConfig()
 }
 
 export function backupFileName(now: number): string {

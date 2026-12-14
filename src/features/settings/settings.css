@@ -185,6 +185,12 @@
   gap: var(--space-4);
 }
 
+.ai-model {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.95em;
+}
+
 .sync-host {
   overflow-wrap: anywhere;
   font-weight: 600;

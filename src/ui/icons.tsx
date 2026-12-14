@@ -36,6 +36,8 @@ export const ICON_NAMES = [
   'down',
   'sync',
   'star',
+  'assistant',
+  'chat',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -197,6 +199,15 @@ const SHAPES: Record<IconName, ReactNode> = {
   ),
   // A five-pointed star: a word to come back to (filled by CSS when on).
   star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />,
+  // A four-pointed sparkle with a small one beside it: the AI assistant.
+  assistant: (
+    <>
+      <path d="M11 3.5c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6z" />
+      <path d="M18.5 15.5c.3 1.5 1 2.2 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.3 2.2-1 2.5-2.5z" />
+    </>
+  ),
+  // A speech bubble: practising a conversation.
+  chat: <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" />,
   file: (
     <>
       <path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9Z" />
