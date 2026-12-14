@@ -197,6 +197,15 @@
   gap: var(--space-3);
 }
 
+.roleplay-head > div {
+  min-width: 0;
+}
+
+.roleplay-head > .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 .roleplay-head .field-hint {
   margin: var(--space-1) 0 0;
 }

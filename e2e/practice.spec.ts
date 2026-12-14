@@ -55,7 +55,8 @@ test('thiết lập khóa Groq rồi Đặt câu từ màn Học; không gửi g
   await page.goto('/#/')
   await page.getByRole('link', { name: 'Luyện giao tiếp' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Luyện giao tiếp' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Học hôm nay' }).or(page.locator('.nav-link[aria-current="page"]'))).toContainText('Học')
+  await expect(page.locator('.nav-link[aria-current="page"]')).toContainText('Học')
+  await page.getByRole('radio', { name: 'Đặt câu' }).click()
 
   const box = page.getByLabel('Câu của bạn')
   await box.fill('コーヒーがください。')
@@ -68,8 +69,47 @@ test('thiết lập khóa Groq rồi Đặt câu từ màn Học; không gửi g
 
   // Reloading the page sends nothing.
   await page.reload()
-  await expect(page.getByLabel('Câu của bạn')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Nhập vai' })).toBeVisible()
   expect(asked).toHaveLength(2)
+})
+
+const TURN = {
+  checkVi: 'Sai trợ từ.',
+  feedbackStatus: 'can_sua',
+  feedbackCorrectedJa: 'コーヒーをください。',
+  feedbackNoteVi: 'Dùng 「を」 trước 「ください」.',
+  replyJa: 'ホットとアイス、どちらにしますか？',
+  meaningVi: 'Nóng hay đá ạ?',
+}
+const OPENING = { ...TURN, feedbackStatus: 'none', feedbackCorrectedJa: null, feedbackNoteVi: null, replyJa: 'いらっしゃいませ。ご注文は？', meaningVi: 'Xin mời. Quý khách gọi gì ạ?' }
+
+test('nhập vai ở quán cà phê: mở đầu, gửi câu, nhận góp ý và lời đáp, kết thúc có tổng kết', async ({ page }) => {
+  const asked = await mockGroq(page, (n, route) => {
+    if (n === 1) return content(route, { ok: true })
+    return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? TURN : OPENING)
+  })
+  await loadSampleN5(page)
+  await setUpKey(page)
+  await page.goto('/#/')
+  await page.getByRole('link', { name: 'Luyện giao tiếp' }).click()
+  await expect(page.getByRole('radio', { name: 'Nhập vai' })).toBeChecked()
+  await page.getByRole('button', { name: 'Bắt đầu' }).click()
+
+  const chat = page.getByRole('list', { name: 'Hội thoại' })
+  await expect(chat).toContainText('いらっしゃいませ。ご注文は？')
+  const box = page.getByRole('textbox', { name: /^Câu tiếng Nhật của bạn/ })
+  await box.fill('コーヒーがください。')
+  await box.press('Control+Enter')
+  await expect(chat).toContainText('ホットとアイス、どちらにしますか？')
+  await expect(chat).toContainText('Nên sửa')
+  await expect(chat.getByText('コーヒーをください。')).toBeVisible()
+  expect(asked).toHaveLength(3)
+
+  await page.getByRole('button', { name: 'Kết thúc' }).click()
+  const summary = page.getByRole('region', { name: 'Tổng kết' })
+  await expect(summary).toContainText('Bạn đã nói 1 câu.')
+  await expect(summary).toContainText('コーヒーをください。')
+  expect(asked).toHaveLength(3)
 })
 
 test('Groq từ chối vì gửi quá nhanh: báo rõ, giữ câu đang gõ', async ({ page }) => {
@@ -83,6 +123,7 @@ test('Groq từ chối vì gửi quá nhanh: báo rõ, giữ câu đang gõ', as
   await loadSampleN5(page)
   await setUpKey(page)
   await page.goto('/#/luyen')
+  await page.getByRole('radio', { name: 'Đặt câu' }).click()
   await page.getByLabel('Câu của bạn').fill('猫です。')
   await page.getByRole('button', { name: 'Nhận góp ý' }).click()
   await expect(page.getByRole('alert')).toHaveText('Đang gửi quá nhanh. Thử lại sau 15 giây.')
@@ -99,9 +140,28 @@ test.describe('360×740', () => {
     await loadSampleN5(page)
     await setUpKey(page)
     await page.goto('/#/luyen')
+    await page.getByRole('radio', { name: 'Đặt câu' }).click()
     await page.getByLabel('Câu của bạn').fill('長'.repeat(80))
     await page.getByRole('button', { name: 'Nhận góp ý' }).click()
     await expect(page.getByRole('region', { name: 'Góp ý' })).toBeVisible()
+    const width = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(width).toBeLessThanOrEqual(360)
+  })
+
+  test('nhập vai với câu dài không làm trang tràn ngang', async ({ page }) => {
+    await mockGroq(page, (n, route) => {
+      if (n === 1) return content(route, { ok: true })
+      const long = { ...TURN, replyJa: '長'.repeat(80), feedbackNoteVi: 'a'.repeat(200), feedbackCorrectedJa: '長'.repeat(70) }
+      return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? long : OPENING)
+    })
+    await loadSampleN5(page)
+    await setUpKey(page)
+    await page.goto('/#/luyen')
+    await page.getByRole('button', { name: 'Bắt đầu' }).click()
+    const box = page.getByRole('textbox', { name: /^Câu tiếng Nhật của bạn/ })
+    await box.fill('長'.repeat(90))
+    await page.getByRole('button', { name: 'Gửi' }).click()
+    await expect(page.getByRole('list', { name: 'Hội thoại' })).toContainText('a'.repeat(50))
     const width = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(width).toBeLessThanOrEqual(360)
   })

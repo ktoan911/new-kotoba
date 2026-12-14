@@ -185,6 +185,8 @@ Tùy chọn. Không có khóa thì app chạy như cũ, mọi lối vào AI đ�
 2. Cài đặt → **Trợ lý AI** → dán khóa → **Kiểm tra và lưu**. App gửi một câu mẫu; chỉ lưu khóa khi Groq trả lời đúng.
 3. Học hôm nay có nút 💬 **Luyện giao tiếp** ở đầu màn; học xong bài có thêm **Đặt câu với từ vừa học**.
 
+**Nhập vai** (thẻ đầu của Luyện giao tiếp): chọn tình huống (quán cà phê, hỏi đường tới ga, mua đồ, hoặc tự ghi một dòng), cấp **Cơ bản**/**Trung cấp**, bật **Dùng từ đang học** (tối đa 5 từ: từ mới học hôm nay, rồi từ cần ôn) rồi **Bắt đầu**. Nhân vật mở lời; mỗi câu bạn gửi được chấm (một điểm góp ý, tự mở khi "Nên sửa"), đánh dấu từ đang học bạn đã dùng, rồi nhân vật đáp (có **Nghe**, **Xem nghĩa**). Sau 8 câu hoặc khi bấm **Kết thúc**: tổng kết từ đã dùng/chưa dùng và tối đa 3 câu nên nói lại (dựng trên máy, không tốn thêm lượt). Mỗi buổi 8 câu dùng 9 lượt Groq. Chuyển giữa Nhập vai và Đặt câu không mất câu đang gõ.
+
 **Đặt câu** (`#/luyen`): gõ một câu tiếng Nhật (tối đa 300 ký tự), bấm **Nhận góp ý** (hoặc Ctrl/⌘+Enter; Enter chỉ xuống dòng, không gửi khi đang chọn chữ bằng bộ gõ). Trợ lý cho biết câu đúng/chưa tự nhiên/nên sửa/chưa rõ ý, câu đã sửa (có **Nghe** nếu máy có giọng tiếng Nhật), tối đa 2 ghi chú tiếng Việt, và từ mục tiêu nào đã dùng. Từ mục tiêu (tối đa 3, từ mới học hôm nay) bỏ được bằng ×.
 
 - Model: `qwen/qwen3.8-27b` trên Groq, ghi cố định trong mã (`src/ai/config.ts`). Trình duyệt gọi thẳng `https://api.groq.com` (Groq cho phép CORS); CSP chỉ mở đúng địa chỉ đó.
@@ -354,6 +356,14 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 ## Quyết định
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
+
+### Trợ lý AI, lát 3: Nhập vai (2026-12-14)
+
+- Thử thật với Groq: khi chỉ đóng vai, model bỏ qua lỗi (khen 「コーヒーがください」 là đúng, dù ở Đặt câu nó sửa được). Prompt nay bắt model làm **giáo viên chấm câu trước** (trường `checkVi` soát trợ từ, chia từ, mức lịch sự) rồi mới đóng vai; sau đó bắt đúng lỗi ở câu mẫu và cả câu khác (「どう行きますですか」).
+- **Từ đã dùng tính trên máy** (so gốc từ: 温かい → 温か, 食べる → 食べ), không lấy từ model, vì model tính cả từ chỉ có trong lời nhân vật. Từ của thẻ là đoạn tiếng Nhật đầu tiên ở mặt trước (hoặc mặt sau nếu thẻ đảo).
+- Groq không giữ thứ tự trường JSON nên không dựa vào thứ tự; giới hạn token ra 600 (có `checkVi`).
+- Màn mở thẳng thẻ Nhập vai từ nút ở Học; mở thẻ Đặt câu khi đến từ "Đặt câu với từ vừa học". Hai thẻ cùng sống, nên chuyển qua lại không mất chữ.
+- Gửi mỗi lượt 4 cặp câu gần nhất (lời mở đầu khi chưa có cặp nào); bỏ cặp cũ nhất nếu vượt 8 KiB. Mặt thẻ cắt còn 80 ký tự (5 từ đi cùng mọi lượt).
 
 ### Trợ lý AI, lát 2: Groq, khóa và Đặt câu (2026-12-14)
 
