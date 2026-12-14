@@ -11,7 +11,7 @@ const realReload = page.reload
 
 beforeEach(() => {
   localStorage.clear()
-  server = fakeAccountServer({ legacyPassword: 'toan0911' })
+  server = fakeAccountServer({ legacyPassword: 'mật-khẩu-chủ-app' })
   reload.mockReset()
   page.reload = reload
 })
@@ -28,11 +28,11 @@ function setup() {
 
 describe('LoginScreen', () => {
   it('signs in with a known password (Enter submits) and starts the app again', async () => {
-    const token = server.create('toan0911')
+    const token = server.create('mật-khẩu-chủ-app')
     const { user, field } = setup()
     expect(field).toHaveFocus()
     expect(field).toHaveAttribute('type', 'password')
-    await user.type(field, 'toan0911{Enter}')
+    await user.type(field, 'mật-khẩu-chủ-app{Enter}')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
     expect(getAccount()).toEqual({ token, legacy: true })
     expect(screen.getByRole('button', { name: 'Đang đăng nhập…' })).toBeDisabled()

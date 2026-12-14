@@ -78,6 +78,12 @@ export class KotobaDB extends Dexie {
   }
 }
 
+/**
+ * Meta key of the `kotoba` database (the owner's account, spec 2026-12-15 accounts): the SHA-256 of the token
+ * of the account that may open it. Device-only: never in a backup, kept through a wipe or a restore.
+ */
+export const OWNER_META_KEY = 'legacyOwner'
+
 export function createDb(name = 'kotoba'): KotobaDB {
   return new KotobaDB(name)
 }

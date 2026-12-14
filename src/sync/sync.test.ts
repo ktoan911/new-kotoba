@@ -58,12 +58,13 @@ describe('sync with the account', () => {
   it('first sync sends everything already on the device; a new device of the account pulls it all', async () => {
     const pc = await freshDb()
     await withN2(pc)
-    const token = signIn('toan0911', true)
+    const token = signIn('mật-khẩu-chủ-app', true)
     await syncNow()
     expect(getSyncStatus()).toMatchObject({ syncing: false, error: undefined, lastAt: expect.any(Number) })
     expect(server.tablesOf(token)).toEqual(['decks', 'notes', 'cards'])
     expect(server.calls.every((c) => c.url === '/api/sync' && c.auth === `Bearer ${token}`)).toBe(true)
-    expect(server.calls.map((c) => (c.body as { op: string }).op)).toEqual(['init', 'push', 'pull'])
+    // Pulls until a page comes back empty.
+    expect(server.calls.map((c) => (c.body as { op: string }).op)).toEqual(['init', 'push', 'pull', 'pull'])
 
     resetSyncForTest(server.fetch)
     const phone = await freshDb()
@@ -83,7 +84,7 @@ describe('sync with the account', () => {
     localStorage.setItem('kotoba.sync', JSON.stringify({ url: 'libsql://x.turso.io', token: 't' }))
     localStorage.setItem('kotoba.sync.lastAt', '5')
 
-    const token = signIn('toan0911', true)
+    const token = signIn('mật-khẩu-chủ-app', true)
     startSync()
     await vi.waitFor(() => expect(server.tablesOf(token)).toEqual(['decks', 'notes', 'cards']))
     expect(localStorage.getItem('kotoba.sync')).toBeNull()
@@ -145,6 +146,59 @@ describe('sync with the account', () => {
     expect(getSyncStatus().error).toBe('Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập lại.')
   })
 
+  it('a record too large for the server stays here, does not hold up the rest, and says so', async () => {
+    server = fakeAccountServer({ rowMax: 50_000 })
+    resetSyncForTest(server.fetch)
+    const d = await freshDb()
+    const deck = await withN2(d)
+    const big = await addNote(d, deck.id, { front: '絵', back: 'tranh' })
+    await d.notes.update(big.id, { image: `data:image/png;base64,${'A'.repeat(60_000)}` })
+    await settle()
+    const token = signIn('pw-image')
+    await syncNow()
+    expect(getSyncStatus()).toMatchObject({ error: undefined, lastAt: expect.any(Number) })
+    expect(getSyncStatus().note).toBe('1 thẻ quá lớn (có ảnh cũ) không đồng bộ được; chúng vẫn ở trên máy này.')
+    expect(server.rowsOf(token).map((r) => `${r.tbl}:${r.id}`)).not.toContain(`notes:${big.id}`)
+    expect(server.tablesOf(token)).toEqual(['decks', 'notes', 'cards', 'cards'])
+    expect(await pendingChanges()).toBe(0)
+
+    // Not sent again on the next sync…
+    server.calls.length = 0
+    await syncNow()
+    expect(server.calls.map((c) => (c.body as { op: string }).op)).toEqual(['init', 'pull'])
+    expect(getSyncStatus().note).toMatch(/^1 thẻ quá lớn/)
+
+    // …until it changes: without the big image it goes up, and the note is gone.
+    await d.notes.update(big.id, { image: undefined })
+    await settle()
+    expect(await pendingChanges()).toBe(1)
+    await syncNow()
+    expect(server.rowsOf(token).map((r) => `${r.tbl}:${r.id}`)).toContain(`notes:${big.id}`)
+    expect(getSyncStatus().note).toBeUndefined()
+  })
+
+  it('pulls every page, even a short one the server cut by size', async () => {
+    // Pages end once they pass 400 bytes: far fewer rows than the 500 asked for, with more to come.
+    server = fakeAccountServer({ pageBytes: 400 })
+    resetSyncForTest(server.fetch)
+    const pc = await freshDb()
+    const deck = await withN2(pc)
+    for (let i = 0; i < 4; i++) await addNote(pc, deck.id, { front: `語${i}`, back: 'nghĩa'.repeat(50) })
+    const token = signIn('pw-pages')
+    await syncNow()
+    expect(server.rowsOf(token)).toHaveLength(11)
+
+    resetSyncForTest(server.fetch)
+    const phone = await freshDb()
+    server.calls.length = 0
+    await syncNow()
+    const pulls = server.calls.filter((c) => (c.body as { op: string }).op === 'pull')
+    expect(pulls.length).toBeGreaterThan(2)
+    expect(await phone.notes.count()).toBe(5)
+    expect(await phone.cards.count()).toBe(5)
+    expect(await phone.decks.count()).toBe(1)
+  })
+
   it('no network: a Vietnamese error in the status, and the changes wait', async () => {
     await withN2(await freshDb())
     signIn('pw-off')
@@ -174,6 +228,32 @@ describe('accountRemote', () => {
   it('refuses to call while signed out', async () => {
     await expect(accountRemote(server.fetch).init()).rejects.toThrow('Chưa đăng nhập.')
     expect(server.calls).toHaveLength(0)
+  })
+
+  it('a record the server refuses on its own (413) is skipped; a larger push is split until it is alone', async () => {
+    server = fakeAccountServer({ bodyMax: 2000 })
+    const token = signIn('pw-413')
+    const row = (id: string, size: number) => ({ tbl: 'notes' as const, id, data: { id, back: 'x'.repeat(size) }, mod: 1, deleted: false })
+    const result = await accountRemote(server.fetch).push([row('a', 100), row('b', 3000), row('c', 100), row('d', 100)])
+    expect(result).toEqual({ skipped: [{ tbl: 'notes', id: 'b' }] })
+    expect(server.rowsOf(token).map((r) => r.id).sort()).toEqual(['a', 'c', 'd'])
+  })
+
+  it('a record larger than any request is skipped without sending it', async () => {
+    signIn('pw-huge')
+    const huge = { tbl: 'notes' as const, id: 'h', data: { id: 'h', image: 'A'.repeat(1_100_000) }, mod: 1, deleted: false }
+    expect(await accountRemote(server.fetch).push([huge])).toEqual({ skipped: [{ tbl: 'notes', id: 'h' }] })
+    expect(server.calls).toHaveLength(0)
+  })
+
+  it('reads the optional skipped list defensively: only rows it sent count', async () => {
+    signIn('pw-skip')
+    const rows = [{ tbl: 'notes' as const, id: 'n1', data: { id: 'n1' }, mod: 1, deleted: false }]
+    const push = (body: unknown) => accountRemote(reply(200, body)).push(rows)
+    expect(await push({ ok: true })).toEqual({ skipped: [] })
+    expect(await push({ ok: true, skipped: 'nope' })).toEqual({ skipped: [] })
+    expect(await push({ ok: true, skipped: [null, 3, { tbl: 'notes', id: 'other' }, { tbl: 'cards', id: 'n1' }] })).toEqual({ skipped: [] })
+    expect(await push({ ok: true, skipped: [{ tbl: 'notes', id: 'n1' }] })).toEqual({ skipped: [{ tbl: 'notes', id: 'n1' }] })
   })
 
   it('splits a push that would be larger than the server takes', async () => {

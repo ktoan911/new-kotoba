@@ -28,11 +28,22 @@ export interface RemoteRow extends Omit<PushRow, 'data'> {
   seq: number
 }
 
+/** A record the server would not take because it is too large on its own (an old note with a big image). */
+export interface PushKey {
+  tbl: SyncedTable
+  id: string
+}
+
+export interface PushResult {
+  /** rows of the push the server refused as too large; the rest were taken */
+  skipped: PushKey[]
+}
+
 /** The server side, as the engine needs it; `accountRemote` is the real one. */
 export interface Remote {
   init(): Promise<void>
   /** Each row replaces the server's copy only when its `mod` is newer. */
-  push(rows: PushRow[]): Promise<void>
+  push(rows: PushRow[]): Promise<PushResult | void>
   /** Rows the server took after `seq` `after`, in order. */
   pull(after: number, limit: number): Promise<RemoteRow[]>
 }
@@ -43,8 +54,11 @@ interface StateRow {
   tbl: SyncedTable
   id: string
   mod: number
-  /** 1 while the change is not on the server yet */
-  dirty: 0 | 1
+  /**
+   * 1 while the change is not on the server yet; 2 when the server refused it as too large: it stays on
+   * this device and is not sent again until it changes (then it is 1 again)
+   */
+  dirty: 0 | 1 | 2
   deleted: 0 | 1
 }
 
@@ -67,6 +81,8 @@ export class SyncStateDb extends Dexie {
 export interface SyncResult {
   pushed: number
   pulled: number
+  /** records the server refused as too large in this sync (set only when there were any) */
+  tooLarge?: number
 }
 
 const PUSH_CHUNK = 200
@@ -201,15 +217,21 @@ export class SyncEngine {
 
   private async syncOnce(remote: Remote): Promise<SyncResult> {
     await remote.init()
-    const pushed = await this.push(remote)
+    const { pushed, tooLarge } = await this.push(remote)
     const pulled = await this.pull(remote)
-    return { pushed, pulled }
+    return tooLarge > 0 ? { pushed, pulled, tooLarge } : { pushed, pulled }
   }
 
-  private async push(remote: Remote): Promise<number> {
+  /** Records here the server refused as too large (they stay on this device only). */
+  tooLargeCount(): Promise<number> {
+    return this.state.state.where('dirty').equals(2).count()
+  }
+
+  private async push(remote: Remote): Promise<{ pushed: number; tooLarge: number }> {
     const dirty = (await this.state.state.where('dirty').equals(1).toArray()).sort(
       (a, b) => order(a.tbl) - order(b.tbl) || a.mod - b.mod,
     )
+    let tooLarge = 0
     for (let i = 0; i < dirty.length; i += PUSH_CHUNK) {
       const chunk = dirty.slice(i, i + PUSH_CHUNK)
       const rows: PushRow[] = []
@@ -222,16 +244,19 @@ export class SyncEngine {
           rows.push({ tbl, id: s.id, data: data ?? null, mod: s.mod, deleted: data === undefined })
         })
       }
-      await remote.push(rows)
+      const result = await remote.push(rows)
+      // Refused as too large: not sent again (so they cannot hold up the rest), until they change.
+      const refused = new Set((Array.isArray(result?.skipped) ? result.skipped : []).map((r) => key(r.tbl, r.id)))
       // Sent: no longer dirty, unless it changed again meanwhile.
       await this.state.transaction('rw', this.state.state, async () => {
         const now = await this.state.state.bulkGet(chunk.map((s) => s.k))
         await this.state.state.bulkPut(
-          now.flatMap((s, j) => (s && s.mod === chunk[j].mod ? [{ ...s, dirty: 0 as const }] : [])),
+          now.flatMap((s, j) => (s && s.mod === chunk[j].mod ? [{ ...s, dirty: refused.has(s.k) ? (2 as const) : (0 as const) }] : [])),
         )
       })
+      tooLarge += chunk.filter((s) => refused.has(s.k)).length
     }
-    return dirty.length
+    return { pushed: dirty.length - tooLarge, tooLarge }
   }
 
   private async pull(remote: Remote): Promise<number> {
@@ -240,10 +265,13 @@ export class SyncEngine {
       const stored = (await this.state.meta.get('cursor'))?.value
       const cursor = typeof stored === 'number' ? stored : 0
       const rows = await remote.pull(cursor, PULL_PAGE)
+      // A page can be short while more remain (the server also caps a page by size): only an empty one ends.
       if (rows.length === 0) break
+      const last = rows[rows.length - 1].seq
       applied += await this.apply(rows)
-      await this.state.meta.put({ key: 'cursor', value: rows[rows.length - 1].seq })
-      if (rows.length < PULL_PAGE) break
+      // A server that does not move forward would loop forever.
+      if (!(typeof last === 'number' && last > cursor)) break
+      await this.state.meta.put({ key: 'cursor', value: last })
     }
     return applied
   }
