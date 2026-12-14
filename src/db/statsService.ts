@@ -1,6 +1,6 @@
 import type { KotobaDB } from './db'
 import { getSettings } from './settings'
-import type { Card, Deck, Note, ReviewLog } from './types'
+import type { Card, Note, ReviewLog } from './types'
 import {
   computeStreak,
   forecast,
@@ -45,7 +45,7 @@ export async function loadStats(d: KotobaDB, now = Date.now()): Promise<StatsDat
     d.notes.toArray(),
     d.cards.toArray(),
     d.reviewLogs.toArray() as Promise<ReviewLog[]>,
-    d.decks.toArray() as Promise<Deck[]>,
+    d.decks.toArray(),
   ])
   const cardsByNote = new Map<string, Card[]>()
   for (const c of cards) {

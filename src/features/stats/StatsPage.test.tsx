@@ -105,6 +105,7 @@ describe('StatsPage', () => {
 
     renderPage()
     const list = await screen.findByRole('list', { name: 'Số lần quên tích lũy', hidden: true })
+    expect(screen.getByRole('heading', { level: 2, name: 'Số lần quên tích lũy' })).toBeInTheDocument()
     expect(list.closest('details')).not.toHaveAttribute('open')
     const link = within(list).getByRole('link', { name: /猫/ })
     expect(link).toHaveAttribute('href', `/notes/${note.id}`)

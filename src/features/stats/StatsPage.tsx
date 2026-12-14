@@ -2,8 +2,9 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { loadStats, type StatsData } from '../../db/statsService'
-import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
 import { formatDate, formatDuration, formatPercent } from '../../lib/format'
+import { dayStart } from '../../lib/srs/day'
 import { overloadWarning, STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import Banner from '../../ui/Banner'
 import { LinkButton } from '../../ui/Button'
@@ -93,7 +94,11 @@ function Section({ title, icon, children }: { title: string; icon: IconName; chi
 }
 
 export default function StatsPage() {
-  const stats = useLiveQuery(() => loadStats(getDb()), [])
+  // Re-read when a new study day starts, so "Hôm nay" and the 30-day window roll over on an open page.
+  const now = useNow()
+  const settings = useSettings()
+  const today = settings ? dayStart(now, settings.dayStartsAt) : 0
+  const stats = useLiveQuery(() => loadStats(getDb()), [today])
   const view = useMemo(() => (stats ? deriveView(stats) : undefined), [stats])
 
   if (!stats || !view) {
@@ -206,11 +211,16 @@ export default function StatsPage() {
         </Section>
 
         <details className="stats-section panel lapse-details">
-          <summary className="section-title">
-            <span className="section-icon">
-              <Icon name="alert" />
+          <summary className="lapse-summary">
+            <h2 className="section-title">
+              <span className="section-icon">
+                <Icon name="alert" />
+              </span>
+              Số lần quên tích lũy
+            </h2>
+            <span className="lapse-chevron" aria-hidden="true">
+              <Icon name="next" />
             </span>
-            Số lần quên tích lũy
           </summary>
           {stats.topLapses.length === 0 ? (
             <p className="stats-none">Chưa có từ nào bị quên.</p>

@@ -32,7 +32,9 @@ export default function WeakWordsSection({ words }: { words: WeakWord[] }) {
         </span>
         Từ cần ôn
       </h2>
-      <p className="weak-sub">30 ngày học gần đây · gắn sao để ôn riêng bằng "Chỉ học từ gắn sao"</p>
+      <p className="weak-sub">
+        30 ngày học gần đây, gồm các lượt vẫn còn trong lịch sử · gắn sao để ôn riêng bằng "Chỉ học từ gắn sao"
+      </p>
       {words.length === 0 ? (
         <p className="stats-none">Chưa có lượt Chưa thuộc trong 30 ngày học gần đây.</p>
       ) : (

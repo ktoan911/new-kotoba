@@ -277,10 +277,18 @@ describe('weakWords', () => {
   })
 
   it('keeps 30 study days including today', () => {
-    const notes = [noteIn('in'), noteIn('out'), noteIn('early')]
+    const notes = [noteIn('in'), noteIn('edge'), noteIn('out'), noteIn('early')]
     const cards = notes.map((n) => cardOf(n.id))
-    const logs = [on('in', 29, AGAIN, 12), on('out', 30, AGAIN, 12), on('early', 29, AGAIN, 3)]
-    expect(ids(run(logs, cards, notes))).toEqual(['in'])
+    const edge = new Date(NOW)
+    edge.setDate(edge.getDate() - 29)
+    edge.setHours(DS, 0, 0, 0) // the first moment of the window
+    const logs = [
+      on('in', 29, AGAIN, 12),
+      { ...on('edge', 0, AGAIN), reviewedAt: edge.getTime() },
+      { ...on('early', 0, AGAIN), reviewedAt: edge.getTime() - 1 },
+      on('out', 30, AGAIN, 12),
+    ]
+    expect(ids(run(logs, cards, notes)).sort()).toEqual(['edge', 'in'])
   })
 
   it('leaves out practice and future logs, suspended, New and orphan cards, archived decks', () => {
@@ -288,12 +296,12 @@ describe('weakWords', () => {
     const notes = [noteIn('ok'), noteIn('prac'), noteIn('fut'), noteIn('susp'), noteIn('new'), noteIn('a1', 'arch'), noteIn('a2', 'under'), noteIn('gone', 'nodeck')]
     const cards = [
       cardOf('ok'), cardOf('prac'), cardOf('fut'), cardOf('susp', { suspended: true }), cardOf('new', { state: 0 }),
-      cardOf('a1'), cardOf('a2'), cardOf('gone'),
+      cardOf('a1'), cardOf('a2'), cardOf('gone'), cardOf('nonote'),
     ]
     const logs = [
       on('ok', 0, AGAIN), on('prac', 0, { ...AGAIN, mode: 'practice' }), { ...on('fut', 0, AGAIN), reviewedAt: NOW + 1000 },
       on('susp', 0, AGAIN), on('new', 0, AGAIN), on('a1', 0, AGAIN), on('a2', 0, AGAIN), on('gone', 0, AGAIN),
-      on('nocard', 0, AGAIN),
+      on('nocard', 0, AGAIN), on('nonote', 0, AGAIN),
     ]
     expect(ids(run(logs, cards, notes, ds))).toEqual(['ok'])
   })
@@ -317,7 +325,7 @@ describe('weakWords', () => {
 
 describe('reviewsToday', () => {
   it('counts the SRS answers of the current study day only', () => {
-    const logs = [log(0, {}, 5), log(0, {}, 9), log(0, { mode: 'practice' }, 9), log(0, {}, 3), log(1, {}, 12)]
-    expect(reviewsToday(logs, NOW, DS)).toBe(2)
+    const logs = [log(0, {}, 5), log(0, {}, 9), log(0, { mode: 'practice' }, 9), log(0, {}, 3), log(1, {}, 12), log(0, {}, 11)]
+    expect(reviewsToday(logs, NOW, DS)).toBe(2) // 11:00 is after NOW (10:00)
   })
 })
