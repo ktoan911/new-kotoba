@@ -179,13 +179,7 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 
 ## Trợ lý AI (Groq)
 
-Tùy chọn. Không có khóa thì app chạy như cũ, mọi lối vào AI đều ẩn.
-
-1. Tạo khóa ở [console.groq.com](https://console.groq.com) → API Keys (chuỗi `gsk_…`).
-2. Cài đặt → **Trợ lý AI** → dán khóa → **Kiểm tra và lưu**. App gửi một câu mẫu; chỉ lưu khóa khi Groq trả lời đúng.
-3. Học hôm nay có nút 💬 **Luyện giao tiếp** ở đầu màn; học xong bài có thêm **Đặt câu với từ vừa học**.
-
-**Nhập vai** (thẻ đầu của Luyện giao tiếp): chọn tình huống (quán cà phê, hỏi đường tới ga, mua đồ, hoặc tự ghi một dòng), cấp **Cơ bản**/**Trung cấp**, bật **Dùng từ đang học** (tối đa 5 từ: từ mới học hôm nay, rồi từ cần ôn) rồi **Bắt đầu**. Nhân vật mở lời; mỗi câu bạn gửi được chấm (một điểm góp ý, tự mở khi "Nên sửa"), đánh dấu từ đang học bạn đã dùng, rồi nhân vật đáp (có **Nghe**, **Xem nghĩa**). Sau 8 câu hoặc khi bấm **Kết thúc**: tổng kết từ đã dùng/chưa dùng và tối đa 3 câu nên nói lại (dựng trên máy, không tốn thêm lượt). Mỗi buổi 8 câu dùng 9 lượt Groq. Chuyển giữa Nhập vai và Đặt câu không mất câu đang gõ.
+AI dùng **khóa Groq của chủ app** đặt trên Vercel (`GROQ_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model và khóa rồi chuyển tới Groq. Chỉ tài khoản đã đăng nhập mới dùng được; mỗi tài khoản tối đa 30 lượt AI mỗi ngày (`AI_DAILY_LIMIT`), để một người không dùng hết hạn mức chung của khóa. Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
 
 **Trợ lý** (tab thứ năm `#/tro-ly`, chỉ hiện khi đã có khóa): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
 
@@ -207,25 +201,39 @@ Tùy chọn. Không có khóa thì app chạy như cũ, mọi lối vào AI đ�
 - Phiên luyện chỉ ở trong bộ nhớ: tải lại trang là mất, không ghi lịch ôn, không tính chuỗi.
 - Kiểm thử không gọi Groq thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `https://api.groq.com/**` (`e2e/practice.spec.ts`).
 
-## Đồng bộ giữa các máy (Turso)
+## Tài khoản và đồng bộ
 
-Để máy tính và điện thoại có cùng tập, thẻ và tiến độ học. Mỗi người dùng tạo **một cơ sở dữ liệu Turso của riêng mình** (gói miễn phí là đủ), rồi dán URL và token vào app trên từng máy. App là trang tĩnh nên không thể giấu một token chung trong mã; vì vậy không có token nào nằm trong mã nguồn hay bản build.
+App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu chính là tài khoản**: không email, không xác minh, tạo thoải mái. Gõ một mật khẩu chưa có thì app hỏi "Chưa có tài khoản với mật khẩu này. Tạo tài khoản mới?" (để gõ nhầm không thành kho trống). Ai biết mật khẩu là vào được tài khoản đó, và không có cách lấy lại mật khẩu: hãy chọn mật khẩu khó đoán.
 
-1. Tạo tài khoản ở turso.tech, cài Turso CLI (`curl -sSfL https://get.tur.so/install.sh | bash`), rồi `turso auth login`.
-2. `turso db create kotoba`
-3. `turso db show kotoba --url` → URL dạng `libsql://kotoba-<tên>.<vùng>.turso.io`
-4. `turso db tokens create kotoba` → token (chuỗi dài). Giữ kín: ai có token là đọc/sửa được dữ liệu.
-5. Trên **từng máy**: Cài đặt → Đồng bộ giữa các máy → dán URL và token → **Kết nối và đồng bộ**.
+- Mỗi tài khoản có kho từ riêng. Đăng nhập ở máy nào cũng thấy đúng tập, thẻ và tiến độ của tài khoản đó: app giữ một kho trong trình duyệt cho từng tài khoản (học được khi mất mạng) và tự đồng bộ với máy chủ khi mở app, khi quay lại app, khi có mạng, vài giây sau mỗi thay đổi và 5 phút một lần.
+- **Dữ liệu đã có trên mọi máy trước khi có tài khoản thuộc tài khoản chủ app** (mật khẩu đặt ở biến `LEGACY_PASSWORD`). Đăng nhập bằng mật khẩu đó trên từng máy là kho cũ được dùng lại và đẩy lên tài khoản; mật khẩu khác không thấy kho cũ.
+- Cài đặt › **Tài khoản**: trạng thái đồng bộ, **Đồng bộ ngay**, **Đăng xuất**. Đăng xuất giữ kho trên máy (đăng nhập lại không phải tải lại); máy dùng chung thì nên đăng xuất khi xong.
+- Hai máy cùng sửa một thẻ: bản sửa sau cùng thắng. Xóa thẻ, xóa tập, khôi phục từ file, xóa toàn bộ dữ liệu cũng áp dụng cho mọi máy của tài khoản đó.
+- Cài đặt học (từ mới mỗi ngày, giờ sang ngày…) không đồng bộ: mỗi máy, mỗi tài khoản giữ riêng.
+- Đồng bộ kiểu tự dán URL/token Turso của bản trước đã bỏ.
 
-Cách hoạt động:
+### Cài đặt máy chủ (chủ app làm một lần)
 
-- Đồng bộ tập, thẻ (cả mặt trước/sau), lịch ôn và lịch sử ôn. **Cài đặt không đồng bộ** (mỗi máy giữ cài đặt riêng).
-- App tự đồng bộ khi mở, khi quay lại app, khi có mạng trở lại, khoảng 2 giây sau mỗi thay đổi và 5 phút một lần khi đang mở. Không có mạng thì thay đổi được giữ lại và gửi ở lần sau.
-- Hai máy cùng sửa một thẻ: **bản sửa sau cùng thắng** (theo giờ của máy). Xóa thẻ, xóa tập, **Khôi phục từ file** và **Xóa toàn bộ dữ liệu** trên một máy cũng áp dụng cho các máy kia.
-- Lần kết nối đầu tiên trên một máy sẽ **trộn** dữ liệu của máy đó với dữ liệu trên Turso. Nếu đã nhập cùng một bộ thẻ trên cả hai máy trước khi đồng bộ thì sẽ có hai bản (mỗi lần nhập tạo thẻ mới); tốt nhất là chỉ nhập trên một máy, máy kia kết nối khi còn trống.
-- **Ngắt kết nối** chỉ dừng đồng bộ trên máy đó, dữ liệu trên máy vẫn còn. Những gì xóa trong lúc đã ngắt sẽ quay lại khi kết nối lại.
-- Token lưu trong trình duyệt của máy đó (localStorage), không có trong file sao lưu.
-- Dữ liệu trên Turso nằm trong một bảng `kotoba_records` (mỗi tập/thẻ/lượt ôn một dòng JSON). Turso gói miễn phí: khoảng 5 GB, 500 triệu dòng đọc/tháng; một bộ ~1.700 thẻ chỉ dùng vài nghìn dòng.
+Đăng nhập, đồng bộ và AI chạy qua ba hàm máy chủ của Vercel trong `api/` (`/api/account`, `/api/sync`, `/api/ai`). Mọi tài khoản dùng chung **một CSDL Turso của chủ app**, mỗi dòng gắn mã tài khoản. Mã tài khoản là HMAC của mật khẩu với một khóa bí mật: máy chủ không lưu mật khẩu.
+
+1. Turso (miễn phí): `turso db create kotoba`, lấy URL bằng `turso db show kotoba --url` và token bằng `turso db tokens create kotoba`. Có thể dùng lại CSDL Turso đang đồng bộ (bảng mới tên khác bảng cũ).
+2. Tạo khóa bí mật: `openssl rand -base64 32`.
+3. Groq: tạo khóa ở console.groq.com → API Keys. **Nên tạo khóa mới** thay khóa đã từng dán vào chat, rồi thu hồi khóa cũ.
+4. Vercel → dự án → **Settings → Environment Variables**, thêm (chọn cả Production và Preview):
+
+| Tên | Giá trị |
+|---|---|
+| `TURSO_URL` | `libsql://kotoba-….turso.io` |
+| `TURSO_TOKEN` | token Turso |
+| `ACCOUNT_SECRET` | chuỗi ở bước 2 (đừng đổi về sau: đổi là mọi tài khoản thành tài khoản mới) |
+| `GROQ_API_KEY` | khóa Groq |
+| `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ) |
+| `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày, mặc định 30 |
+
+5. **Deployments → Redeploy** bản mới nhất (biến môi trường chỉ có hiệu lực sau khi deploy lại).
+6. Trên từng máy đang có dữ liệu: mở app, đăng nhập bằng mật khẩu chủ app, đợi "Đồng bộ lần cuối" hiện ra.
+
+Chạy thử trên máy: tạo `.env.local` (không commit) với 5 biến trên rồi `npm run dev`; Vite phục vụ `/api/*` bằng chính các hàm đó. `vite preview` và e2e không có máy chủ (e2e giả lập `/api/*`).
 
 ## Dữ liệu Hán tự
 
