@@ -79,6 +79,26 @@ describe('Groq request', () => {
     expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 12 giây.')
   })
 
+  it('429 reads the wait and the daily quota from Groq’s body (its CORS hides Retry-After)', async () => {
+    const limited = (message: string) =>
+      new Response(JSON.stringify({ error: { message, type: 'tokens', code: 'rate_limit_exceeded' } }), { status: 429 })
+    fakeFetch(() =>
+      limited('Rate limit reached for model `qwen/qwen3.8-27b` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 10h33m36s. Need more?'),
+    )
+    let err = await runTask(probeTask(), { config: CFG }).catch((e: unknown) => e)
+    expect(err).toMatchObject({ kind: 'rate_limit', daily: true, retryAfterMs: 38_016_000 })
+    expect(errorMessage(err)).toBe('Đã hết lượt dùng Groq hôm nay. Thử lại sau 10 giờ 34 phút.')
+
+    fakeFetch(() => limited('Rate limit reached on tokens per minute (TPM): Limit 8000, Used 7900. Please try again in 6.5s.'))
+    err = await runTask(probeTask(), { config: CFG }).catch((e: unknown) => e)
+    expect(err).toMatchObject({ kind: 'rate_limit', daily: false })
+    expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 7 giây.')
+
+    fakeFetch(() => limited('Please try again in 6m19.5s.'))
+    err = await runTask(probeTask(), { config: CFG }).catch((e: unknown) => e)
+    expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 7 phút.')
+  })
+
   it('a schema failure (400 json_validate_failed), cut-off or non-JSON reply is invalid_output', async () => {
     fakeFetch(() => new Response(JSON.stringify({ error: { code: 'json_validate_failed' } }), { status: 400 }))
     await expect(runTask(probeTask(), { config: CFG })).rejects.toMatchObject({ kind: 'invalid_output' })

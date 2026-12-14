@@ -63,13 +63,26 @@ export type AiErrorKind =
 export class AiError extends Error {
   readonly kind: AiErrorKind
   readonly retryAfterMs?: number
+  /** a rate limit on requests or tokens per day: the day's quota is used up */
+  readonly daily: boolean
 
-  constructor(kind: AiErrorKind, retryAfterMs?: number) {
+  constructor(kind: AiErrorKind, retryAfterMs?: number, daily = false) {
     super(kind)
     this.name = 'AiError'
     this.kind = kind
     this.retryAfterMs = retryAfterMs
+    this.daily = daily
   }
+}
+
+/** "15 giây", "6 phút", "10 giờ 34 phút". */
+function waitText(ms: number): string {
+  const s = Math.max(1, Math.ceil(ms / 1000))
+  if (s < 60) return `${s} giây`
+  const m = Math.ceil(s / 60)
+  if (m < 60) return `${m} phút`
+  const h = Math.floor(m / 60)
+  return m % 60 === 0 ? `${h} giờ` : `${h} giờ ${m % 60} phút`
 }
 
 /** Vietnamese copy for a failed request; never the raw error, which may echo the request. */
@@ -83,8 +96,13 @@ export function errorMessage(e: unknown): string {
     case 'forbidden':
       return 'Khóa này không được dùng model này.'
     case 'rate_limit': {
-      const s = Math.max(1, Math.ceil(((e as AiError).retryAfterMs ?? 30_000) / 1000))
-      return `Đang gửi quá nhanh. Thử lại sau ${s} giây.`
+      const { retryAfterMs, daily } = e as AiError
+      if (daily) {
+        return retryAfterMs === undefined
+          ? 'Đã hết lượt dùng Groq hôm nay. Thử lại vào ngày mai.'
+          : `Đã hết lượt dùng Groq hôm nay. Thử lại sau ${waitText(retryAfterMs)}.`
+      }
+      return `Đang gửi quá nhanh. Thử lại sau ${waitText(retryAfterMs ?? 30_000)}.`
     }
     case 'server':
       return 'Groq đang lỗi. Thử lại sau ít phút.'

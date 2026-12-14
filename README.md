@@ -10,7 +10,7 @@
 - **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
-Không AI, không máy chủ, không tài khoản, không API key: mọi dữ liệu nằm trong trình duyệt của bạn. Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
+Không máy chủ, không tài khoản: mọi dữ liệu nằm trong trình duyệt của bạn. Trợ lý AI là tùy chọn, dùng khóa Groq của chính bạn (xem "Trợ lý AI (Groq)"). Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
 
 
 ## Phím tắt
@@ -177,6 +177,24 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Danh sách cũ "20 từ hay quên nhất" (theo tổng số lần quên từ trước tới nay) nằm trong mục thu gọn **Số lần quên tích lũy**.
 - Đây là lát 1 của trợ lý học; thiết kế đầy đủ (tab Trợ lý chat, luyện giao tiếp bằng chữ) ở `docs/superpowers/specs/2026-12-14-kotoba-ai-assistant-design.md`.
 
+## Trợ lý AI (Groq)
+
+Tùy chọn. Không có khóa thì app chạy như cũ, mọi lối vào AI đều ẩn.
+
+1. Tạo khóa ở [console.groq.com](https://console.groq.com) → API Keys (chuỗi `gsk_…`).
+2. Cài đặt → **Trợ lý AI** → dán khóa → **Kiểm tra và lưu**. App gửi một câu mẫu; chỉ lưu khóa khi Groq trả lời đúng.
+3. Học hôm nay có nút 💬 **Luyện giao tiếp** ở đầu màn; học xong bài có thêm **Đặt câu với từ vừa học**.
+
+**Đặt câu** (`#/luyen`): gõ một câu tiếng Nhật (tối đa 300 ký tự), bấm **Nhận góp ý** (hoặc Ctrl/⌘+Enter; Enter chỉ xuống dòng, không gửi khi đang chọn chữ bằng bộ gõ). Trợ lý cho biết câu đúng/chưa tự nhiên/nên sửa/chưa rõ ý, câu đã sửa (có **Nghe** nếu máy có giọng tiếng Nhật), tối đa 2 ghi chú tiếng Việt, và từ mục tiêu nào đã dùng. Từ mục tiêu (tối đa 3, từ mới học hôm nay) bỏ được bằng ×.
+
+- Model: `qwen/qwen3.8-27b` trên Groq, ghi cố định trong mã (`src/ai/config.ts`). Trình duyệt gọi thẳng `https://api.groq.com` (Groq cho phép CORS); CSP chỉ mở đúng địa chỉ đó.
+- **Chỉ gửi khi bạn bấm.** Mỗi lượt gửi câu của bạn và hai mặt của các thẻ mục tiêu (mỗi mặt cắt còn 120 ký tự). Không gửi ID, tên tập, lịch sử ôn hay khóa Turso.
+- Khóa nằm trong `localStorage` (`kotoba.ai`) của trình duyệt đó: không vào file sao lưu, không đồng bộ. **Xóa toàn bộ dữ liệu** cũng xóa khóa. Ai dùng được máy cũng đọc được khóa.
+- Gói miễn phí của Groq có hạn mức (khóa thử: 100 lượt/ngày, 8.000 token/phút). Hết lượt thì app báo "Đã hết lượt dùng Groq hôm nay. Thử lại sau …" (đọc từ thông báo lỗi của Groq, vì Groq không cho trình duyệt đọc header Retry-After).
+- Mỗi lượt chờ tối đa 30 giây, có nút **Dừng**; mất mạng thì vẫn sửa câu được, nút gửi tắt cho tới khi có mạng.
+- Phiên luyện chỉ ở trong bộ nhớ: tải lại trang là mất, không ghi lịch ôn, không tính chuỗi.
+- Kiểm thử không gọi Groq thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `https://api.groq.com/**` (`e2e/practice.spec.ts`).
+
 ## Đồng bộ giữa các máy (Turso)
 
 Để máy tính và điện thoại có cùng tập, thẻ và tiến độ học. Mỗi người dùng tạo **một cơ sở dữ liệu Turso của riêng mình** (gói miễn phí là đủ), rồi dán URL và token vào app trên từng máy. App là trang tĩnh nên không thể giấu một token chung trong mã; vì vậy không có token nào nằm trong mã nguồn hay bản build.
@@ -336,6 +354,14 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 ## Quyết định
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
+
+### Trợ lý AI, lát 2: Groq, khóa và Đặt câu (2026-12-14)
+
+- Chủ dự án chọn **Groq** với model `qwen/qwen3.8-27b`. Đã thử thật: gọi thẳng từ trình duyệt được, JSON Schema `strict` chạy, một lượt sửa câu ~170 token, dưới 1 giây.
+- Bật chế độ suy nghĩ (`reasoning_format`) không làm câu trả lời tốt hơn khi đã ép JSON, nên không bật. Ghi chú ngữ pháp thỉnh thoảng sai nhẹ: giới hạn của model; câu đã sửa thường đúng.
+- Prompt ép `correctedJa` khi trạng thái là "nên sửa"/"chưa tự nhiên"; nếu model vẫn bỏ trống thì app chỉ hiện ghi chú (không coi là lỗi).
+- Màn Luyện giao tiếp lát này chỉ có **Đặt câu** (chưa có thẻ Nhập vai, để không có phần làm dở). Lối vào là nút ở đầu Học, không thêm mục vào thanh điều hướng; tab Học vẫn sáng khi ở `#/luyen`.
+- Đọc thời gian chờ từ thân lỗi 429 của Groq (`Please try again in …`, "per day") vì header Retry-After bị CORS che.
 
 ### Trợ lý AI, lát 1: Từ cần ôn (2026-12-14)
 
