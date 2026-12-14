@@ -10,6 +10,7 @@ import { LinkButton } from '../../ui/Button'
 import { BarChart, HBarChart, Heatmap } from '../../ui/Chart'
 import EmptyState from '../../ui/EmptyState'
 import Icon, { type IconName } from '../../ui/icons'
+import WeakWordsSection from './WeakWordsSection'
 import './stats.css'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
@@ -152,7 +153,11 @@ export default function StatsPage() {
           label="Chuỗi hiện tại"
           value={num(stats.streak.current)}
           unit="ngày"
-          note={`mỗi ngày từ ${stats.minDailyGoal} thẻ`}
+          note={
+            stats.reviewsToday >= stats.minDailyGoal
+              ? 'Đã đạt mục tiêu hôm nay'
+              : `Hôm nay ${stats.reviewsToday}/${stats.minDailyGoal} lượt · Còn ${stats.minDailyGoal - stats.reviewsToday} lượt`
+          }
         />
         <Tile label="Chuỗi dài nhất" value={num(stats.streak.longest)} unit="ngày" />
         <Tile
@@ -168,6 +173,8 @@ export default function StatsPage() {
         <Tile label="Tổng số từ" value={num(stats.totalNotes)} />
         <Tile label="Đã thuộc" value={num(stats.matureNotes)} unit="từ" />
       </dl>
+
+      <WeakWordsSection words={stats.weakWords} />
 
       <div className="stats-grid">
         <Section title="Dự báo 30 ngày tới" icon="calendar">
@@ -198,11 +205,17 @@ export default function StatsPage() {
           <HBarChart rows={view.distribution} label={view.distributionLabel} />
         </Section>
 
-        <Section title="20 từ hay quên nhất" icon="alert">
+        <details className="stats-section panel lapse-details">
+          <summary className="section-title">
+            <span className="section-icon">
+              <Icon name="alert" />
+            </span>
+            Số lần quên tích lũy
+          </summary>
           {stats.topLapses.length === 0 ? (
             <p className="stats-none">Chưa có từ nào bị quên.</p>
           ) : (
-            <ol className="lapse-list" aria-label="20 từ hay quên nhất">
+            <ol className="lapse-list" aria-label="Số lần quên tích lũy">
               {stats.topLapses.map(({ note, lapses }) => (
                 <li key={note.id}>
                   <Link className="lapse-link" to={`/notes/${note.id}`}>
@@ -216,7 +229,7 @@ export default function StatsPage() {
               ))}
             </ol>
           )}
-        </Section>
+        </details>
       </div>
     </div>
   )
