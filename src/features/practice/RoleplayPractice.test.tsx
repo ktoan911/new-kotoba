@@ -56,9 +56,16 @@ async function learntToday(front: string, back: string) {
 
 const box = () => screen.getByRole('textbox', { name: /^Câu tiếng Nhật của bạn/ })
 
+/** Bắt đầu, once enabled: it waits for the session words to load (a click before that does nothing). */
+async function begin() {
+  const button = await screen.findByRole('button', { name: 'Bắt đầu' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await userEvent.click(button)
+}
+
 async function startCafe() {
   renderPage()
-  await userEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }))
+  await begin()
   await screen.findByRole('list', { name: 'Hội thoại' })
 }
 
@@ -85,7 +92,7 @@ describe('Luyện giao tiếp › Nhập vai', () => {
     expect(await within(await screen.findByRole('list', { name: 'Từ đang học' })).findByText('温かい')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'Trung cấp' }))
     expect(sent).toHaveLength(0)
-    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    await begin()
 
     const chat = await screen.findByRole('list', { name: 'Hội thoại' })
     expect(sent).toHaveLength(1)
@@ -150,7 +157,7 @@ describe('Luyện giao tiếp › Nhập vai', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Kết thúc' }))
     expect(screen.getByRole('button', { name: 'Bắt đầu' })).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    await begin()
     await screen.findByRole('list', { name: 'Hội thoại' })
     await say('コーヒーをください。')
     await screen.findByText('温かいのでいいですか？')
@@ -164,11 +171,11 @@ describe('Luyện giao tiếp › Nhập vai', () => {
     network()
     renderPage()
     await userEvent.click(await screen.findByRole('radio', { name: 'Tự nhập tình huống' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    await begin()
     expect(screen.getByRole('alert')).toHaveTextContent('Hãy ghi tình huống')
     expect(sent).toHaveLength(0)
     await userEvent.type(screen.getByRole('textbox', { name: 'Tình huống tự nhập' }), 'phỏng vấn xin việc làm thêm')
-    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    await begin()
     await screen.findByRole('list', { name: 'Hội thoại' })
     expect(sent[0]).toMatchObject({ scenario: { title: 'phỏng vấn xin việc làm thêm', characterRole: 'Người kia' } })
   })
