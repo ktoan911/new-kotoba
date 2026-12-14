@@ -264,6 +264,7 @@ interface AiProvider {
 |---|---|---|
 | Claude / Anthropic | `https://api.anthropic.com`, `POST /v1/messages`. Gửi `x-api-key` (hoặc Bearer theo API), `anthropic-version` và `anthropic-dangerous-direct-browser-access: true`. Một số cấu hình tổ chức/workspace chặn hẳn yêu cầu từ browser. [Xác thực Claude](https://platform.claude.com/docs/en/manage-claude/authentication) | JSON Schema qua `output_config.format`, kiểm tra model và trường hợp từ chối/cắt ngắn. [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
 | Gemini Developer API | `https://generativelanguage.googleapis.com`, REST `generateContent`, `x-goog-api-key`. Kiểm tra preflight với header này, origin Vercel và loại khóa của người dùng. Google khuyến nghị proxy giữ khóa khi triển khai công khai. [Khóa Gemini](https://ai.google.dev/gemini-api/docs/api-key) | JSON Schema tập con, `generationConfig.responseMimeType: 'application/json'` và trường schema tương ứng phiên bản API. [REST generateContent](https://aistudio.google.com/api-reference/generate-content/generate-content) |
+| **Groq (đã chọn, 2026-12-14)** | `https://api.groq.com`, `POST /openai/v1/chat/completions` (dạng OpenAI), `Authorization: Bearer gsk_…`. Đã thử: preflight trả `access-control-allow-origin: *`, gọi thẳng từ trình duyệt được, không cần cờ riêng. | `response_format: {type: 'json_schema', json_schema: {strict: true, schema}}` chạy với `qwen/qwen3.8-27b`: một lượt sửa câu ~76 token vào / ~95 ra, ~0,7 giây |
 | OpenAI | `https://api.openai.com`, REST `/v1/responses`, `Authorization: Bearer …`. SDK có tùy chọn `dangerouslyAllowBrowser` (cờ của SDK). Kiểm tra preflight thực tế với `fetch`. Tài liệu OpenAI yêu cầu giữ khóa bí mật ngoài client. [Xác thực](https://developers.openai.com/api/reference/overview) · [SDK](https://github.com/openai/openai-node#requirements) | `text.format` với `json_schema` trên model hỗ trợ. Đặt `store: false` cho yêu cầu nếu dùng Responses, xem chính sách lưu giữ của nhà cung cấp. [Structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses) · [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) |
 
 Chọn một model nhỏ hỗ trợ schema sau khi có khóa. Tên miền, endpoint và model được đăng ký trong mã của adapter,
@@ -424,6 +425,9 @@ Học   Kho từ   Thống kê   Trợ lý   Cài đặt
    Đặt câu, bảo đảm kích thước tải đầu và khóa luôn nằm ngoài sao lưu/đồng bộ.
 
 ## 7. Câu hỏi còn mở
+
+- ~~Nhà cung cấp~~ Chủ dự án chọn **Groq**, model `qwen/qwen3.8-27b` (2026-12-14). Model đăng ký trong mã adapter;
+  Cài đặt hiện tên model, không có ô nhập model hay URL.
 
 - Khóa API đầu tiên của chủ dự án thuộc nhà cung cấp và gói/workspace nào? Chỉ cần tên và loại gói để xác định
   model và kiểm tra khả năng gọi trực tiếp. Khóa thật nhập trong Cài đặt của bản thử.
