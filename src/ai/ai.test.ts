@@ -39,6 +39,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('server limits and server key', () => {
+  it('the app-wide daily cap and a broken server key have their own messages', async () => {
+    fakeFetch(() => new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'Rate limit reached on requests per day (RPD) for this app: Limit 90. Please try again in 5h12m.' } }), { status: 429 }))
+    let err = await runTask(probeTask()).catch((e: unknown) => e)
+    expect(errorMessage(err)).toBe('Hôm nay cả app đã dùng hết lượt AI chung. Thử lại sau 5 giờ 12 phút.')
+    fakeFetch(() => new Response(JSON.stringify({ error: { code: 'not_configured', message: 'The AI key on the server is not valid.' } }), { status: 503 }))
+    err = await runTask(probeTask()).catch((e: unknown) => e)
+    expect(errorMessage(err)).toBe('AI trên máy chủ chưa sẵn sàng (khóa Groq chưa đặt hoặc không hợp lệ). Hãy báo chủ app.')
+  })
+})
+
 describe('Groq request', () => {
   it('posts one chat completion to our server with the account’s token, no model, and a strict JSON schema; data stays in the user message', async () => {
     fakeFetch(() => reply(GOOD))
@@ -71,7 +82,8 @@ describe('Groq request', () => {
     [403, 'forbidden'],
     [404, 'forbidden'],
     [500, 'server'],
-    [503, 'server'],
+    [502, 'server'],
+    [503, 'server_key'],
   ])('HTTP %i is a %s error', async (status, kind) => {
     fakeFetch(() => new Response('{}', { status }))
     await expect(runTask(probeTask())).rejects.toMatchObject({ kind })
@@ -259,3 +271,4 @@ describe('AI config', () => {
     expect(localStorage.getItem(AI_CONFIG_KEY)).toBeNull()
   })
 })
+

@@ -241,7 +241,7 @@ describe('accountRemote', () => {
 
   it('a record larger than any request is skipped without sending it', async () => {
     signIn('pw-huge')
-    const huge = { tbl: 'notes' as const, id: 'h', data: { id: 'h', image: 'A'.repeat(1_100_000) }, mod: 1, deleted: false }
+    const huge = { tbl: 'notes' as const, id: 'h', data: { id: 'h', image: 'A'.repeat(4_300_000) }, mod: 1, deleted: false }
     expect(await accountRemote(server.fetch).push([huge])).toEqual({ skipped: [{ tbl: 'notes', id: 'h' }] })
     expect(server.calls).toHaveLength(0)
   })
@@ -258,10 +258,17 @@ describe('accountRemote', () => {
 
   it('splits a push that would be larger than the server takes', async () => {
     const token = signIn('pw-big')
-    const big = 'あ'.repeat(200_000) // 600 kB in UTF-8
-    const rows = [0, 1, 2].map((i) => ({ tbl: 'notes' as const, id: `n${i}`, data: { id: `n${i}`, back: big }, mod: 1, deleted: false }))
+    const big = 'あ'.repeat(170_000) // ~510 kB in UTF-8, under the server's per-record cap
+    const rows = Array.from({ length: 8 }, (_, i) => ({ tbl: 'notes' as const, id: `n${i}`, data: { id: `n${i}`, back: big }, mod: 1, deleted: false }))
     await accountRemote(server.fetch).push(rows)
-    expect(server.calls.filter((c) => (c.body as { op: string }).op === 'push')).toHaveLength(3)
-    expect(server.rowsOf(token)).toHaveLength(3)
+    expect(server.calls.filter((c) => (c.body as { op: string }).op === 'push')).toHaveLength(2)
+    expect(server.rowsOf(token)).toHaveLength(8)
+  })
+
+  it('the account row cap is reported, not mistaken for oversized records', async () => {
+    signIn('pw-cap')
+    const rows = [0, 1].map((i) => ({ tbl: 'notes' as const, id: `c${i}`, data: { id: `c${i}` }, mod: 1, deleted: false }))
+    const capped = reply(413, { error: { code: 'too_large', message: 'This account may keep at most 200000 rows and has 200000; this push would add 2. Nothing from it was saved.' } })
+    await expect(accountRemote(capped).push(rows)).rejects.toThrow(/đầy dung lượng.*200\.000/)
   })
 })

@@ -77,6 +77,7 @@ export interface AiConfig {
 
 export type AiErrorKind =
   | 'not_configured'
+  | 'server_key'
   | 'forbidden'
   | 'rate_limit'
   | 'server'
@@ -94,14 +95,17 @@ export class AiError extends Error {
   readonly daily: boolean
   /** the limit is this account's AI calls for the day (our server), not the Groq key's */
   readonly account: boolean
+  /** the limit is the whole app's AI calls for the day (our server) */
+  readonly app: boolean
 
-  constructor(kind: AiErrorKind, retryAfterMs?: number, daily = false, account = false) {
+  constructor(kind: AiErrorKind, retryAfterMs?: number, daily = false, account = false, app = false) {
     super(kind)
     this.name = 'AiError'
     this.kind = kind
     this.retryAfterMs = retryAfterMs
     this.daily = daily
     this.account = account
+    this.app = app
   }
 }
 
@@ -121,10 +125,17 @@ export function errorMessage(e: unknown): string {
   switch (kind) {
     case 'not_configured':
       return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.'
+    case 'server_key':
+      return 'AI trên máy chủ chưa sẵn sàng (khóa Groq chưa đặt hoặc không hợp lệ). Hãy báo chủ app.'
     case 'forbidden':
       return 'Khóa Groq của máy chủ không được dùng model này. Hãy báo chủ app.'
     case 'rate_limit': {
-      const { retryAfterMs, daily, account } = e as AiError
+      const { retryAfterMs, daily, account, app } = e as AiError
+      if (app) {
+        return retryAfterMs === undefined
+          ? 'Hôm nay cả app đã dùng hết lượt AI chung. Thử lại vào ngày mai.'
+          : `Hôm nay cả app đã dùng hết lượt AI chung. Thử lại sau ${waitText(retryAfterMs)}.`
+      }
       if (account) {
         return retryAfterMs === undefined
           ? 'Đã hết lượt AI hôm nay của tài khoản này. Thử lại vào ngày mai.'

@@ -49,6 +49,15 @@ export function accountRemote(fetchFn: typeof fetch = (...a) => fetch(...a)): Re
       throw new SyncError('Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập lại.')
     }
     if (res.status === 413) {
+      const message = ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message ?? ''
+      // The account's row cap, not one oversized record: nothing to split; the changes stay on this device.
+      const cap = /may keep at most (\d+) rows/i.exec(message)
+      if (cap) {
+        throw new SyncError(
+          `Tài khoản đã đầy dung lượng trên máy chủ (tối đa ${Number(cap[1]).toLocaleString('vi-VN')} bản ghi). ` +
+            'Các thay đổi mới vẫn ở trên máy này nhưng chưa đồng bộ.',
+        )
+      }
       if (opts.tooLarge) {
         opts.tooLarge()
         return null

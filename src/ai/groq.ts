@@ -31,7 +31,8 @@ async function rateLimitOf(res: Response): Promise<AiError> {
   const wait = /try again in ([\d.hms]+?)\.?(?:\s|$)/i.exec(message)?.[1]
   const daily = /per day|\(RPD\)|\(TPD\)/i.test(message)
   const account = /for this account/i.test(message)
-  return new AiError('rate_limit', (wait && parseWait(wait)) || retryAfterMs(res), daily || account, account)
+  const app = /for this app/i.test(message)
+  return new AiError('rate_limit', (wait && parseWait(wait)) || retryAfterMs(res), daily || account || app, account, app)
 }
 
 async function errorOf(res: Response): Promise<AiError> {
@@ -46,6 +47,8 @@ async function errorOf(res: Response): Promise<AiError> {
     return new AiError('unsupported')
   }
   if (res.status === 413) return new AiError('too_long')
+  // 503: our server has no valid Groq key (unset, revoked); signing in again would not help.
+  if (res.status === 503) return new AiError('server_key')
   return new AiError('server')
 }
 
