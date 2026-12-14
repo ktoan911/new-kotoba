@@ -12,4 +12,6 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
+  // Vercel Functions (and the dev server that runs them) run in Node.
+  { files: ['api/**/*.ts'], languageOptions: { globals: { ...globals.node } } },
 )
