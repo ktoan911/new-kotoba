@@ -16,7 +16,7 @@ let sentTo: { url: string; init: RequestInit }[]
 
 type Reply = { content?: string; calls?: [string, object][] } | Response
 
-/** Groq answering with `replies` in order: text, or tool calls [name, args]. */
+/** The AI answering with `replies` in order: text, or tool calls [name, args]. */
 function script(...replies: Reply[]) {
   requests = []
   sentTo = []

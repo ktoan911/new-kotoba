@@ -182,7 +182,7 @@ export default function AssistantPage() {
       {busy && (
         <div className="practice-actions assistant-busy">
           <span className="practice-busy" role="status">
-            {waitMs > 0 ? `Đang chờ hạn mức Groq (khoảng ${Math.ceil(waitMs / 1000)} giây)…` : 'Đang làm…'}
+            {waitMs > 0 ? `Đang chờ hạn mức AI (khoảng ${Math.ceil(waitMs / 1000)} giây)…` : 'Đang làm…'}
           </span>
           <Button onClick={agent.stop}>Dừng</Button>
         </div>
@@ -206,7 +206,7 @@ export default function AssistantPage() {
         />
         <div className="assistant-composer-row">
           <p className="field-hint" id={`${boxId}-hint`}>
-            {online ? 'Gửi tới Groq kèm danh sách tập. Ctrl+Enter để gửi.' : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
+            {online ? 'Gửi tới DeepInfra kèm danh sách tập. Ctrl+Enter để gửi.' : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
           </p>
           <Button variant="primary" onClick={() => send()} disabled={!canSend}>
             Gửi

@@ -10,7 +10,7 @@
 - **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
-Không máy chủ, không tài khoản: mọi dữ liệu nằm trong trình duyệt của bạn. Trợ lý AI là tùy chọn, dùng khóa Groq của chính bạn (xem "Trợ lý AI (Groq)"). Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
+Không máy chủ, không tài khoản: mọi dữ liệu nằm trong trình duyệt của bạn. Trợ lý AI chạy qua máy chủ của chủ app, dùng model Qwen4-35B-A3B trên DeepInfra (xem "Trợ lý AI (DeepInfra)"). Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
 
 
 ## Phím tắt
@@ -177,31 +177,31 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Danh sách cũ "20 từ hay quên nhất" (theo tổng số lần quên từ trước tới nay) nằm trong mục thu gọn **Số lần quên tích lũy**.
 - Đây là lát 1 của trợ lý học; thiết kế đầy đủ (tab Trợ lý chat, luyện giao tiếp bằng chữ) ở `docs/superpowers/specs/2026-12-14-kotoba-ai-assistant-design.md`.
 
-## Trợ lý AI (Groq)
+## Trợ lý AI (DeepInfra)
 
-AI dùng **khóa Groq của chủ app** đặt trên Vercel (`GROQ_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model và khóa rồi chuyển tới Groq. Chỉ tài khoản đã đăng nhập mới dùng được; mỗi tài khoản tối đa 30 lượt AI mỗi ngày (`AI_DAILY_LIMIT`), để một người không dùng hết hạn mức chung của khóa. Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
+AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra của chủ app** đặt trên Vercel (`DEEPINFRA_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model, khóa, tắt chế độ suy nghĩ (`reasoning_effort: "none"`) rồi chuyển tới DeepInfra. Chỉ tài khoản đã đăng nhập mới dùng được; mỗi tài khoản tối đa 30 lượt AI mỗi ngày (`AI_DAILY_LIMIT`), để một người không dùng hết hạn mức chung của khóa. Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
 
-**Nhập vai** (thẻ đầu của Luyện giao tiếp): chọn tình huống (quán cà phê, hỏi đường tới ga, mua đồ, hoặc tự ghi một dòng), cấp **Cơ bản**/**Trung cấp**, bật **Dùng từ đang học** (tối đa 5 từ: từ mới học hôm nay, rồi từ cần ôn) rồi **Bắt đầu**. Nhân vật mở lời; mỗi câu bạn gửi được chấm (một điểm góp ý, tự mở khi "Nên sửa"), đánh dấu từ đang học bạn đã dùng, rồi nhân vật đáp (có **Nghe**, **Xem nghĩa**). Sau 8 câu hoặc khi bấm **Kết thúc**: tổng kết từ đã dùng/chưa dùng và tối đa 3 câu nên nói lại (dựng trên máy, không tốn thêm lượt). Mỗi buổi 8 câu dùng 9 lượt Groq. Chuyển giữa Nhập vai và Đặt câu không mất câu đang gõ.
+**Nhập vai** (thẻ đầu của Luyện giao tiếp): chọn tình huống (quán cà phê, hỏi đường tới ga, mua đồ, hoặc tự ghi một dòng), cấp **Cơ bản**/**Trung cấp**, bật **Dùng từ đang học** (tối đa 5 từ: từ mới học hôm nay, rồi từ cần ôn) rồi **Bắt đầu**. Nhân vật mở lời; mỗi câu bạn gửi được chấm (một điểm góp ý, tự mở khi "Nên sửa"), đánh dấu từ đang học bạn đã dùng, rồi nhân vật đáp (có **Nghe**, **Xem nghĩa**). Sau 8 câu hoặc khi bấm **Kết thúc**: tổng kết từ đã dùng/chưa dùng và tối đa 3 câu nên nói lại (dựng trên máy, không tốn thêm lượt). Mỗi buổi 8 câu dùng 9 lượt AI. Chuyển giữa Nhập vai và Đặt câu không mất câu đang gõ.
 
 **Trợ lý** (tab thứ năm `#/tro-ly`): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
 
 - Trợ lý dùng **công cụ** gọi đúng các hàm mà các màn hình dùng (`src/ai/agent/tools.ts`): tìm/thêm/sửa thẻ, gắn sao, tạm ẩn, chuyển tập, nhãn, chấm Đã thuộc/Chưa thuộc, học lại từ đầu, xóa; tạo/đổi tên/mô tả/tập cha/từ mới mỗi ngày/lưu trữ/chỉ học từ gắn sao/bỏ sao/xuất .tsv/gộp/xóa tập; nhập văn bản dán vào chat (cùng bộ tách với trang Nhập); đổi cài đặt; học thêm 10 từ, hoàn tác lượt chấm, bộ mẫu N5; tải sao lưu, tải file nhắc học, đồng bộ ngay, đăng xuất, xóa toàn bộ dữ liệu; tra Hán tự; xem số liệu; mở mọi màn.
 - Mỗi việc đã làm hiện thành dòng ✓ ("Thêm 2 thẻ vào N5: 猫, 犬") ngay trên câu trả lời.
 - **Việc không hoàn tác được phải bấm Xác nhận**: xóa thẻ/tập, gộp tập, học lại từ đầu, đăng xuất, xóa toàn bộ dữ liệu. Chat hiện thẻ "Xóa tập "Bài 3" và 42 thẻ…? [Xác nhận] [Hủy]"; gõ tin khác thay vì bấm là hủy.
-- **Không dán mật khẩu hay token vào chat** (chat gửi lên Groq). Khôi phục từ file, bật thông báo: Trợ lý mở Cài đặt để bạn tự làm.
-- Mỗi tin nhắn tối đa 4 lượt gọi Groq; một lệnh thường 2–3 lượt (khoảng 2.500 token mỗi lượt). Gói miễn phí 8.000 token/phút: khi Groq báo phải chờ vài giây, Trợ lý tự chờ ("Đang chờ hạn mức Groq…") rồi làm tiếp; hết lượt trong ngày (của tài khoản hoặc của khóa) thì báo lỗi.
+- **Không dán mật khẩu hay token vào chat** (chat gửi lên DeepInfra). Khôi phục từ file, bật thông báo: Trợ lý mở Cài đặt để bạn tự làm.
+- Mỗi tin nhắn tối đa 4 lượt gọi AI; một lệnh thường 2–3 lượt (khoảng 2.500 token mỗi lượt). Khi DeepInfra báo phải chờ vài giây, Trợ lý tự chờ ("Đang chờ hạn mức AI…") rồi làm tiếp; hết lượt trong ngày (của tài khoản hoặc của cả app) thì báo lỗi.
 - Gửi kèm mỗi lượt: tin nhắn, lịch sử chat gần đây, danh sách tập (tên, id, số thẻ) và kết quả công cụ (tối đa 20 thẻ, mặt thẻ cắt 80 ký tự). Cuộc chat chỉ nằm trong bộ nhớ: giữ khi chuyển màn, mất khi tải lại; **Cuộc mới** xóa.
 - Thống kê có **Hỏi trợ lý** (kế hoạch ôn hôm nay) và **Ví dụ với các từ này** (ở Từ cần ôn); hai nút mở Trợ lý với câu hỏi điền sẵn, chưa gửi.
 
 **Đặt câu** (`#/luyen`): gõ một câu tiếng Nhật (tối đa 300 ký tự), bấm **Nhận góp ý** (hoặc Ctrl/⌘+Enter; Enter chỉ xuống dòng, không gửi khi đang chọn chữ bằng bộ gõ). Trợ lý cho biết câu đúng/chưa tự nhiên/nên sửa/chưa rõ ý, câu đã sửa (có **Nghe** nếu máy có giọng tiếng Nhật), tối đa 2 ghi chú tiếng Việt, và từ mục tiêu nào đã dùng. Từ mục tiêu (tối đa 3, từ mới học hôm nay) bỏ được bằng ×.
 
-- Model: `qwen/qwen3.8-27b` trên Groq, ghi cố định trong mã (`src/ai/config.ts`). Trình duyệt gọi thẳng `https://api.groq.com` (Groq cho phép CORS); CSP chỉ mở đúng địa chỉ đó.
+- Model: `Qwen/Qwen4-35B-A3B` trên DeepInfra, ghi cố định trong mã (`AI_MODEL`, `src/account/protocol.ts`). Trình duyệt chỉ gọi `/api/ai` của app; máy chủ gọi `https://api.deepinfra.com/v1/openai/chat/completions`.
 - **Chỉ gửi khi bạn bấm.** Mỗi lượt gửi câu của bạn và hai mặt của các thẻ mục tiêu (mỗi mặt cắt còn 120 ký tự). Không gửi ID, tên tập, lịch sử ôn hay khóa Turso.
-- Khóa nằm trong `localStorage` (`kotoba.ai`) của trình duyệt đó: không vào file sao lưu, không đồng bộ. **Xóa toàn bộ dữ liệu** cũng xóa khóa. Ai dùng được máy cũng đọc được khóa.
-- Gói miễn phí của Groq có hạn mức (khóa thử: 100 lượt/ngày, 8.000 token/phút). Hết lượt thì app báo "Đã hết lượt dùng Groq hôm nay. Thử lại sau …" (đọc từ thông báo lỗi của Groq, vì Groq không cho trình duyệt đọc header Retry-After).
+- Khóa DeepInfra chỉ nằm trên máy chủ (Vercel), không bao giờ tới trình duyệt.
+- DeepInfra tính tiền theo token (Qwen4-35B-A3B rất rẻ). Hai giới hạn `AI_DAILY_LIMIT` và `AI_GLOBAL_DAILY_LIMIT` giữ hóa đơn của chủ app trong tầm. Khóa sai hoặc tài khoản DeepInfra hết tiền thì app báo "AI trên máy chủ chưa sẵn sàng…".
 - Mỗi lượt chờ tối đa 30 giây, có nút **Dừng**; mất mạng thì vẫn sửa câu được, nút gửi tắt cho tới khi có mạng.
 - Phiên luyện chỉ ở trong bộ nhớ: tải lại trang là mất, không ghi lịch ôn, không tính chuỗi.
-- Kiểm thử không gọi Groq thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `https://api.groq.com/**` (`e2e/practice.spec.ts`).
+- Kiểm thử không gọi DeepInfra thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `/api/ai` (`e2e/practice.spec.ts`, `e2e/assistant.spec.ts`).
 
 ## Tài khoản và đồng bộ
 
@@ -220,7 +220,7 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 
 1. Turso (miễn phí): `turso db create kotoba`, lấy URL bằng `turso db show kotoba --url` và token bằng `turso db tokens create kotoba`. Có thể dùng lại CSDL Turso đang đồng bộ (bảng mới tên khác bảng cũ).
 2. Tạo khóa bí mật: `openssl rand -base64 32`.
-3. Groq: tạo khóa ở console.groq.com → API Keys. **Nên tạo khóa mới** thay khóa đã từng dán vào chat, rồi thu hồi khóa cũ.
+3. DeepInfra: nạp tiền và tạo khóa ở deepinfra.com → Dashboard → API Keys.
 4. Vercel → dự án → **Settings → Environment Variables**, thêm (chọn cả Production và Preview):
 
 | Tên | Giá trị |
@@ -228,10 +228,10 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 | `TURSO_URL` | `libsql://kotoba-….turso.io` |
 | `TURSO_TOKEN` | token Turso |
 | `ACCOUNT_SECRET` | chuỗi ở bước 2 (đừng đổi về sau: đổi là mọi tài khoản thành tài khoản mới) |
-| `GROQ_API_KEY` | khóa Groq |
+| `DEEPINFRA_API_KEY` | khóa DeepInfra |
 | `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ). **Chọn mật khẩu mới, dài, chưa từng ghi ở đâu**: repo này công khai |
 | `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày, mặc định 30 |
-| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app, mặc định 90 (khóa Groq miễn phí ~100/ngày) |
+| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app, mặc định 90 (để giới hạn tiền DeepInfra) |
 | `ACCOUNT_CREATE_DAILY_LIMIT` | (tùy chọn) số tài khoản mới mỗi ngày từ một địa chỉ IP, mặc định 5 |
 | `SYNC_ACCOUNT_MAX_ROWS` | (tùy chọn) số dòng tối đa một tài khoản lưu trên máy chủ, mặc định 200000 |
 
@@ -382,9 +382,16 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
 
+### Trợ lý AI: chuyển sang DeepInfra (2026-12-15)
+
+- Chủ dự án chọn **DeepInfra** với model `Qwen/Qwen4-35B-A3B` và bỏ hẳn Groq. Biến môi trường `GROQ_API_KEY` thay bằng `DEEPINFRA_API_KEY`.
+- Máy chủ gửi `max_tokens` (DeepInfra) thay cho `max_completion_tokens`, và `reasoning_effort: "none"`: Qwen4 là model suy nghĩ, để bật thì phần suy nghĩ ăn hết 1.000 token ra và câu trả lời bị cắt.
+- DeepInfra trả 402 khi tài khoản hết tiền: máy chủ đổi thành 503 `not_configured` như khi khóa sai, vì người dùng không làm gì được.
+- Các mục dưới đây nhắc tới Groq là lịch sử của các lát trước.
+
 ### Trợ lý AI, lát 4: tab Trợ lý làm được mọi việc (2026-12-15)
 
-- Chủ dự án: "AI cần làm được tất cả mọi thứ mà user làm được trong app". Chủ dự án chọn: việc không hoàn tác được phải bấm **Xác nhận**; bí mật (khóa Groq, token Turso) **không đi qua chat**, Trợ lý mở Cài đặt.
+- Chủ dự án: "AI cần làm được tất cả mọi thứ mà user làm được trong app". Chủ dự án chọn: việc không hoàn tác được phải bấm **Xác nhận**; bí mật (khóa AI, token Turso) **không đi qua chat**, Trợ lý mở Cài đặt.
 - Dùng tool calling của Groq (dạng OpenAI), đã thử thật: model tách đúng mặt thẻ (猫 / ねこ · con mèo), gọi add_cards rồi card_action star theo id trả về. 13 công cụ gom theo nhóm (`card_action`, `deck_action`…) để bớt token.
 - Mô tả công cụ và prompt hệ thống viết bằng **tiếng Anh** (người dùng không thấy) vì tiếng Việt có dấu tốn token gấp mấy lần; Trợ lý vẫn trả lời tiếng Việt. Một lượt ~2.500 token vào.
 - Thử thật bị 429 ở lượt thứ 3 (8.000 token/phút), nên vòng gọi tự chờ khi Groq báo chờ ≤ 20 giây (tối đa 2 lần); giới hạn theo ngày thì báo luôn.

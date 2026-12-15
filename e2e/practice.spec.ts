@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from './fixtures'
 import { loadSampleN5 } from './helpers'
 
-// The app's AI function (/api/ai, which forwards to Groq) is mocked with Groq-shaped replies: CI has no
+// The app's AI function (/api/ai, which forwards to DeepInfra) is mocked with OpenAI-style replies: CI has no
 // key and a real call costs quota. The fixture signs in. The service worker is blocked so every request
 // reaches page.route.
 test.use({ serviceWorkers: 'block' })
@@ -20,7 +20,7 @@ const FEEDBACK = {
 }
 
 /** Mocks /api/ai; returns the user messages of the requests it got (each checked for the account and no model). */
-async function mockGroq(page: Page, reply: (n: number, route: Route) => Promise<void> | void) {
+async function mockAi(page: Page, reply: (n: number, route: Route) => Promise<void> | void) {
   const asked: string[] = []
   await page.route('**/api/ai', async (route) => {
     const req = route.request()
@@ -41,7 +41,7 @@ const content = (route: Route, data: object) =>
   })
 
 test('đã đăng nhập: Đặt câu từ màn Học qua /api/ai; không gửi gì khi mở trang hay khi gõ', async ({ page }) => {
-  const asked = await mockGroq(page, (_n, route) => content(route, FEEDBACK))
+  const asked = await mockAi(page, (_n, route) => content(route, FEEDBACK))
   await loadSampleN5(page)
   expect(asked).toHaveLength(0)
 
@@ -77,7 +77,7 @@ const TURN = {
 const OPENING = { ...TURN, feedbackStatus: 'none', feedbackCorrectedJa: null, feedbackNoteVi: null, replyJa: 'いらっしゃいませ。ご注文は？', meaningVi: 'Xin mời. Quý khách gọi gì ạ?' }
 
 test('nhập vai ở quán cà phê: mở đầu, gửi câu, nhận góp ý và lời đáp, kết thúc có tổng kết', async ({ page }) => {
-  const asked = await mockGroq(page, (_n, route) => {
+  const asked = await mockAi(page, (_n, route) => {
     return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? TURN : OPENING)
   })
   await loadSampleN5(page)
@@ -103,12 +103,12 @@ test('nhập vai ở quán cà phê: mở đầu, gửi câu, nhận góp ý và
   expect(asked).toHaveLength(2)
 })
 
-test('Groq từ chối vì gửi quá nhanh: báo rõ, giữ câu đang gõ', async ({ page }) => {
-  await mockGroq(page, (_n, route) =>
+test('AI từ chối vì gửi quá nhanh: báo rõ, giữ câu đang gõ', async ({ page }) => {
+  await mockAi(page, (_n, route) =>
     route.fulfill({
           status: 429,
           headers: { ...CORS, 'content-type': 'application/json' },
-          body: JSON.stringify({ error: { message: 'Rate limit reached on requests per minute (RPM). Please try again in 15s.' } }),
+          body: JSON.stringify({ error: { message: 'Too many concurrent requests. Please try again in 15s.' } }),
         }),
   )
   await loadSampleN5(page)
@@ -124,7 +124,7 @@ test.describe('360×740', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
   test('Đặt câu có kết quả không làm trang tràn ngang', async ({ page }) => {
-    await mockGroq(page, (_n, route) =>
+    await mockAi(page, (_n, route) =>
       content(route, { ...FEEDBACK, correctedJa: '長'.repeat(60), notesVi: ['a'.repeat(200)] }),
     )
     await loadSampleN5(page)
@@ -138,7 +138,7 @@ test.describe('360×740', () => {
   })
 
   test('nhập vai với câu dài không làm trang tràn ngang', async ({ page }) => {
-    await mockGroq(page, (_n, route) => {
+    await mockAi(page, (_n, route) => {
       const long = { ...TURN, replyJa: '長'.repeat(80), feedbackNoteVi: 'a'.repeat(200), feedbackCorrectedJa: '長'.repeat(70) }
       return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? long : OPENING)
     })

@@ -378,7 +378,7 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           </div>
         )}
         <p className="field-hint">
-          Gửi tới Groq: tình huống, cấp độ{useWords && words?.length ? `, ${words.length} thẻ` : ''} và các câu trong buổi luyện.
+          Gửi tới DeepInfra: tình huống, cấp độ{useWords && words?.length ? `, ${words.length} thẻ` : ''} và các câu trong buổi luyện.
         </p>
       </section>
     )

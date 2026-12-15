@@ -21,7 +21,7 @@ const codePoints = (s: string) => [...s].length
 
 /** What the send button will send, in one line under it (spec §5.3). */
 function sendsLine(targets: number): string {
-  return targets === 0 ? 'Gửi tới Groq: câu của bạn.' : `Gửi tới Groq: câu của bạn và ${targets} thẻ (hai mặt).`
+  return targets === 0 ? 'Gửi tới DeepInfra: câu của bạn.' : `Gửi tới DeepInfra: câu của bạn và ${targets} thẻ (hai mặt).`
 }
 
 /** Đặt câu: target-word chips, the sentence box, Nhận góp ý / Dừng, and the correction. */

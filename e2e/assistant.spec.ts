@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from './fixtures'
 import { loadSampleN5 } from './helpers'
 
-// The app's AI function (/api/ai, which forwards to Groq) is mocked with Groq-shaped replies: CI has no
+// The app's AI function (/api/ai, which forwards to DeepInfra) is mocked with OpenAI-style replies: CI has no
 // key and a real call costs quota. The fixture signs in. The service worker is blocked so every request
 // reaches page.route.
 test.use({ serviceWorkers: 'block' })
@@ -23,7 +23,7 @@ type Reply = { text: string } | { calls: { name: string; args: object }[] }
  * Mocks /api/ai. Each chat request (with `tools`) gets `reply(n, body)`, n counting chat requests from 1;
  * every request must carry the account and no model. Returns the chat bodies and the count of every request.
  */
-async function mockGroq(page: Page, reply: (n: number, body: ChatBody) => Reply) {
+async function mockAi(page: Page, reply: (n: number, body: ChatBody) => Reply) {
   const chats: ChatBody[] = []
   const all = { count: 0 }
   await page.route('**/api/ai', async (route) => {
@@ -84,7 +84,7 @@ async function ask(page: Page, text: string) {
 }
 
 test('đã đăng nhập thì có 5 tab và Trợ lý; mở trang hay gõ không gửi gì', async ({ page }) => {
-  const { all } = await mockGroq(page, () => ({ text: 'không được gọi' }))
+  const { all } = await mockAi(page, () => ({ text: 'không được gọi' }))
   await loadSampleN5(page)
   expect(all.count).toBe(0)
   await expect(nav(page).locator('.nav-label')).toHaveText(['Học', 'Kho từ', 'Thống kê', 'Trợ lý', 'Cài đặt'])
@@ -100,7 +100,7 @@ test('đã đăng nhập thì có 5 tab và Trợ lý; mở trang hay gõ không
 })
 
 test('thêm 猫 vào Mẫu N5 rồi gắn sao: hiện Đã làm, câu trả lời, và 猫 có trong Kho từ', async ({ page }) => {
-  const { chats } = await mockGroq(page, (n, body) => {
+  const { chats } = await mockAi(page, (n, body) => {
     if (n === 1) return { calls: [{ name: 'add_cards', args: { deckName: 'Mẫu N5', cards: [{ front: '猫', back: 'ねこ · con mèo' }] } }] }
     if (n === 2) {
       const added = lastToolResult(body).added as { id: string }[]
@@ -132,7 +132,7 @@ test('thêm 猫 vào Mẫu N5 rồi gắn sao: hiện Đã làm, câu trả lờ
 })
 
 test('xóa tập phải xác nhận: Hủy thì giữ tập, Xác nhận thì tập mất khỏi Kho từ', async ({ page }) => {
-  const { chats } = await mockGroq(page, (n, body) => {
+  const { chats } = await mockAi(page, (n, body) => {
     if (n === 1 || n === 3) return { calls: [{ name: 'deck_action', args: { action: 'delete', deckId: deckIdFromPrompt(body, 'Mẫu N5') } }] }
     if (n === 2) return { text: 'Được, mình không xóa tập Mẫu N5.' }
     return { text: 'Đã xóa tập Mẫu N5.' }
@@ -169,7 +169,7 @@ test('xóa tập phải xác nhận: Hủy thì giữ tập, Xác nhận thì t�
 })
 
 test('open_screen mở Thống kê; quay lại Trợ lý vẫn còn cuộc trò chuyện với "Mở lại màn này"', async ({ page }) => {
-  await mockGroq(page, (n) => (n === 1 ? { calls: [{ name: 'open_screen', args: { screen: 'stats' } }] } : { text: 'Mình đã mở Thống kê cho bạn.' }))
+  await mockAi(page, (n) => (n === 1 ? { calls: [{ name: 'open_screen', args: { screen: 'stats' } }] } : { text: 'Mình đã mở Thống kê cho bạn.' }))
   await loadSampleN5(page)
   await openAssistant(page)
   await box(page).fill('mở thống kê')
@@ -194,7 +194,7 @@ test.describe('360×740', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
   test('câu trả lời dài và dòng Đã làm dài không làm trang tràn ngang; 5 tab vừa màn', async ({ page }) => {
-    await mockGroq(page, (n) =>
+    await mockAi(page, (n) =>
       n === 1
         ? { calls: [{ name: 'add_cards', args: { deckName: 'Mẫu N5', cards: [{ front: 'b'.repeat(200), back: 'c'.repeat(200) }] } }] }
         : { text: 'a'.repeat(300) },

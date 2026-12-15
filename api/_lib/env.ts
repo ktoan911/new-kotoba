@@ -6,7 +6,7 @@ export type EnvName =
   | 'TURSO_URL'
   | 'TURSO_TOKEN'
   | 'ACCOUNT_SECRET'
-  | 'GROQ_API_KEY'
+  | 'DEEPINFRA_API_KEY'
   | 'LEGACY_PASSWORD'
   | 'AI_DAILY_LIMIT'
   | 'AI_GLOBAL_DAILY_LIMIT'

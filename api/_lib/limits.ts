@@ -58,7 +58,7 @@ export const requestBucket = (request: Request) => ipBucket(clientIp(request))
 /** The UTC day of a time, "2026-12-15". */
 export const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10)
 
-/** Time until the next UTC midnight, as Groq writes it: "5h12m", "7m" (rounded up to the minute). */
+/** Time until the next UTC midnight, as the client's 429 reader expects: "5h12m", "7m" (rounded up to the minute). */
 export function untilUtcMidnight(now: number): string {
   const minutes = Math.max(1, Math.ceil((DAY_MS - (now % DAY_MS)) / 60_000))
   const h = Math.floor(minutes / 60)
@@ -69,7 +69,7 @@ export function untilUtcMidnight(now: number): string {
 /** The UTC minute of a time (the window of the per-minute limits). */
 export const minuteOf = (now: number) => Math.floor(now / 60_000)
 
-/** 429 for a per-minute limit, with the seconds left in this minute, as Groq writes it. */
+/** 429 for a per-minute limit, with the seconds left in this minute, as the client's 429 reader expects. */
 export function perMinuteLimited(now: number): HttpError {
   const wait = Math.max(1, Math.ceil(((minuteOf(now) + 1) * 60_000 - now) / 1000))
   return new HttpError(429, 'rate_limited', `Rate limit reached on requests per minute. Please try again in ${wait}s.`)

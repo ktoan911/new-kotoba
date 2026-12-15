@@ -24,7 +24,7 @@ const WAIT_MAX_MS = 20_000
 
 export interface RunOptions {
   signal?: AbortSignal
-  /** told how long the loop waits for Groq's per-minute limit (each step costs ~2,500 tokens of 8,000/min) */
+  /** told how long the loop waits out a short rate limit from the AI service */
   onWait?: (ms: number) => void
 }
 

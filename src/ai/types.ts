@@ -1,7 +1,7 @@
 /**
  * The AI assistant's provider-agnostic core (spec 2026-12-14 §5.4). Screens never call a provider directly:
  * they build a task (system prompt, context JSON, output schema) and `runTask` sends it through our server
- * (`/api/ai`), which adds the model and the owner's Groq key (spec 2026-12-15 accounts §5.3).
+ * (`/api/ai`), which adds the model and the owner's DeepInfra key (spec 2026-12-15 accounts §5.3).
  */
 
 export type JsonSchema = Record<string, unknown>
@@ -32,7 +32,7 @@ export interface GenerateOptions {
   fetchFn: typeof fetch
 }
 
-/** A chat message in the OpenAI shape Groq takes (the Trợ lý's tool-calling loop). */
+/** A chat message in the OpenAI shape DeepInfra takes (the Trợ lý's tool-calling loop). */
 export type ChatMessage =
   | { role: 'system' | 'user'; content: string }
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
@@ -71,7 +71,7 @@ export interface AiProvider {
 
 /** The AI this device uses when signed in: the server picks the model, this only names it. */
 export interface AiConfig {
-  providerId: 'groq'
+  providerId: 'deepinfra'
   modelId: string
 }
 
@@ -93,7 +93,7 @@ export class AiError extends Error {
   readonly retryAfterMs?: number
   /** a rate limit on requests or tokens per day: the day's quota is used up */
   readonly daily: boolean
-  /** the limit is this account's AI calls for the day (our server), not the Groq key's */
+  /** the limit is this account's AI calls for the day (our server), not the AI provider's */
   readonly account: boolean
   /** the limit is the whole app's AI calls for the day (our server) */
   readonly app: boolean
@@ -126,9 +126,9 @@ export function errorMessage(e: unknown): string {
     case 'not_configured':
       return 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.'
     case 'server_key':
-      return 'AI trên máy chủ chưa sẵn sàng (khóa Groq chưa đặt hoặc không hợp lệ). Hãy báo chủ app.'
+      return 'AI trên máy chủ chưa sẵn sàng (khóa DeepInfra chưa đặt, không hợp lệ hoặc hết tiền). Hãy báo chủ app.'
     case 'forbidden':
-      return 'Khóa Groq của máy chủ không được dùng model này. Hãy báo chủ app.'
+      return 'Khóa DeepInfra của máy chủ không được dùng model này. Hãy báo chủ app.'
     case 'rate_limit': {
       const { retryAfterMs, daily, account, app } = e as AiError
       if (app) {
@@ -143,13 +143,13 @@ export function errorMessage(e: unknown): string {
       }
       if (daily) {
         return retryAfterMs === undefined
-          ? 'Đã hết lượt dùng Groq hôm nay. Thử lại vào ngày mai.'
-          : `Đã hết lượt dùng Groq hôm nay. Thử lại sau ${waitText(retryAfterMs)}.`
+          ? 'Đã hết lượt dùng AI hôm nay. Thử lại vào ngày mai.'
+          : `Đã hết lượt dùng AI hôm nay. Thử lại sau ${waitText(retryAfterMs)}.`
       }
       return `Đang gửi quá nhanh. Thử lại sau ${waitText(retryAfterMs ?? 30_000)}.`
     }
     case 'server':
-      return 'Groq đang lỗi. Thử lại sau ít phút.'
+      return 'Dịch vụ AI (DeepInfra) đang lỗi. Thử lại sau ít phút.'
     case 'timeout':
       return 'Quá 30 giây chưa có trả lời. Thử lại.'
     case 'invalid_output':
@@ -159,8 +159,8 @@ export function errorMessage(e: unknown): string {
     case 'aborted':
       return 'Đã dừng.'
     case 'unsupported':
-      return 'Groq không nhận yêu cầu này (model có thể đã ngừng). Hãy cập nhật app.'
+      return 'DeepInfra không nhận yêu cầu này (model có thể đã ngừng). Hãy cập nhật app.'
     default:
-      return 'Không kết nối được Groq. Kiểm tra mạng rồi thử lại.'
+      return 'Không kết nối được dịch vụ AI. Kiểm tra mạng rồi thử lại.'
   }
 }
