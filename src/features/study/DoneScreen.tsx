@@ -12,12 +12,14 @@ interface DoneScreenProps {
   /** New cards in scope left out by today's limit: "Học thêm 10 từ mới" shows only when there are some. */
   unseenNew: number
   onMoreNew: () => Promise<void>
+  /** "Đặt câu với từ vừa học": a link to Luyện giao tiếp with today's new words, when AI is set up. */
+  practiceHref?: string
 }
 
 const timeOf = (ts: number) => new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
 /** Shown when no card is left: the 済 hanko, streak, today's reviews, when to come back, and what next. */
-export default function DoneScreen({ streak, reviewsToday, nextLearningDue, unseenNew, onMoreNew }: DoneScreenProps) {
+export default function DoneScreen({ streak, reviewsToday, nextLearningDue, unseenNew, onMoreNew, practiceHref }: DoneScreenProps) {
   const titleId = useId()
   const [adding, setAdding] = useState(false)
   const studied = reviewsToday > 0
@@ -64,6 +66,11 @@ export default function DoneScreen({ streak, reviewsToday, nextLearningDue, unse
           <Button variant="primary" className="btn-lg" onClick={more} disabled={adding}>
             Học thêm {EXTRA_NEW} từ mới
           </Button>
+        )}
+        {practiceHref && (
+          <LinkButton to={practiceHref} variant={unseenNew > 0 ? 'secondary' : 'primary'} className="btn-lg">
+            Đặt câu với từ vừa học
+          </LinkButton>
         )}
         <LinkButton to="/flashcards" className="btn-lg">
           Lật thẻ tự do

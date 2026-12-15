@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { frontText } from './helpers'
 
 const DECK = 'Từ của tôi'

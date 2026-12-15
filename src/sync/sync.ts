@@ -1,54 +1,42 @@
 import { useSyncExternalStore } from 'react'
+import { getAccount, type Account } from '../account/account'
 import { getDb, type KotobaDB } from '../db/db'
-import { SyncEngine, SyncStateDb } from './engine'
-import { httpUrl, SyncError, tursoRemote, type TursoConfig } from './turso'
+import { accountRemote } from './accountRemote'
+import { SYNCED, SyncEngine, SyncStateDb } from './engine'
+import { SyncError } from './turso'
 
 /**
- * The app's sync: the Turso URL and token this device was given (kept in this browser only, never in the
- * code), when to sync (on opening, on coming back to the app or online, a moment after each change, and
- * every few minutes), and the status the Đồng bộ section shows.
+ * The app's sync (spec 2026-12-15 accounts §5.2): the signed-in account's records on the app's server,
+ * when to sync (on opening, on coming back to the app or online, a moment after each change, and every
+ * few minutes), and the status the Tài khoản section shows. Nothing syncs while signed out.
  */
 
-const CONFIG_KEY = 'kotoba.sync'
-const LAST_KEY = 'kotoba.sync.lastAt'
+/** What this device kept before accounts (a Turso URL and token pasted in Cài đặt): removed when seen. */
+const OLD_KEYS = ['kotoba.sync', 'kotoba.sync.lastAt']
 const AFTER_CHANGE_MS = 2000
 const EVERY_MS = 5 * 60_000
 
 export interface SyncStatus {
-  /** the database host, when this device is connected */
-  host?: string
   syncing: boolean
   lastAt?: number
   error?: string
+  /** not an error: something the sync could not do but the rest went through (records too large to send) */
+  note?: string
+}
+
+/** What the Tài khoản section says about records the server refused as too large. */
+export function tooLargeNote(n: number): string | undefined {
+  return n > 0 ? `${n} thẻ quá lớn (có ảnh cũ) không đồng bộ được; chúng vẫn ở trên máy này.` : undefined
 }
 
 let engine: SyncEngine | undefined
+/** The first-sync check of `engine` for the account `readyFor` (see `prepare`). */
+let ready: Promise<void> | undefined
+let readyFor: string | undefined
 let fetchFn: typeof fetch = (...a) => fetch(...a)
 let timer: ReturnType<typeof setTimeout> | undefined
+let running = 0
 const listeners = new Set<() => void>()
-
-function readConfig(): TursoConfig | null {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null') as Partial<TursoConfig> | null
-    return typeof raw?.url === 'string' && typeof raw.token === 'string' ? { url: raw.url, token: raw.token } : null
-  } catch {
-    return null
-  }
-}
-
-function hostOf(cfg: TursoConfig | null): string | undefined {
-  if (!cfg) return undefined
-  try {
-    return new URL(httpUrl(cfg.url)).hostname
-  } catch {
-    return undefined
-  }
-}
-
-function readLast(): number | undefined {
-  const n = Number(localStorage.getItem(LAST_KEY))
-  return Number.isFinite(n) && n > 0 ? n : undefined
-}
 
 let status: SyncStatus = { syncing: false }
 
@@ -66,72 +54,127 @@ function engineFor(db: KotobaDB): SyncEngine {
     timer = setTimeout(() => void syncNow(), AFTER_CHANGE_MS)
   }
   engine = e
+  ready = undefined
   return e
 }
 
-/** Syncs if this device is connected; never throws (a failure shows in the status and retries later). */
+/** Whose records the sync state of this database follows; kept in the sync state as `remote`. */
+export function remoteMarker(a: Account): string {
+  return `account:${a.token.slice(0, 16)}`
+}
+
+/**
+ * The first sync of an account on this device (or the first since this database synced elsewhere, such as
+ * the owner's own Turso database before accounts): forget what was synced before and count every record
+ * here as a change to send, so the owner's data goes up and a new device pulls everything.
+ */
+async function prepare(e: SyncEngine, a: Account): Promise<void> {
+  const want = remoteMarker(a)
+  if ((await e.state.meta.get('remote'))?.value === want) return
+  await e.reset()
+  await e.state.meta.put({ key: 'remote', value: want })
+}
+
+function readyToSync(e: SyncEngine, a: Account): Promise<void> {
+  const want = remoteMarker(a)
+  if (!ready || readyFor !== want) {
+    readyFor = want
+    const p = prepare(e, a).catch((err: unknown) => {
+      if (ready === p) ready = undefined
+      throw err
+    })
+    ready = p
+  }
+  return ready
+}
+
+/** Syncs if signed in; never throws (a failure shows in the status and retries later). */
 export async function syncNow(): Promise<void> {
-  const cfg = readConfig()
-  if (!cfg) return
+  const account = getAccount()
+  if (!account) return
   const e = engineFor(getDb())
   e.enable()
+  running++
   setStatus({ syncing: true })
   try {
-    await e.sync(tursoRemote(cfg, fetchFn))
+    await readyToSync(e, account)
+    await e.sync(accountRemote(fetchFn))
     const now = Date.now()
-    localStorage.setItem(LAST_KEY, String(now))
-    setStatus({ syncing: false, lastAt: now, error: undefined })
+    await e.state.meta.put({ key: 'lastAt', value: now })
+    setStatus({ lastAt: now, error: undefined, note: tooLargeNote(await e.tooLargeCount()) })
   } catch (err) {
-    setStatus({ syncing: false, error: err instanceof SyncError ? err.message : 'Không đồng bộ được. Hãy thử lại.' })
+    setStatus({ error: err instanceof SyncError ? err.message : 'Không đồng bộ được. Hãy thử lại.' })
+  } finally {
+    running--
+    setStatus({ syncing: running > 0 })
+  }
+}
+
+/** Changes made here that the account's server does not have yet (0 when unknown). */
+export async function pendingChanges(): Promise<number> {
+  const account = getAccount()
+  if (!account) return 0
+  try {
+    const e = engineFor(getDb())
+    // Never synced with this account: every record here is still to send.
+    if ((await e.state.meta.get('remote'))?.value !== remoteMarker(account)) {
+      const counts = await Promise.all(SYNCED.map((t) => e.db.table(t).count()))
+      return counts.reduce((a, b) => a + b, 0)
+    }
+    return await e.state.state.where('dirty').equals(1).count()
+  } catch {
+    return 0
+  }
+}
+
+function forgetOldConfig(): void {
+  try {
+    for (const k of OLD_KEYS) localStorage.removeItem(k)
+  } catch {
+    // nothing stored
   }
 }
 
 /**
- * Connects this device: checks the URL and token by syncing once (every record here is merged with the
- * server's), and keeps them only when that worked. Throws the reason in Vietnamese.
+ * A device with nothing on it that has never synced with this account (a new device, or a new account):
+ * the app waits for the first sync before showing the study queue, so the account's decks are there.
  */
-export async function connect(cfg: TursoConfig): Promise<void> {
-  const clean = { url: cfg.url.trim(), token: cfg.token.trim() }
-  if (!clean.token) throw new SyncError('Hãy dán token.')
-  httpUrl(clean.url)
-  const e = engineFor(getDb())
-  e.enable()
-  await e.reset()
-  setStatus({ syncing: true })
+export async function awaitsFirstPull(): Promise<boolean> {
+  const account = getAccount()
+  if (!account || navigator.onLine === false) return false
   try {
-    await e.sync(tursoRemote(clean, fetchFn))
-  } catch (err) {
-    e.disable()
-    await e.state.state.clear()
-    setStatus({ syncing: false })
-    throw err instanceof SyncError ? err : new SyncError('Không kết nối được. Hãy thử lại.')
+    const e = engineFor(getDb())
+    if ((await e.state.meta.get('remote'))?.value === remoteMarker(account)) return false
+    return (await e.db.decks.count()) === 0
+  } catch {
+    return false
   }
-  const now = Date.now()
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(clean))
-  localStorage.setItem(LAST_KEY, String(now))
-  setStatus({ host: hostOf(clean), syncing: false, lastAt: now, error: undefined })
-}
-
-/** This device stops syncing; its data stays. Connecting again merges it with the server's anew. */
-export async function disconnect(): Promise<void> {
-  localStorage.removeItem(CONFIG_KEY)
-  localStorage.removeItem(LAST_KEY)
-  clearTimeout(timer)
-  if (engine) {
-    engine.disable()
-    await engine.state.state.clear()
-  }
-  setStatus({ host: undefined, syncing: false, lastAt: undefined, error: undefined })
 }
 
 let started = false
 
-/** Once, at app start: sync now if connected, and again when the app comes back, goes online, or every few minutes. */
-export function startSync(): void {
-  if (started) return
+/**
+ * Once, at app start (signed in): sync now, and again when the app comes back, goes online, or every few
+ * minutes. Resolves when the first sync has ended (it never throws).
+ */
+export function startSync(): Promise<void> {
+  if (started || !getAccount()) return Promise.resolve()
   started = true
-  setStatus({ host: hostOf(readConfig()), lastAt: readLast() })
-  void syncNow()
+  forgetOldConfig()
+  const e = engineFor(getDb())
+  void e.tooLargeCount().then(
+    (n) => {
+      if (status.note === undefined) setStatus({ note: tooLargeNote(n) })
+    },
+    () => {},
+  )
+  void e.state.meta.get('lastAt').then(
+    (row) => {
+      if (typeof row?.value === 'number' && status.lastAt === undefined) setStatus({ lastAt: row.value })
+    },
+    () => {},
+  )
+  const first = syncNow()
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void syncNow()
   })
@@ -139,6 +182,7 @@ export function startSync(): void {
   setInterval(() => {
     if (document.visibilityState === 'visible') void syncNow()
   }, EVERY_MS)
+  return first
 }
 
 function subscribe(listener: () => void): () => void {
@@ -146,17 +190,22 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+export function getSyncStatus(): SyncStatus {
+  return status
+}
+
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(subscribe, () => status)
 }
 
-/** Tests: the fetch the Turso client uses, and a fresh module state. */
+/** Tests: the fetch the account remote uses, and a fresh module state. */
 export function resetSyncForTest(f: typeof fetch): void {
   fetchFn = f
   engine?.disable()
   engine = undefined
+  ready = undefined
+  readyFor = undefined
+  running = 0
   clearTimeout(timer)
-  localStorage.removeItem(CONFIG_KEY)
-  localStorage.removeItem(LAST_KEY)
   status = { syncing: false }
 }

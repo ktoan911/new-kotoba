@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures'
 import { loadSampleN5, studyCard } from './helpers'
 
 const WIDTH = 360
@@ -79,4 +79,15 @@ test('360×740: không route nào tràn ngang khi có dữ liệu mẫu', async 
   await expect(studyCard(page)).toHaveAccessibleName('Thẻ: mặt sau')
   await expect(page.getByRole('group', { name: 'Chấm điểm' })).toBeVisible()
   await expectNoHorizontalOverflow(page, '/ (mặt sau thẻ)')
+
+  // Chưa thuộc on that card puts it in Từ cần ôn on Thống kê, with its reason and a star.
+  await page.keyboard.press('ArrowLeft')
+  await page.goto('/#/stats')
+  const weak = page.getByRole('list', { name: 'Từ cần ôn' })
+  await expect(weak.getByRole('listitem')).toHaveCount(1)
+  await expect(weak).toContainText('Chưa thuộc 1/1 lượt · 1 ngày')
+  const star = weak.getByRole('button', { name: /^Gắn sao / })
+  await star.scrollIntoViewIfNeeded()
+  await expect(star).toBeInViewport({ ratio: 1 })
+  await expectNoHorizontalOverflow(page, '/stats (Từ cần ôn)')
 })

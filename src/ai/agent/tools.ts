@@ -1,0 +1,677 @@
+import type { KotobaDB } from '../../db/db'
+import { exportBackup, backupFileName, wipeAll } from '../../db/backup'
+import { createDeck, deleteDeck, listDecksWithCounts, mergeDecks, updateDeck } from '../../db/decks'
+import { applyImport, importSampleN5, loadDeckNotes } from '../../db/importService'
+import { addNote, addTags, deleteNotes, moveNotes, removeTags, resetProgress, setSuspended, updateNote } from '../../db/notes'
+import { ICS_NAME, reminderIcs } from '../../db/reminder'
+import { getSettings, sanitizeSettings, saveSettings } from '../../db/settings'
+import { clearStars, setStarred, setStarredOnly } from '../../db/starred'
+import { loadStats } from '../../db/statsService'
+import { addExtraNew, grade, undo } from '../../db/study'
+import type { Deck, Note, Settings } from '../../db/types'
+import { exportDeck } from '../../features/deck/deckActions'
+import { deckPath, findDeckByPath, subtreeIds } from '../../lib/decks'
+import { downloadText } from '../../lib/download'
+import { planImport } from '../../lib/flashImport/plan'
+import { detectFaceSep, splitCards, type CardSep, type FaceSep } from '../../lib/flashImport/split'
+import { loadKanjiDict, lookupKanji } from '../../lib/kanji/dict'
+import { noteStatus, weakWords } from '../../lib/stats'
+import { getAccount, signOut } from '../../account/account'
+import { getSyncStatus, syncNow } from '../../sync/sync'
+import { clip } from '../tasks'
+import type { JsonSchema, ToolSpec } from '../types'
+
+/**
+ * The Trợ lý's tools (spec 2026-12-14 §5.8): everything the learner can do in the app, through the same
+ * functions the screens call. `danger` work (no undo) runs only after the learner presses Xác nhận.
+ * Secrets never go through the chat: linking sync, changing the AI key and restoring a file open Cài đặt.
+ */
+
+export type ToolKind = 'read' | 'write' | 'danger'
+export type Args = Record<string, unknown>
+
+export interface ToolResult {
+  /** what the model is told (kept small) */
+  data: unknown
+  /** a line the chat shows for a change, e.g. "Thêm 2 thẻ vào N5" */
+  done?: string
+  /** a screen to open once the reply is shown */
+  navigate?: string
+}
+
+export interface ToolDef {
+  spec: ToolSpec
+  kind(args: Args): ToolKind
+  /** for danger work: what the confirmation card says */
+  confirm?(args: Args, d: KotobaDB): Promise<string>
+  run(args: Args, d: KotobaDB): Promise<ToolResult>
+}
+
+/** A wrong argument: its message goes back to the model as `{error}` so it can fix the call. */
+export class ToolInputError extends Error {}
+
+const fail = (message: string): never => {
+  throw new ToolInputError(message)
+}
+
+// ---- argument helpers ----
+
+const S: JsonSchema = { type: 'string' }
+const I: JsonSchema = { type: 'integer' }
+const IDS: JsonSchema = { type: 'array', items: { type: 'string' }, description: 'card ids from search_cards' }
+
+function tool(name: string, description: string, properties: Record<string, JsonSchema>, required: string[] = []): ToolSpec {
+  return { type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } }
+}
+
+function str(args: Args, key: string, opts: { required?: boolean; max?: number } = {}): string | undefined {
+  const v = args[key]
+  if (v === undefined || v === null || v === '') return opts.required ? fail(`Thiếu ${key}.`) : undefined
+  if (typeof v !== 'string') return fail(`${key} phải là chuỗi.`)
+  const t = v.trim()
+  if (opts.max !== undefined && [...t].length > opts.max) fail(`${key} dài quá ${opts.max} ký tự.`)
+  return t
+}
+
+function int(args: Args, key: string, min: number, max: number): number | undefined {
+  const v = args[key]
+  if (v === undefined || v === null) return undefined
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) return fail(`${key} phải là số nguyên từ ${min} đến ${max}.`)
+  return v
+}
+
+function strings(args: Args, key: string, opts: { required?: boolean; max?: number } = {}): string[] {
+  const v = args[key]
+  if (v === undefined || v === null) return opts.required ? fail(`Thiếu ${key}.`) : []
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) return fail(`${key} phải là mảng chuỗi.`)
+  if (opts.required && v.length === 0) fail(`${key} đang rỗng.`)
+  if (opts.max !== undefined && v.length > opts.max) fail(`${key} tối đa ${opts.max} phần tử.`)
+  return [...new Set(v.map((x) => x.trim()).filter(Boolean))]
+}
+
+function oneOf<T extends string>(args: Args, key: string, values: readonly T[]): T {
+  const v = args[key]
+  return typeof v === 'string' && (values as readonly string[]).includes(v) ? (v as T) : fail(`${key} phải là một trong: ${values.join(', ')}.`)
+}
+
+const face = (s: string) => clip(s, 80).text
+
+/** The notes behind `ids`, all of which must exist. */
+async function notesOf(d: KotobaDB, ids: string[]): Promise<Note[]> {
+  const found = await d.notes.bulkGet(ids)
+  const missing = ids.filter((_, i) => !found[i])
+  if (missing.length > 0) fail(`Không có thẻ với id: ${missing.join(', ')}. Hãy dùng search_cards để lấy id.`)
+  return found as Note[]
+}
+
+async function deckById(d: KotobaDB, id: string): Promise<Deck> {
+  return (await d.decks.get(id)) ?? fail(`Không có tập với id ${id}. Hãy dùng get_overview để lấy id.`)
+}
+
+/** The deck named by `deckId` or `deckName` (a name or a path "N3 › Bài 5"); `create` makes a missing name. */
+async function deckRef(d: KotobaDB, args: Args, create: boolean): Promise<{ deck: Deck; created: boolean }> {
+  const id = str(args, 'deckId')
+  if (id) return { deck: await deckById(d, id), created: false }
+  const name = str(args, 'deckName', { max: 200 }) ?? fail('Cần deckId hoặc deckName.')
+  const decks = await d.decks.toArray()
+  const found = findDeckByPath(decks, name)
+  if (found) return { deck: found, created: false }
+  if (!create) return fail(`Không có tập "${name}".`)
+  const parts = name.split('›').map((p) => p.trim()).filter(Boolean)
+  let parentId: string | undefined
+  let deck: Deck | undefined
+  for (let i = 0; i < parts.length; i++) {
+    const existing = findDeckByPath(await d.decks.toArray(), parts.slice(0, i + 1).join(' › '))
+    deck = existing ?? (await createDeck(d, { name: parts[i], parentId }))
+    parentId = deck.id
+  }
+  return { deck: deck!, created: true }
+}
+
+const pathOf = async (d: KotobaDB, id: string) => deckPath(await d.decks.toArray(), id)
+/** The first fronts of `notes` for a ✓ line or a confirmation card, each cut to 30 characters. */
+const words = (notes: Note[], n = 3) =>
+  notes
+    .slice(0, n)
+    .map((x) => clip(x.front.split('\n')[0], 30).text)
+    .join(', ') + (notes.length > n ? '…' : '')
+
+// ---- the tools ----
+
+const getOverview: ToolDef = {
+  spec: tool('get_overview', 'Decks (id, path, cards, due, starred), today’s reviews/goal/streak, main settings.', {}),
+  kind: () => 'read',
+  async run(_args, d) {
+    const [decks, stats, settings] = await Promise.all([listDecksWithCounts(d), loadStats(d), getSettings(d)])
+    return {
+      data: {
+        decks: decks.map((x) => ({
+          id: x.id,
+          path: x.path,
+          cards: x.noteCount,
+          due: x.dueCount,
+          starred: x.starredCount,
+          ...(x.archived ? { archived: true } : {}),
+          ...(x.starredOnlyUntil && x.starredOnlyUntil > Date.now() ? { starredOnly: true } : {}),
+        })),
+        today: { reviews: stats.reviewsToday, goal: stats.minDailyGoal, streak: stats.streak.current, longestStreak: stats.streak.longest },
+        settings: {
+          newPerDay: settings.newPerDay,
+          maxReviewsPerDay: settings.maxReviewsPerDay,
+          dayStartsAt: settings.dayStartsAt,
+          theme: settings.theme,
+          selectedDeckIds: settings.selectedDeckIds,
+        },
+      },
+    }
+  },
+}
+
+const FILTERS = ['all', 'starred', 'weak', 'suspended', 'new'] as const
+
+const searchCards: ToolDef = {
+  spec: tool(
+    'search_cards',
+    'Find cards by text on either face (query), in a deck and its subdecks (deckId), and/or by filter. Returns ids (max limit, default 20).',
+    {
+      query: S,
+      deckId: S,
+      filter: { type: 'string', enum: [...FILTERS], description: 'weak = often answered "not known" lately' },
+      limit: I,
+    },
+  ),
+  kind: () => 'read',
+  async run(args, d) {
+    const query = str(args, 'query')?.normalize('NFC').toLowerCase()
+    const deckId = str(args, 'deckId')
+    const filter = args.filter === undefined ? 'all' : oneOf(args, 'filter', FILTERS)
+    const limit = int(args, 'limit', 1, 50) ?? 20
+    const [notes, cards, decks, logs, settings] = await Promise.all([
+      d.notes.toArray(),
+      d.cards.toArray(),
+      d.decks.toArray(),
+      filter === 'weak' ? d.reviewLogs.toArray() : Promise.resolve([]),
+      getSettings(d),
+    ])
+    let inDecks: Set<string> | undefined
+    if (deckId) {
+      await deckById(d, deckId)
+      inDecks = subtreeIds(decks, [deckId], { includeArchived: true })
+    }
+    const byNote = new Map<string, typeof cards>()
+    for (const c of cards) byNote.set(c.noteId, [...(byNote.get(c.noteId) ?? []), c])
+    const weak = filter === 'weak' ? new Map(weakWords({ logs, cards, notes, decks, now: Date.now(), dayStartsAt: settings.dayStartsAt }, 200).map((w) => [w.note.id, w])) : undefined
+    const hits = notes.filter((n) => {
+      if (inDecks && !inDecks.has(n.deckId)) return false
+      if (query && !`${n.front}\n${n.back}`.normalize('NFC').toLowerCase().includes(query)) return false
+      const status = noteStatus(byNote.get(n.id) ?? [])
+      if (filter === 'starred') return n.starredAt !== undefined
+      if (filter === 'suspended') return status === 'suspended'
+      if (filter === 'new') return status === 'new'
+      if (filter === 'weak') return weak!.has(n.id)
+      return true
+    })
+    return {
+      data: {
+        total: hits.length,
+        cards: hits.slice(0, limit).map((n) => ({
+          id: n.id,
+          deck: deckPath(decks, n.deckId),
+          front: face(n.front),
+          back: face(n.back),
+          status: noteStatus(byNote.get(n.id) ?? []),
+          ...(n.starredAt !== undefined ? { starred: true } : {}),
+          ...(n.tags.length ? { tags: n.tags } : {}),
+          ...(weak?.has(n.id) ? { againLast30Days: `${weak.get(n.id)!.again}/${weak.get(n.id)!.total}` } : {}),
+        })),
+      },
+    }
+  },
+}
+
+const getStats: ToolDef = {
+  spec: tool('get_stats', 'Streak, 30-day retention, today, 7-day forecast, status counts, top 10 weak words.', {}),
+  kind: () => 'read',
+  async run(_args, d) {
+    const s = await loadStats(d)
+    return {
+      data: {
+        streak: s.streak,
+        reviewsToday: s.reviewsToday,
+        dailyGoal: s.minDailyGoal,
+        retention30Days: s.retention,
+        desiredRetention: s.desiredRetention,
+        totalCards: s.totalNotes,
+        dueNext7Days: s.forecast30.slice(0, 7),
+        statuses: s.distribution,
+        weakWords: s.weakWords.slice(0, 10).map((w) => ({ id: w.note.id, front: face(w.note.front), back: face(w.note.back), again: w.again, total: w.total, days: w.againDays })),
+      },
+    }
+  },
+}
+
+const lookupKanjiTool: ToolDef = {
+  spec: tool('lookup_kanji', 'Kanji dictionary for each kanji in text: Sino-Vietnamese reading, on, kun, meanings, strokes.', { text: S }, ['text']),
+  kind: () => 'read',
+  async run(args) {
+    const text = str(args, 'text', { required: true, max: 200 })!
+    const dict = await loadKanjiDict()
+    return { data: lookupKanji(text, dict).map(({ char, entry }) => (entry ? { char, hanViet: entry.hanViet, on: entry.on, kun: entry.kun, meanings: entry.meanings, strokes: entry.strokes } : { char, found: false })) }
+  },
+}
+
+const CARD_SCHEMA: JsonSchema = {
+  type: 'array',
+  description: 'front = the Japanese word only ("猫"), back = reading · Vietnamese meaning ("ねこ · con mèo").',
+  items: {
+    type: 'object',
+    properties: { front: S, back: S, tags: { type: 'array', items: S } },
+    required: ['front', 'back'],
+  },
+}
+
+const addCards: ToolDef = {
+  spec: tool(
+    'add_cards',
+    'Add cards (max 100) to deckId, or to deckName (name or path "N3 › Bài 5"; created if missing).',
+    { deckId: S, deckName: S, cards: CARD_SCHEMA },
+    ['cards'],
+  ),
+  kind: () => 'write',
+  async run(args, d) {
+    const raw = args.cards
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 100) fail('cards phải có 1–100 thẻ.')
+    const cards = (raw as unknown[]).map((c, i) => {
+      const o = (c ?? {}) as Args
+      const front = str(o, 'front', { max: 2000 }) ?? fail(`Thẻ ${i + 1} thiếu front.`)
+      const back = str(o, 'back', { max: 2000 }) ?? fail(`Thẻ ${i + 1} thiếu back.`)
+      return { front, back, tags: strings(o, 'tags', { max: 20 }) }
+    })
+    return d.transaction('rw', [d.decks, d.notes, d.cards, d.meta], async () => {
+      const { deck, created } = await deckRef(d, args, true)
+      const added: Note[] = []
+      for (const c of cards) added.push(await addNote(d, deck.id, c))
+      const path = await pathOf(d, deck.id)
+      return {
+        data: { deckId: deck.id, deck: path, createdDeck: created, added: added.map((n) => ({ id: n.id, front: face(n.front) })) },
+        done: `${created ? `Tạo tập ${path} · ` : ''}Thêm ${added.length} thẻ vào ${path}: ${words(added)}`,
+      }
+    })
+  },
+}
+
+const editCards: ToolDef = {
+  spec: tool(
+    'edit_cards',
+    'Edit cards: id plus new front and/or back. Progress is kept.',
+    { edits: { type: 'array', items: { type: 'object', properties: { id: S, front: S, back: S }, required: ['id'] } } },
+    ['edits'],
+  ),
+  kind: () => 'write',
+  async run(args, d) {
+    const raw = args.edits
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 100) fail('edits phải có 1–100 mục.')
+    const edits = (raw as unknown[]).map((e) => {
+      const o = (e ?? {}) as Args
+      const patch: { front?: string; back?: string } = {}
+      const front = str(o, 'front', { max: 2000 })
+      const back = str(o, 'back', { max: 2000 })
+      if (front) patch.front = front
+      if (back) patch.back = back
+      if (!front && !back) fail('Mỗi mục cần front hoặc back.')
+      return { id: str(o, 'id', { required: true })!, patch }
+    })
+    const notes = await notesOf(d, edits.map((e) => e.id))
+    for (const e of edits) await updateNote(d, e.id, e.patch)
+    return { data: { edited: edits.length }, done: `Sửa ${edits.length} thẻ: ${words(notes)}` }
+  },
+}
+
+const CARD_ACTIONS = [
+  'star', 'unstar', 'suspend', 'unsuspend', 'move', 'add_tags', 'remove_tags', 'mark_known', 'mark_unknown', 'reset_progress', 'delete',
+] as const
+type CardAction = (typeof CARD_ACTIONS)[number]
+const CARD_DANGER: readonly CardAction[] = ['reset_progress', 'delete']
+
+const cardAction: ToolDef = {
+  spec: tool(
+    'card_action',
+    'Act on cards (ids): star/unstar, suspend/unsuspend, move (to deckId), add_tags/remove_tags (tags), mark_known/mark_unknown ' +
+      '(grade as in study), reset_progress, delete. The app asks the user to confirm reset_progress and delete.',
+    { action: { type: 'string', enum: [...CARD_ACTIONS] }, ids: IDS, deckId: S, tags: { type: 'array', items: S } },
+    ['action', 'ids'],
+  ),
+  kind: (args) => (CARD_DANGER.includes(args.action as CardAction) ? 'danger' : 'write'),
+  async confirm(args, d) {
+    const notes = await notesOf(d, strings(args, 'ids', { required: true, max: 500 }))
+    return args.action === 'delete'
+      ? `Xóa ${notes.length} thẻ (cả tiến độ học): ${words(notes, 5)}`
+      : `Học lại từ đầu ${notes.length} thẻ (xóa tiến độ): ${words(notes, 5)}`
+  },
+  async run(args, d) {
+    const action = oneOf(args, 'action', CARD_ACTIONS)
+    const ids = strings(args, 'ids', { required: true, max: 500 })
+    const notes = await notesOf(d, ids)
+    const list = words(notes)
+    switch (action) {
+      case 'star':
+      case 'unstar':
+        for (const id of ids) await setStarred(d, id, action === 'star')
+        return { data: { ok: true }, done: `${action === 'star' ? 'Gắn sao' : 'Bỏ sao'} ${ids.length} thẻ: ${list}` }
+      case 'suspend':
+      case 'unsuspend':
+        await setSuspended(d, ids, action === 'suspend')
+        return { data: { ok: true }, done: `${action === 'suspend' ? 'Tạm ẩn' : 'Bỏ tạm ẩn'} ${ids.length} thẻ: ${list}` }
+      case 'move': {
+        const deck = await deckById(d, str(args, 'deckId', { required: true })!)
+        await moveNotes(d, ids, deck.id)
+        return { data: { ok: true }, done: `Chuyển ${ids.length} thẻ sang ${await pathOf(d, deck.id)}: ${list}` }
+      }
+      case 'add_tags':
+      case 'remove_tags': {
+        const tags = strings(args, 'tags', { required: true, max: 20 })
+        await (action === 'add_tags' ? addTags : removeTags)(d, ids, tags)
+        return { data: { ok: true }, done: `${action === 'add_tags' ? 'Gắn nhãn' : 'Bỏ nhãn'} ${tags.join(', ')} cho ${ids.length} thẻ` }
+      }
+      case 'mark_known':
+      case 'mark_unknown': {
+        for (const id of ids) {
+          const card = await d.cards.where('noteId').equals(id).first()
+          if (card) await grade(d, card.id, action === 'mark_known' ? 3 : 1, { durationMs: 0 })
+        }
+        return { data: { ok: true }, done: `Chấm ${action === 'mark_known' ? 'Đã thuộc' : 'Chưa thuộc'} ${ids.length} thẻ: ${list}` }
+      }
+      case 'reset_progress':
+        await resetProgress(d, ids)
+        return { data: { ok: true }, done: `Học lại từ đầu ${ids.length} thẻ: ${list}` }
+      case 'delete':
+        await deleteNotes(d, ids)
+        return { data: { ok: true }, done: `Xóa ${ids.length} thẻ: ${list}` }
+    }
+  },
+}
+
+const DECK_ACTIONS = [
+  'create', 'rename', 'describe', 'set_parent', 'set_new_per_day', 'archive', 'unarchive', 'starred_only', 'starred_only_off',
+  'clear_stars', 'export_tsv', 'merge', 'delete',
+] as const
+
+const deckAction: ToolDef = {
+  spec: tool(
+    'deck_action',
+    'Deck (deckId): create (name, optional parentId), rename (name), describe (description), set_parent (parentId; none = root), ' +
+      'set_new_per_day (newPerDay; none = global), archive, unarchive, starred_only (study only starred words for days 1-30), starred_only_off, ' +
+      'clear_stars, export_tsv (download), merge (into targetDeckId), delete. The app asks to confirm merge and delete.',
+    {
+      action: { type: 'string', enum: [...DECK_ACTIONS] },
+      deckId: S,
+      name: S,
+      parentId: S,
+      description: S,
+      newPerDay: I,
+      days: I,
+      targetDeckId: S,
+    },
+    ['action'],
+  ),
+  kind: (args) => (args.action === 'merge' || args.action === 'delete' ? 'danger' : 'write'),
+  async confirm(args, d) {
+    const deck = await deckById(d, str(args, 'deckId', { required: true })!)
+    const all = await listDecksWithCounts(d)
+    const counted = all.find((x) => x.id === deck.id)
+    if (args.action === 'delete') return `Xóa tập "${counted?.path ?? deck.name}" và ${counted?.noteCount ?? 0} thẻ trong đó (cả tập con và tiến độ học)`
+    const target = await deckById(d, str(args, 'targetDeckId', { required: true })!)
+    return `Gộp tập "${counted?.path ?? deck.name}" (${counted?.noteCount ?? 0} thẻ) vào "${deckPath(all, target.id)}"`
+  },
+  async run(args, d) {
+    const action = oneOf(args, 'action', DECK_ACTIONS)
+    if (action === 'create') {
+      const name = str(args, 'name', { required: true, max: 100 })!
+      const parentId = str(args, 'parentId')
+      if (parentId) await deckById(d, parentId)
+      const deck = await createDeck(d, { name, parentId, description: str(args, 'description', { max: 500 }) })
+      const path = await pathOf(d, deck.id)
+      return { data: { deckId: deck.id, path }, done: `Tạo tập ${path}` }
+    }
+    const deck = await deckById(d, str(args, 'deckId', { required: true })!)
+    const path = await pathOf(d, deck.id)
+    switch (action) {
+      case 'rename': {
+        const name = str(args, 'name', { required: true, max: 100 })!
+        await updateDeck(d, deck.id, { name })
+        return { data: { ok: true }, done: `Đổi tên ${path} thành ${name}` }
+      }
+      case 'describe':
+        await updateDeck(d, deck.id, { description: str(args, 'description', { max: 500 }) })
+        return { data: { ok: true }, done: `Sửa mô tả của ${path}` }
+      case 'set_parent': {
+        const parentId = str(args, 'parentId')
+        if (parentId) await deckById(d, parentId)
+        await updateDeck(d, deck.id, { parentId })
+        return { data: { ok: true }, done: `Chuyển ${path} thành ${await pathOf(d, deck.id)}` }
+      }
+      case 'set_new_per_day': {
+        const n = int(args, 'newPerDay', 0, 200)
+        await updateDeck(d, deck.id, { newPerDay: n })
+        return { data: { ok: true }, done: n === undefined ? `${path}: từ mới mỗi ngày theo cài đặt chung` : `${path}: ${n} từ mới mỗi ngày` }
+      }
+      case 'archive':
+      case 'unarchive':
+        await updateDeck(d, deck.id, { archived: action === 'archive' })
+        return { data: { ok: true }, done: `${action === 'archive' ? 'Lưu trữ' : 'Bỏ lưu trữ'} ${path}` }
+      case 'starred_only': {
+        const days = int(args, 'days', 1, 30) ?? fail('Cần days từ 1 đến 30.')
+        await setStarredOnly(d, deck.id, days)
+        return { data: { ok: true }, done: `${path}: chỉ học từ gắn sao trong ${days} ngày` }
+      }
+      case 'starred_only_off':
+        await setStarredOnly(d, deck.id, null)
+        return { data: { ok: true }, done: `${path}: học lại mọi từ` }
+      case 'clear_stars':
+        await clearStars(d, deck.id)
+        return { data: { ok: true }, done: `Bỏ mọi sao trong ${path}` }
+      case 'export_tsv':
+        await exportDeck(d, deck.id)
+        return { data: { ok: true }, done: `Tải ${path}.tsv` }
+      case 'merge': {
+        const target = await deckById(d, str(args, 'targetDeckId', { required: true })!)
+        if (target.id === deck.id) fail('Không gộp một tập vào chính nó.')
+        await mergeDecks(d, deck.id, target.id)
+        return { data: { ok: true }, done: `Gộp ${path} vào ${await pathOf(d, target.id)}` }
+      }
+      case 'delete':
+        await deleteDeck(d, deck.id, { mode: 'delete' })
+        return { data: { ok: true }, done: `Xóa tập ${path}` }
+    }
+  },
+}
+
+const FACE_SEPS = ['auto', 'tab', 'comma', 'dash'] as const
+const CARD_SEPS = ['newline', 'semicolon'] as const
+
+const importText: ToolDef = {
+  spec: tool(
+    'import_text',
+    'Import pasted text like the Import screen: one card per line, faces split by tab, comma or " - " (faceSep, default auto); swap faces. ' +
+      'Duplicates skipped, same front updates the back. Into deckId or deckName (created if missing).',
+    {
+      text: S,
+      deckId: S,
+      deckName: S,
+      faceSep: { type: 'string', enum: [...FACE_SEPS] },
+      cardSep: { type: 'string', enum: [...CARD_SEPS] },
+      swap: { type: 'boolean' },
+    },
+    ['text'],
+  ),
+  kind: () => 'write',
+  async run(args, d) {
+    const text = str(args, 'text', { required: true, max: 200_000 })!
+    const faceArg = args.faceSep === undefined ? 'auto' : oneOf(args, 'faceSep', FACE_SEPS)
+    const faceSep: FaceSep = faceArg === 'auto' ? detectFaceSep(text) : faceArg
+    const cardSep: CardSep = args.cardSep === undefined ? 'newline' : oneOf(args, 'cardSep', CARD_SEPS)
+    const rows = splitCards(text, { face: faceSep, card: cardSep, swap: args.swap === true })
+    if (rows.length === 0) fail('Không tách được thẻ nào từ văn bản.')
+    return d.transaction('rw', [d.decks, d.notes, d.cards, d.meta], async () => {
+      const { deck, created } = await deckRef(d, args, true)
+      const plan = planImport(rows, await loadDeckNotes(d, deck.id), deck.id)
+      const { added, updated } = await applyImport(d, deck.id, plan)
+      const count = (s: string) => plan.filter((r) => r.status === s).length
+      const path = await pathOf(d, deck.id)
+      return {
+        data: { deckId: deck.id, deck: path, added, updated, duplicate: count('duplicate'), missingFace: count('missing') },
+        done: `${created ? `Tạo tập ${path} · ` : ''}Nhập vào ${path}: ${added} mới, ${updated} cập nhật, ${count('duplicate')} trùng, ${count('missing')} thiếu mặt`,
+      }
+    })
+  },
+}
+
+/** Settings the Trợ lý may change; notifications need the learner's own tap (browser permission). */
+const SETTING_KEYS: (keyof Settings)[] = [
+  'newPerDay', 'maxReviewsPerDay', 'desiredRetention', 'learningSteps', 'relearningSteps', 'dayStartsAt', 'reminderTime',
+  'minDailyGoal', 'theme', 'maximumInterval', 'enableFuzz', 'speechRate', 'leechAutoSuspend', 'showBackFirst', 'selectedDeckIds',
+]
+
+const updateSettings: ToolDef = {
+  spec: tool(
+    'update_settings',
+    'Change settings; changes holds only keys to change: newPerDay, maxReviewsPerDay, desiredRetention (0.8-0.97), learningSteps, relearningSteps ' +
+      '(["1m","10m"]), dayStartsAt (hour), reminderTime ("HH:MM"), minDailyGoal, theme (auto|light|dark), maximumInterval, enableFuzz, speechRate (0.5-1.5), ' +
+      'leechAutoSuspend, showBackFirst, selectedDeckIds (decks studied today, [] = all).',
+    { changes: { type: 'object' } },
+    ['changes'],
+  ),
+  kind: () => 'write',
+  async run(args, d) {
+    const changes = args.changes
+    if (typeof changes !== 'object' || changes === null || Array.isArray(changes)) return fail('changes phải là object.')
+    const keys = Object.keys(changes)
+    const unknown = keys.filter((k) => !SETTING_KEYS.includes(k as keyof Settings))
+    if (unknown.length) fail(`Không đổi được: ${unknown.join(', ')}.`)
+    const ok = sanitizeSettings(changes)
+    const bad = keys.filter((k) => !(k in ok))
+    if (bad.length) fail(`Giá trị không hợp lệ: ${bad.join(', ')}.`)
+    if (ok.selectedDeckIds) for (const id of ok.selectedDeckIds) await deckById(d, id)
+    await saveSettings(d, ok)
+    return { data: { changed: ok }, done: `Đổi cài đặt: ${keys.join(', ')}` }
+  },
+}
+
+const STUDY_ACTIONS = ['more_new', 'undo_last_grade', 'add_sample_n5'] as const
+
+const studyAction: ToolDef = {
+  spec: tool('study_action', 'more_new: 10 more new words today; undo_last_grade; add_sample_n5: add the 15-card N5 sample.', {
+    action: { type: 'string', enum: [...STUDY_ACTIONS] },
+  }, ['action']),
+  kind: () => 'write',
+  async run(args, d) {
+    const action = oneOf(args, 'action', STUDY_ACTIONS)
+    if (action === 'more_new') {
+      await addExtraNew(d, 10)
+      return { data: { ok: true }, done: 'Thêm 10 từ mới cho hôm nay' }
+    }
+    if (action === 'undo_last_grade') {
+      const ok = await undo(d)
+      return { data: { undone: ok }, done: ok ? 'Hoàn tác lượt chấm vừa rồi' : undefined }
+    }
+    const deckId = await importSampleN5(d)
+    return { data: { deckId }, done: 'Thêm bộ mẫu N5' }
+  },
+}
+
+const DATA_ACTIONS = ['download_backup', 'download_reminder', 'sync_now', 'sign_out', 'wipe_all'] as const
+
+const dataAction: ToolDef = {
+  spec: tool(
+    'data_action',
+    'download_backup, download_reminder (.ics), sync_now (with the account), sign_out (of the account on this device), wipe_all (erase all data). The app asks to confirm sign_out and wipe_all.',
+    { action: { type: 'string', enum: [...DATA_ACTIONS] } },
+    ['action'],
+  ),
+  kind: (args) => (args.action === 'sign_out' || args.action === 'wipe_all' ? 'danger' : 'write'),
+  async confirm(args) {
+    return args.action === 'wipe_all'
+      ? 'Xóa toàn bộ dữ liệu trên máy này: mọi tập, thẻ, tiến độ và cài đặt của tài khoản này (không hoàn tác được; các máy khác của tài khoản cũng bị xóa khi đồng bộ)'
+      : 'Đăng xuất khỏi tài khoản trên máy này'
+  },
+  async run(args, d) {
+    const action = oneOf(args, 'action', DATA_ACTIONS)
+    switch (action) {
+      case 'download_backup': {
+        const file = await exportBackup(d)
+        downloadText(backupFileName(file.exportedAt), JSON.stringify(file), 'application/json')
+        return { data: { ok: true }, done: 'Tải file sao lưu' }
+      }
+      case 'download_reminder': {
+        const { reminderTime } = await getSettings(d)
+        downloadText(ICS_NAME, await reminderIcs(d, reminderTime), 'text/calendar;charset=utf-8')
+        return { data: { ok: true, time: reminderTime }, done: `Tải file nhắc học lúc ${reminderTime}` }
+      }
+      case 'sync_now': {
+        if (!getAccount()) return { data: { error: 'Máy này chưa đăng nhập.' } }
+        await syncNow()
+        const { error } = getSyncStatus()
+        return error ? { data: { error } } : { data: { ok: true }, done: 'Đồng bộ ngay' }
+      }
+      case 'sign_out':
+        // Starts the app again on the sign-in screen.
+        signOut()
+        return { data: { ok: true }, done: 'Đăng xuất' }
+      case 'wipe_all':
+        await wipeAll(d)
+        return { data: { ok: true }, done: 'Xóa toàn bộ dữ liệu' }
+    }
+  },
+}
+
+const SCREENS = [
+  'study', 'decks', 'deck', 'card', 'flashcards', 'import', 'stats', 'settings', 'practice_roleplay', 'practice_sentence', 'about',
+] as const
+
+const openScreen: ToolDef = {
+  spec: tool(
+    'open_screen',
+    'Open a screen: study, decks, deck (deckId), card (id, edit form), flashcards (free flip, optional deckId), import (optional deckId), stats, ' +
+      'settings (also: account and sync status, restore a backup file, enable notifications), practice_roleplay, practice_sentence (ids: up to 3 target cards), about.',
+    { screen: { type: 'string', enum: [...SCREENS] }, deckId: S, id: S, ids: IDS },
+    ['screen'],
+  ),
+  kind: () => 'read',
+  async run(args, d) {
+    const screen = oneOf(args, 'screen', SCREENS)
+    const deckId = str(args, 'deckId')
+    if (deckId) await deckById(d, deckId)
+    let path: string
+    switch (screen) {
+      case 'study': path = '/'; break
+      case 'decks': path = '/decks'; break
+      case 'deck': path = `/decks/${deckId ?? fail('Cần deckId.')}`; break
+      case 'card': {
+        const id = str(args, 'id', { required: true })!
+        await notesOf(d, [id])
+        path = `/notes/${id}`
+        break
+      }
+      case 'flashcards': path = deckId ? `/flashcards/${deckId}` : '/flashcards'; break
+      case 'import': path = deckId ? `/import?deck=${deckId}` : '/import'; break
+      case 'stats': path = '/stats'; break
+      case 'settings': path = '/settings'; break
+      case 'practice_roleplay': path = '/luyen'; break
+      case 'practice_sentence': {
+        const ids = strings(args, 'ids', { max: 3 })
+        if (ids.length) await notesOf(d, ids)
+        path = ids.length ? `/luyen?words=${ids.join(',')}` : '/luyen?words='
+        break
+      }
+      case 'about': path = '/about'; break
+    }
+    return { data: { opened: screen }, navigate: path }
+  },
+}
+
+export const TOOLS: readonly ToolDef[] = [
+  getOverview, searchCards, getStats, lookupKanjiTool, addCards, editCards, cardAction, deckAction, importText, updateSettings,
+  studyAction, dataAction, openScreen,
+]
+
+export const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.spec.function.name, t]))

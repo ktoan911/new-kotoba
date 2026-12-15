@@ -1,5 +1,6 @@
 import { dayKey, dayStart, nextDayStart } from './srs/day'
-import type { Card, Note, ReviewLog } from '../db/types'
+import { subtreeIds } from './decks'
+import type { Card, Deck, Note, ReviewLog } from '../db/types'
 
 /** Pure statistics. All time comes from `now`/`dayStartsAt`; every function is linear in its input. */
 
@@ -184,4 +185,82 @@ export function studyTimeToday(logs: ReviewLog[], now: number, dayStartsAt: numb
   let sum = 0
   for (const l of logs) if (l.reviewedAt >= from && l.reviewedAt < to) sum += l.durationMs
   return sum
+}
+
+/** SRS answers in the current study day, up to `now` (the daily goal counts these). */
+export function reviewsToday(logs: ReviewLog[], now: number, dayStartsAt: number): number {
+  const from = dayStart(now, dayStartsAt)
+  let n = 0
+  for (const l of logs) if (l.mode === 'srs' && l.reviewedAt >= from && l.reviewedAt <= now) n++
+  return n
+}
+
+/** Study days, today included, that "Từ cần ôn" looks back over. */
+export const WEAK_WORDS_DAYS = 30
+
+export interface WeakWord {
+  note: Note
+  cardId: string
+  /** "Chưa thuộc" (Again) answers in the window */
+  again: number
+  /** all SRS answers in the window */
+  total: number
+  /** distinct study days with at least one Again */
+  againDays: number
+}
+
+/**
+ * "Từ cần ôn" (spec 2026-12-14 §5.1): words answered Chưa thuộc in the last `WEAK_WORDS_DAYS` study days,
+ * forgotten on more days first, then more Again answers, more lapses, lower stability, card id. Only active
+ * cards (not suspended, not back to New) of notes in decks that are not archived; one row per note.
+ */
+export function weakWords(
+  input: { logs: ReviewLog[]; cards: Card[]; notes: Note[]; decks: Deck[]; now: number; dayStartsAt: number },
+  limit = 20,
+): WeakWord[] {
+  const { logs, now, dayStartsAt } = input
+  const start = new Date(dayStart(now, dayStartsAt))
+  start.setDate(start.getDate() - (WEAK_WORDS_DAYS - 1))
+  const from = start.getTime()
+
+  const perCard = new Map<string, { again: number; total: number; days: Set<number> }>()
+  for (const l of logs) {
+    if (l.mode !== 'srs' || l.reviewedAt < from || l.reviewedAt > now) continue
+    let row = perCard.get(l.cardId)
+    if (!row) perCard.set(l.cardId, (row = { again: 0, total: 0, days: new Set() }))
+    row.total++
+    if (l.rating === 1) {
+      row.again++
+      row.days.add(studyDay(l.reviewedAt, dayStartsAt))
+    }
+  }
+
+  const activeDecks = subtreeIds(input.decks, input.decks.map((d) => d.id))
+  const notes = new Map(input.notes.map((n) => [n.id, n]))
+  const ranked: { word: WeakWord; card: Card }[] = []
+  for (const card of input.cards) {
+    const row = perCard.get(card.id)
+    if (!row || row.again === 0 || card.suspended || card.fsrs.state === 0) continue
+    const note = notes.get(card.noteId)
+    if (!note || !activeDecks.has(note.deckId)) continue
+    ranked.push({ word: { note, cardId: card.id, again: row.again, total: row.total, againDays: row.days.size }, card })
+  }
+  ranked.sort(
+    (a, b) =>
+      b.word.againDays - a.word.againDays ||
+      b.word.again - a.word.again ||
+      b.card.fsrs.lapses - a.card.fsrs.lapses ||
+      a.card.fsrs.stability - b.card.fsrs.stability ||
+      (a.card.id < b.card.id ? -1 : a.card.id > b.card.id ? 1 : 0),
+  )
+
+  const out: WeakWord[] = []
+  const seen = new Set<string>()
+  for (const { word } of ranked) {
+    if (out.length >= limit) break
+    if (seen.has(word.note.id)) continue
+    seen.add(word.note.id)
+    out.push(word)
+  }
+  return out
 }

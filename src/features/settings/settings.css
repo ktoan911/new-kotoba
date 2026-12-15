@@ -185,7 +185,3 @@
   gap: var(--space-4);
 }
 
-.sync-host {
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}

@@ -7,10 +7,13 @@ import {
   heatmap,
   newPerWeek,
   retention,
+  reviewsToday,
   statusDistribution,
   studyTimeToday,
   topLapses,
+  weakWords,
   type NoteStatus,
+  type WeakWord,
 } from '../lib/stats'
 
 export interface StatsData {
@@ -24,6 +27,10 @@ export interface StatsData {
   distribution: Record<NoteStatus, number>
   newPerWeek: number[]
   topLapses: { note: Note; lapses: number }[]
+  /** "Từ cần ôn": up to 20 words answered Chưa thuộc in the last 30 study days */
+  weakWords: WeakWord[]
+  /** SRS answers so far in the current study day */
+  reviewsToday: number
   desiredRetention: number
   minDailyGoal: number
 }
@@ -33,11 +40,12 @@ export interface StatsData {
  * first `await`, so this is safe inside a live query (see README "Truy vấn sống").
  */
 export async function loadStats(d: KotobaDB, now = Date.now()): Promise<StatsData> {
-  const [settings, notes, cards, logs] = await Promise.all([
+  const [settings, notes, cards, logs, decks] = await Promise.all([
     getSettings(d),
     d.notes.toArray(),
     d.cards.toArray(),
     d.reviewLogs.toArray() as Promise<ReviewLog[]>,
+    d.decks.toArray(),
   ])
   const cardsByNote = new Map<string, Card[]>()
   for (const c of cards) {
@@ -57,6 +65,8 @@ export async function loadStats(d: KotobaDB, now = Date.now()): Promise<StatsDat
     distribution,
     newPerWeek: newPerWeek(logs, now),
     topLapses: topLapses(notes, cardsByNote),
+    weakWords: weakWords({ logs, cards, notes, decks, now, dayStartsAt: settings.dayStartsAt }),
+    reviewsToday: reviewsToday(logs, now, settings.dayStartsAt),
     desiredRetention: settings.desiredRetention,
     minDailyGoal: settings.minDailyGoal,
   }

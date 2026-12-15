@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { loadSampleN5 } from './helpers'
 
 test('Kho từ → Thêm thẻ mở trang Sửa thẻ ở dòng trống; sửa một thẻ, gõ liền hai thẻ bằng Enter, xóa rồi hoàn tác', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { loadSampleN5, newCount, studyCard } from './helpers'
 
 test('sau lần tải đầu, tắt mạng rồi tải lại vẫn thấy thẻ và chấm được', async ({ page, context }) => {

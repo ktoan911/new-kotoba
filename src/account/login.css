@@ -1,0 +1,133 @@
+/* Đăng nhập (LoginScreen.tsx): one card in the middle of the page. Only tokens.css values. */
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-4) max(var(--space-5), env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 400px) {
+  .login-card {
+    padding: var(--space-5) var(--space-4);
+  }
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.login-logo {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: var(--space-2);
+  border-radius: 1.25rem;
+  background: var(--gradient-brand);
+  box-shadow: var(--shadow-primary);
+  color: var(--color-on-brand);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.login-title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+}
+
+.login-sub {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.login-form {
+  gap: var(--space-4);
+}
+
+/* The show/hide button sits inside the field, on its right edge, as tall as the field. */
+.password-field {
+  position: relative;
+}
+
+.password-field > .input {
+  padding-right: 4.5rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  min-width: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.login-submit {
+  width: 100%;
+}
+
+.login-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-info-bg);
+}
+
+.login-ask-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.login-ask-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.login-ask-actions {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.login-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  text-align: center;
+}

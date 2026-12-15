@@ -136,6 +136,80 @@
   margin-left: auto;
 }
 
+/* Từ cần ôn: the row is a link (word, meaning, reason) with the ☆ beside it. */
+.weak-sub {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.weak-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.weak-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 0;
+}
+
+.weak-reason {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.weak-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.weak-actions:empty {
+  display: none;
+}
+
+.lapse-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  list-style: none;
+  cursor: pointer;
+}
+
+.lapse-summary::-webkit-details-marker {
+  display: none;
+}
+
+.lapse-summary .section-title {
+  margin: 0;
+}
+
+.lapse-chevron {
+  display: inline-flex;
+  color: var(--color-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.lapse-details[open] .lapse-chevron {
+  transform: rotate(90deg);
+}
+
+.lapse-details[open] > .lapse-summary {
+  margin-bottom: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lapse-chevron {
+    transition: none;
+  }
+}
+
 @media (min-width: 768px) {
   .stat-value {
     font-size: var(--fs-2xl);

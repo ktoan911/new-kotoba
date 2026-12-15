@@ -1,3 +1,4 @@
+import { clearAccount, setAccount } from '../account/account'
 import { describe, expect, it } from 'vitest'
 import {
   backupFileName,
@@ -114,6 +115,14 @@ describe('backup round trip', () => {
     await seed(d)
     await wipeAll(d)
     expect(undoDepth()).toBe(0)
+  })
+
+  it('a backup never carries the account’s token (the AI credential)', async () => {
+    const d = fresh()
+    await seed(d)
+    setAccount({ token: 'secret'.repeat(4), legacy: false })
+    expect(JSON.stringify(await exportBackup(d, NOW))).not.toContain('secret'.repeat(4))
+    clearAccount()
   })
 
   it('a write failing midway rolls back and keeps the old data', async () => {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useAiReady } from '../../ai/config'
 import Icon, { type IconName } from '../../ui/icons'
 
 interface NavItem {
@@ -11,11 +12,14 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Học', icon: 'study', match: ['/'] },
+  { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen'] },
   { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes'] },
   { to: '/stats', label: 'Thống kê', icon: 'stats', match: ['/stats'] },
   { to: '/settings', label: 'Cài đặt', icon: 'settings', match: ['/settings', '/import', '/about'] },
 ]
+
+/** The fifth tab, only once an AI key is set up on this device (spec 2026-12-14 §5.8). */
+const ASSISTANT: NavItem = { to: '/tro-ly', label: 'Trợ lý', icon: 'assistant', match: ['/tro-ly'] }
 
 function isActive(item: NavItem, pathname: string): boolean {
   return item.match.some((p) => (p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(`${p}/`)))
@@ -26,11 +30,13 @@ function badgeText(n: number): string {
 }
 
 /**
- * Four-tab navigation (spec §5.6): a bottom tab bar on phones, a top bar with the Kotoba logo from 768 px.
+ * Four-tab navigation (five with the Trợ lý) (spec §5.6): a bottom tab bar on phones, a top bar with the Kotoba logo from 768 px.
  * Also owns the tab title.
  */
 export default function NavBar({ dueCount }: { dueCount: number }) {
   const { pathname } = useLocation()
+  const aiReady = useAiReady()
+  const items = aiReady ? [...ITEMS.slice(0, 3), ASSISTANT, ITEMS[3]] : ITEMS
 
   useEffect(() => {
     document.title = dueCount > 0 ? `(${dueCount}) Kotoba` : 'Kotoba'
@@ -46,7 +52,7 @@ export default function NavBar({ dueCount }: { dueCount: number }) {
           <span className="nav-wordmark">Kotoba</span>
         </span>
         <ul className="nav-list">
-          {ITEMS.map((item) => {
+          {items.map((item) => {
             const active = isActive(item, pathname)
             const showBadge = item.to === '/' && dueCount > 0
             return (

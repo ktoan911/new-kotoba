@@ -7,10 +7,10 @@
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
 - **Tra Hán tự** offline: bôi đen chữ có kanji trên thẻ rồi bấm "Tra Hán tự" (hoặc nút 漢 để tra mọi kanji ở mặt đang hiện): âm **Hán Việt**, On, Kun, nghĩa tiếng Anh, số nét.
 - **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
-- Thống kê cơ bản, sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
+- **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
-Không AI, không máy chủ, không tài khoản, không API key: mọi dữ liệu nằm trong trình duyệt của bạn. Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
+Không máy chủ, không tài khoản: mọi dữ liệu nằm trong trình duyệt của bạn. Trợ lý AI là tùy chọn, dùng khóa Groq của chính bạn (xem "Trợ lý AI (Groq)"). Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
 
 
 ## Phím tắt
@@ -168,25 +168,79 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Cũng trong hộp đó: **Lật thẻ gắn sao** (lật tự do các từ gắn sao, không đổi lịch), **Bỏ sao tất cả**. Ở Lật thẻ, nút ☆ cạnh nút Trộn chỉ hiện thẻ gắn sao. Bảng từ có bộ lọc Trạng thái → **Gắn sao**.
 - Sao và chế độ này nằm trong file sao lưu và được đồng bộ (Turso) như mọi thay đổi khác.
 
-## Đồng bộ giữa các máy (Turso)
+## Từ cần ôn (Thống kê)
 
-Để máy tính và điện thoại có cùng tập, thẻ và tiến độ học. Mỗi người dùng tạo **một cơ sở dữ liệu Turso của riêng mình** (gói miễn phí là đủ), rồi dán URL và token vào app trên từng máy. App là trang tĩnh nên không thể giấu một token chung trong mã; vì vậy không có token nào nằm trong mã nguồn hay bản build.
+- Tính ngay trên máy, không cần mạng hay AI. Lấy các lượt chấm ở **Học hôm nay** trong 30 ngày học gần đây (tính cả hôm nay, theo "Giờ sang ngày mới"); từ nào có ít nhất một lần **Chưa thuộc** thì vào danh sách.
+- Thứ tự: bị Chưa thuộc ở **nhiều ngày khác nhau** trước (bấm sai ba lần trong một ngày nhẹ hơn quên ở hai ngày), rồi nhiều lượt Chưa thuộc hơn, rồi số lần quên (FSRS) cao hơn, rồi độ nhớ thấp hơn. Mỗi dòng ghi "Chưa thuộc 2/3 lượt · 2 ngày".
+- Bỏ thẻ tạm ẩn, thẻ đã "Học lại từ đầu" về Mới, tập đã lưu trữ (và tập con của nó). Thẻ đang hoãn vẫn hiện. Hoàn tác một lượt chấm thì dòng tự cập nhật.
+- Hiện 5 từ, **Xem thêm** tới 20. Bấm từ để mở thẻ; bấm ☆ để gắn sao, rồi dùng "Chỉ học từ gắn sao" của tập để ôn riêng các từ đó.
+- Danh sách cũ "20 từ hay quên nhất" (theo tổng số lần quên từ trước tới nay) nằm trong mục thu gọn **Số lần quên tích lũy**.
+- Đây là lát 1 của trợ lý học; thiết kế đầy đủ (tab Trợ lý chat, luyện giao tiếp bằng chữ) ở `docs/superpowers/specs/2026-12-14-kotoba-ai-assistant-design.md`.
 
-1. Tạo tài khoản ở turso.tech, cài Turso CLI (`curl -sSfL https://get.tur.so/install.sh | bash`), rồi `turso auth login`.
-2. `turso db create kotoba`
-3. `turso db show kotoba --url` → URL dạng `libsql://kotoba-<tên>.<vùng>.turso.io`
-4. `turso db tokens create kotoba` → token (chuỗi dài). Giữ kín: ai có token là đọc/sửa được dữ liệu.
-5. Trên **từng máy**: Cài đặt → Đồng bộ giữa các máy → dán URL và token → **Kết nối và đồng bộ**.
+## Trợ lý AI (Groq)
 
-Cách hoạt động:
+AI dùng **khóa Groq của chủ app** đặt trên Vercel (`GROQ_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model và khóa rồi chuyển tới Groq. Chỉ tài khoản đã đăng nhập mới dùng được; mỗi tài khoản tối đa 30 lượt AI mỗi ngày (`AI_DAILY_LIMIT`), để một người không dùng hết hạn mức chung của khóa. Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
 
-- Đồng bộ tập, thẻ (cả mặt trước/sau), lịch ôn và lịch sử ôn. **Cài đặt không đồng bộ** (mỗi máy giữ cài đặt riêng).
-- App tự đồng bộ khi mở, khi quay lại app, khi có mạng trở lại, khoảng 2 giây sau mỗi thay đổi và 5 phút một lần khi đang mở. Không có mạng thì thay đổi được giữ lại và gửi ở lần sau.
-- Hai máy cùng sửa một thẻ: **bản sửa sau cùng thắng** (theo giờ của máy). Xóa thẻ, xóa tập, **Khôi phục từ file** và **Xóa toàn bộ dữ liệu** trên một máy cũng áp dụng cho các máy kia.
-- Lần kết nối đầu tiên trên một máy sẽ **trộn** dữ liệu của máy đó với dữ liệu trên Turso. Nếu đã nhập cùng một bộ thẻ trên cả hai máy trước khi đồng bộ thì sẽ có hai bản (mỗi lần nhập tạo thẻ mới); tốt nhất là chỉ nhập trên một máy, máy kia kết nối khi còn trống.
-- **Ngắt kết nối** chỉ dừng đồng bộ trên máy đó, dữ liệu trên máy vẫn còn. Những gì xóa trong lúc đã ngắt sẽ quay lại khi kết nối lại.
-- Token lưu trong trình duyệt của máy đó (localStorage), không có trong file sao lưu.
-- Dữ liệu trên Turso nằm trong một bảng `kotoba_records` (mỗi tập/thẻ/lượt ôn một dòng JSON). Turso gói miễn phí: khoảng 5 GB, 500 triệu dòng đọc/tháng; một bộ ~1.700 thẻ chỉ dùng vài nghìn dòng.
+**Nhập vai** (thẻ đầu của Luyện giao tiếp): chọn tình huống (quán cà phê, hỏi đường tới ga, mua đồ, hoặc tự ghi một dòng), cấp **Cơ bản**/**Trung cấp**, bật **Dùng từ đang học** (tối đa 5 từ: từ mới học hôm nay, rồi từ cần ôn) rồi **Bắt đầu**. Nhân vật mở lời; mỗi câu bạn gửi được chấm (một điểm góp ý, tự mở khi "Nên sửa"), đánh dấu từ đang học bạn đã dùng, rồi nhân vật đáp (có **Nghe**, **Xem nghĩa**). Sau 8 câu hoặc khi bấm **Kết thúc**: tổng kết từ đã dùng/chưa dùng và tối đa 3 câu nên nói lại (dựng trên máy, không tốn thêm lượt). Mỗi buổi 8 câu dùng 9 lượt Groq. Chuyển giữa Nhập vai và Đặt câu không mất câu đang gõ.
+
+**Trợ lý** (tab thứ năm `#/tro-ly`): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
+
+- Trợ lý dùng **công cụ** gọi đúng các hàm mà các màn hình dùng (`src/ai/agent/tools.ts`): tìm/thêm/sửa thẻ, gắn sao, tạm ẩn, chuyển tập, nhãn, chấm Đã thuộc/Chưa thuộc, học lại từ đầu, xóa; tạo/đổi tên/mô tả/tập cha/từ mới mỗi ngày/lưu trữ/chỉ học từ gắn sao/bỏ sao/xuất .tsv/gộp/xóa tập; nhập văn bản dán vào chat (cùng bộ tách với trang Nhập); đổi cài đặt; học thêm 10 từ, hoàn tác lượt chấm, bộ mẫu N5; tải sao lưu, tải file nhắc học, đồng bộ ngay, đăng xuất, xóa toàn bộ dữ liệu; tra Hán tự; xem số liệu; mở mọi màn.
+- Mỗi việc đã làm hiện thành dòng ✓ ("Thêm 2 thẻ vào N5: 猫, 犬") ngay trên câu trả lời.
+- **Việc không hoàn tác được phải bấm Xác nhận**: xóa thẻ/tập, gộp tập, học lại từ đầu, đăng xuất, xóa toàn bộ dữ liệu. Chat hiện thẻ "Xóa tập "Bài 3" và 42 thẻ…? [Xác nhận] [Hủy]"; gõ tin khác thay vì bấm là hủy.
+- **Không dán mật khẩu hay token vào chat** (chat gửi lên Groq). Khôi phục từ file, bật thông báo: Trợ lý mở Cài đặt để bạn tự làm.
+- Mỗi tin nhắn tối đa 4 lượt gọi Groq; một lệnh thường 2–3 lượt (khoảng 2.500 token mỗi lượt). Gói miễn phí 8.000 token/phút: khi Groq báo phải chờ vài giây, Trợ lý tự chờ ("Đang chờ hạn mức Groq…") rồi làm tiếp; hết lượt trong ngày (của tài khoản hoặc của khóa) thì báo lỗi.
+- Gửi kèm mỗi lượt: tin nhắn, lịch sử chat gần đây, danh sách tập (tên, id, số thẻ) và kết quả công cụ (tối đa 20 thẻ, mặt thẻ cắt 80 ký tự). Cuộc chat chỉ nằm trong bộ nhớ: giữ khi chuyển màn, mất khi tải lại; **Cuộc mới** xóa.
+- Thống kê có **Hỏi trợ lý** (kế hoạch ôn hôm nay) và **Ví dụ với các từ này** (ở Từ cần ôn); hai nút mở Trợ lý với câu hỏi điền sẵn, chưa gửi.
+
+**Đặt câu** (`#/luyen`): gõ một câu tiếng Nhật (tối đa 300 ký tự), bấm **Nhận góp ý** (hoặc Ctrl/⌘+Enter; Enter chỉ xuống dòng, không gửi khi đang chọn chữ bằng bộ gõ). Trợ lý cho biết câu đúng/chưa tự nhiên/nên sửa/chưa rõ ý, câu đã sửa (có **Nghe** nếu máy có giọng tiếng Nhật), tối đa 2 ghi chú tiếng Việt, và từ mục tiêu nào đã dùng. Từ mục tiêu (tối đa 3, từ mới học hôm nay) bỏ được bằng ×.
+
+- Model: `qwen/qwen3.8-27b` trên Groq, ghi cố định trong mã (`src/ai/config.ts`). Trình duyệt gọi thẳng `https://api.groq.com` (Groq cho phép CORS); CSP chỉ mở đúng địa chỉ đó.
+- **Chỉ gửi khi bạn bấm.** Mỗi lượt gửi câu của bạn và hai mặt của các thẻ mục tiêu (mỗi mặt cắt còn 120 ký tự). Không gửi ID, tên tập, lịch sử ôn hay khóa Turso.
+- Khóa nằm trong `localStorage` (`kotoba.ai`) của trình duyệt đó: không vào file sao lưu, không đồng bộ. **Xóa toàn bộ dữ liệu** cũng xóa khóa. Ai dùng được máy cũng đọc được khóa.
+- Gói miễn phí của Groq có hạn mức (khóa thử: 100 lượt/ngày, 8.000 token/phút). Hết lượt thì app báo "Đã hết lượt dùng Groq hôm nay. Thử lại sau …" (đọc từ thông báo lỗi của Groq, vì Groq không cho trình duyệt đọc header Retry-After).
+- Mỗi lượt chờ tối đa 30 giây, có nút **Dừng**; mất mạng thì vẫn sửa câu được, nút gửi tắt cho tới khi có mạng.
+- Phiên luyện chỉ ở trong bộ nhớ: tải lại trang là mất, không ghi lịch ôn, không tính chuỗi.
+- Kiểm thử không gọi Groq thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `https://api.groq.com/**` (`e2e/practice.spec.ts`).
+
+## Tài khoản và đồng bộ
+
+App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu chính là tài khoản**: không email, không xác minh, tạo thoải mái. Gõ một mật khẩu chưa có thì app hỏi "Chưa có tài khoản với mật khẩu này. Tạo tài khoản mới?" (để gõ nhầm không thành kho trống). Ai biết mật khẩu là vào được tài khoản đó, và không có cách lấy lại mật khẩu: hãy chọn mật khẩu khó đoán.
+
+- Mỗi tài khoản có kho từ riêng. Đăng nhập ở máy nào cũng thấy đúng tập, thẻ và tiến độ của tài khoản đó: app giữ một kho trong trình duyệt cho từng tài khoản (học được khi mất mạng) và tự đồng bộ với máy chủ khi mở app, khi quay lại app, khi có mạng, vài giây sau mỗi thay đổi và 5 phút một lần.
+- **Dữ liệu đã có trên mọi máy trước khi có tài khoản thuộc tài khoản chủ app** (mật khẩu đặt ở biến `LEGACY_PASSWORD`). Đăng nhập bằng mật khẩu đó trên từng máy là kho cũ được dùng lại và đẩy lên tài khoản; mật khẩu khác không thấy kho cũ.
+- Cài đặt › **Tài khoản**: trạng thái đồng bộ, **Đồng bộ ngay**, **Đăng xuất**. Đăng xuất giữ kho trên máy (đăng nhập lại không phải tải lại); máy dùng chung thì nên đăng xuất khi xong.
+- Hai máy cùng sửa một thẻ: bản sửa sau cùng thắng. Xóa thẻ, xóa tập, khôi phục từ file, xóa toàn bộ dữ liệu cũng áp dụng cho mọi máy của tài khoản đó.
+- Cài đặt học (từ mới mỗi ngày, giờ sang ngày…) không đồng bộ: mỗi máy, mỗi tài khoản giữ riêng.
+- Đồng bộ kiểu tự dán URL/token Turso của bản trước đã bỏ.
+
+### Cài đặt máy chủ (chủ app làm một lần)
+
+Đăng nhập, đồng bộ và AI chạy qua ba hàm máy chủ của Vercel trong `api/` (`/api/account`, `/api/sync`, `/api/ai`). Mọi tài khoản dùng chung **một CSDL Turso của chủ app**, mỗi dòng gắn mã tài khoản. Mã tài khoản là HMAC của mật khẩu với một khóa bí mật: máy chủ không lưu mật khẩu.
+
+1. Turso (miễn phí): `turso db create kotoba`, lấy URL bằng `turso db show kotoba --url` và token bằng `turso db tokens create kotoba`. Có thể dùng lại CSDL Turso đang đồng bộ (bảng mới tên khác bảng cũ).
+2. Tạo khóa bí mật: `openssl rand -base64 32`.
+3. Groq: tạo khóa ở console.groq.com → API Keys. **Nên tạo khóa mới** thay khóa đã từng dán vào chat, rồi thu hồi khóa cũ.
+4. Vercel → dự án → **Settings → Environment Variables**, thêm (chọn cả Production và Preview):
+
+| Tên | Giá trị |
+|---|---|
+| `TURSO_URL` | `libsql://kotoba-….turso.io` |
+| `TURSO_TOKEN` | token Turso |
+| `ACCOUNT_SECRET` | chuỗi ở bước 2 (đừng đổi về sau: đổi là mọi tài khoản thành tài khoản mới) |
+| `GROQ_API_KEY` | khóa Groq |
+| `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ). **Chọn mật khẩu mới, dài, chưa từng ghi ở đâu**: repo này công khai |
+| `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày, mặc định 30 |
+| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app, mặc định 90 (khóa Groq miễn phí ~100/ngày) |
+| `ACCOUNT_CREATE_DAILY_LIMIT` | (tùy chọn) số tài khoản mới mỗi ngày từ một địa chỉ IP, mặc định 5 |
+| `SYNC_ACCOUNT_MAX_ROWS` | (tùy chọn) số dòng tối đa một tài khoản lưu trên máy chủ, mặc định 200000 |
+
+5. **Deployments → Redeploy** bản mới nhất (biến môi trường chỉ có hiệu lực sau khi deploy lại).
+6. Trên từng máy đang có dữ liệu: mở app, đăng nhập bằng mật khẩu chủ app, đợi "Đồng bộ lần cuối" hiện ra.
+
+**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì tạo tài khoản mới rồi dùng Trợ lý/xuất .tsv để chuyển thẻ. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP, 30 lượt AI mỗi tài khoản và 90 lượt AI cả app mỗi ngày, và dung lượng đồng bộ của mỗi tài khoản. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
+
+Chạy thử trên máy: tạo `.env.local` (không commit) với 5 biến trên rồi `npm run dev`; Vite phục vụ `/api/*` bằng chính các hàm đó. `vite preview` và e2e không có máy chủ (e2e giả lập `/api/*`).
 
 ## Dữ liệu Hán tự
 
@@ -327,6 +381,40 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 ## Quyết định
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
+
+### Trợ lý AI, lát 4: tab Trợ lý làm được mọi việc (2026-12-15)
+
+- Chủ dự án: "AI cần làm được tất cả mọi thứ mà user làm được trong app". Chủ dự án chọn: việc không hoàn tác được phải bấm **Xác nhận**; bí mật (khóa Groq, token Turso) **không đi qua chat**, Trợ lý mở Cài đặt.
+- Dùng tool calling của Groq (dạng OpenAI), đã thử thật: model tách đúng mặt thẻ (猫 / ねこ · con mèo), gọi add_cards rồi card_action star theo id trả về. 13 công cụ gom theo nhóm (`card_action`, `deck_action`…) để bớt token.
+- Mô tả công cụ và prompt hệ thống viết bằng **tiếng Anh** (người dùng không thấy) vì tiếng Việt có dấu tốn token gấp mấy lần; Trợ lý vẫn trả lời tiếng Việt. Một lượt ~2.500 token vào.
+- Thử thật bị 429 ở lượt thứ 3 (8.000 token/phút), nên vòng gọi tự chờ khi Groq báo chờ ≤ 20 giây (tối đa 2 lần); giới hạn theo ngày thì báo luôn.
+- Công cụ gọi hàm của app (không bấm giao diện): kết quả giống hệt khi người dùng tự làm, kiểm thử được với DB thật. Tham số được kiểm và id phải có thật; lỗi trả về model dạng `{error}` để nó tự sửa.
+- "Chấm Đã thuộc/Chưa thuộc" được làm như khi học (ghi lịch ôn), vì người dùng làm được việc đó trong app. Bật thông báo cần trình duyệt xin quyền bằng một cú chạm của người dùng nên Trợ lý mở Cài đặt.
+- Khôi phục từ file cần chọn file nên Trợ lý mở Cài đặt; tải sao lưu, file nhắc học, .tsv thì Trợ lý tự tải.
+- Tab Trợ lý đứng giữa Thống kê và Cài đặt; chỉ hiện khi có khóa (không có màn giữ chỗ). Bỏ bảng hỏi riêng trong Thống kê: các nút ở đó chỉ mở Trợ lý với câu điền sẵn.
+
+### Trợ lý AI, lát 3: Nhập vai (2026-12-14)
+
+- Thử thật với Groq: khi chỉ đóng vai, model bỏ qua lỗi (khen 「コーヒーがください」 là đúng, dù ở Đặt câu nó sửa được). Prompt nay bắt model làm **giáo viên chấm câu trước** (trường `checkVi` soát trợ từ, chia từ, mức lịch sự) rồi mới đóng vai; sau đó bắt đúng lỗi ở câu mẫu và cả câu khác (「どう行きますですか」).
+- **Từ đã dùng tính trên máy** (so gốc từ: 温かい → 温か, 食べる → 食べ), không lấy từ model, vì model tính cả từ chỉ có trong lời nhân vật. Từ của thẻ là đoạn tiếng Nhật đầu tiên ở mặt trước (hoặc mặt sau nếu thẻ đảo).
+- Groq không giữ thứ tự trường JSON nên không dựa vào thứ tự; giới hạn token ra 600 (có `checkVi`).
+- Màn mở thẳng thẻ Nhập vai từ nút ở Học; mở thẻ Đặt câu khi đến từ "Đặt câu với từ vừa học". Hai thẻ cùng sống, nên chuyển qua lại không mất chữ.
+- Gửi mỗi lượt 4 cặp câu gần nhất (lời mở đầu khi chưa có cặp nào); bỏ cặp cũ nhất nếu vượt 8 KiB. Mặt thẻ cắt còn 80 ký tự (5 từ đi cùng mọi lượt).
+
+### Trợ lý AI, lát 2: Groq, khóa và Đặt câu (2026-12-14)
+
+- Chủ dự án chọn **Groq** với model `qwen/qwen3.8-27b`. Đã thử thật: gọi thẳng từ trình duyệt được, JSON Schema `strict` chạy, một lượt sửa câu ~170 token, dưới 1 giây.
+- Bật chế độ suy nghĩ (`reasoning_format`) không làm câu trả lời tốt hơn khi đã ép JSON, nên không bật. Ghi chú ngữ pháp thỉnh thoảng sai nhẹ: giới hạn của model; câu đã sửa thường đúng.
+- Prompt ép `correctedJa` khi trạng thái là "nên sửa"/"chưa tự nhiên"; nếu model vẫn bỏ trống thì app chỉ hiện ghi chú (không coi là lỗi).
+- Màn Luyện giao tiếp lát này chỉ có **Đặt câu** (chưa có thẻ Nhập vai, để không có phần làm dở). Lối vào là nút ở đầu Học, không thêm mục vào thanh điều hướng; tab Học vẫn sáng khi ở `#/luyen`.
+- Đọc thời gian chờ từ thân lỗi 429 của Groq (`Please try again in …`, "per day") vì header Retry-After bị CORS che.
+
+### Trợ lý AI, lát 1: Từ cần ôn (2026-12-14)
+
+- Chủ dự án duyệt hướng B của bản thiết kế 2026-12-14 kèm tab **Trợ lý** chat, và yêu cầu làm lát 1 ngay (chưa có khóa AI). Lát 1 không gọi mạng.
+- Xếp theo **số ngày** bị Chưa thuộc trước số lượt, để một buổi bấm nhầm nhiều lần không đẩy từ lên đầu.
+- Ô chuỗi hiện tại thay dòng "mỗi ngày từ N thẻ" bằng "Hôm nay x/N lượt · Còn y lượt" (hoặc "Đã đạt mục tiêu hôm nay"), vì đó là điều cần biết để giữ chuỗi.
+- Nút ☆ trong danh sách dùng `starredAt` của dòng đang hiện (không mở thêm truy vấn sống cho mỗi dòng); danh sách cập nhật lại qua truy vấn sống của Thống kê.
 
 ### Thiết kế lại giai đoạn 1.5: quyết định ở §7 của bản thiết kế (chủ dự án chưa duyệt từng điểm)
 

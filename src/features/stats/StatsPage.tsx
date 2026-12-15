@@ -2,14 +2,17 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { loadStats, type StatsData } from '../../db/statsService'
-import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { useAiReady } from '../../ai/config'
+import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
 import { formatDate, formatDuration, formatPercent } from '../../lib/format'
+import { dayStart } from '../../lib/srs/day'
 import { overloadWarning, STATUS_LABELS, type NoteStatus } from '../../lib/stats'
 import Banner from '../../ui/Banner'
 import { LinkButton } from '../../ui/Button'
 import { BarChart, HBarChart, Heatmap } from '../../ui/Chart'
 import EmptyState from '../../ui/EmptyState'
 import Icon, { type IconName } from '../../ui/icons'
+import WeakWordsSection from './WeakWordsSection'
 import './stats.css'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
@@ -92,7 +95,12 @@ function Section({ title, icon, children }: { title: string; icon: IconName; chi
 }
 
 export default function StatsPage() {
-  const stats = useLiveQuery(() => loadStats(getDb()), [])
+  // Re-read when a new study day starts, so "Hôm nay" and the 30-day window roll over on an open page.
+  const now = useNow()
+  const settings = useSettings()
+  const aiReady = useAiReady()
+  const today = settings ? dayStart(now, settings.dayStartsAt) : 0
+  const stats = useLiveQuery(() => loadStats(getDb()), [today])
   const view = useMemo(() => (stats ? deriveView(stats) : undefined), [stats])
 
   if (!stats || !view) {
@@ -138,6 +146,14 @@ export default function StatsPage() {
           <h1 className="page-title">Thống kê</h1>
           <p className="page-sub">Tiến độ học, lịch ôn sắp tới và những từ hay quên.</p>
         </div>
+        {aiReady && (
+          <div className="page-head-actions">
+            <LinkButton to={`/tro-ly?q=${encodeURIComponent('Xem số liệu học của mình và cho mình một kế hoạch ôn ngắn cho hôm nay.')}`}>
+              <Icon name="assistant" />
+              Hỏi trợ lý
+            </LinkButton>
+          </div>
+        )}
       </header>
 
       {view.overload && (
@@ -152,7 +168,11 @@ export default function StatsPage() {
           label="Chuỗi hiện tại"
           value={num(stats.streak.current)}
           unit="ngày"
-          note={`mỗi ngày từ ${stats.minDailyGoal} thẻ`}
+          note={
+            stats.reviewsToday >= stats.minDailyGoal
+              ? 'Đã đạt mục tiêu hôm nay'
+              : `Hôm nay ${stats.reviewsToday}/${stats.minDailyGoal} lượt · Còn ${stats.minDailyGoal - stats.reviewsToday} lượt`
+          }
         />
         <Tile label="Chuỗi dài nhất" value={num(stats.streak.longest)} unit="ngày" />
         <Tile
@@ -168,6 +188,8 @@ export default function StatsPage() {
         <Tile label="Tổng số từ" value={num(stats.totalNotes)} />
         <Tile label="Đã thuộc" value={num(stats.matureNotes)} unit="từ" />
       </dl>
+
+      <WeakWordsSection words={stats.weakWords} aiReady={aiReady} />
 
       <div className="stats-grid">
         <Section title="Dự báo 30 ngày tới" icon="calendar">
@@ -198,11 +220,22 @@ export default function StatsPage() {
           <HBarChart rows={view.distribution} label={view.distributionLabel} />
         </Section>
 
-        <Section title="20 từ hay quên nhất" icon="alert">
+        <details className="stats-section panel lapse-details">
+          <summary className="lapse-summary">
+            <h2 className="section-title">
+              <span className="section-icon">
+                <Icon name="alert" />
+              </span>
+              Số lần quên tích lũy
+            </h2>
+            <span className="lapse-chevron" aria-hidden="true">
+              <Icon name="next" />
+            </span>
+          </summary>
           {stats.topLapses.length === 0 ? (
             <p className="stats-none">Chưa có từ nào bị quên.</p>
           ) : (
-            <ol className="lapse-list" aria-label="20 từ hay quên nhất">
+            <ol className="lapse-list" aria-label="Số lần quên tích lũy">
               {stats.topLapses.map(({ note, lapses }) => (
                 <li key={note.id}>
                   <Link className="lapse-link" to={`/notes/${note.id}`}>
@@ -216,7 +249,7 @@ export default function StatsPage() {
               ))}
             </ol>
           )}
-        </Section>
+        </details>
       </div>
     </div>
   )

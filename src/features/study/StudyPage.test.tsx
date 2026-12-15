@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote, type NoteInput } from '../../db/notes'
 import { getMeta, getSettings, saveSettings } from '../../db/settings'
@@ -405,6 +406,28 @@ describe('StudyPage — thời gian', () => {
     const done = await screen.findByRole('region', { name: 'Xong bài hôm nay' })
     expect(within(done).getByRole('link', { name: 'Lật thẻ tự do' })).toBeInTheDocument()
     expect(within(done).queryByRole('button', { name: 'Học thêm 10 từ mới' })).not.toBeInTheDocument()
+    // No AI key: no way into Luyện giao tiếp.
+    expect(within(done).queryByRole('link', { name: 'Đặt câu với từ vừa học' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Luyện giao tiếp' })).not.toBeInTheDocument()
+  })
+
+  it('với khóa AI: nút Luyện giao tiếp ở đầu Học, và màn xong bài mở Đặt câu với từ vừa học', async () => {
+    setAccount({ token: 't'.repeat(24), legacy: false })
+    try {
+      await addDeck()
+      const note = await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
+      await saveSettings(d, { learningSteps: ['1m', '30m'] })
+      const user = userEvent.setup()
+      renderPage()
+      await waitFor(() => expect(count('Mới')).toBe('1'))
+      expect(screen.getByRole('link', { name: 'Luyện giao tiếp' })).toHaveAttribute('href', '/luyen')
+      await user.keyboard('2')
+      const done = await screen.findByRole('region', { name: 'Xong bài hôm nay' })
+      const link = await within(done).findByRole('link', { name: 'Đặt câu với từ vừa học' })
+      expect(link).toHaveAttribute('href', `/luyen?words=${note.id}`)
+    } finally {
+      clearAccount()
+    }
   })
 })
 

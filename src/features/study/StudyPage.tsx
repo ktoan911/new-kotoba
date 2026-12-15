@@ -1,12 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAiReady } from '../../ai/config'
 import { getDb } from '../../db/db'
 import { importSampleN5 } from '../../db/importService'
 import { countReviewsSince, loadGoalDaysBefore } from '../../db/progress'
+import { loadRecentNewWords } from '../../db/recentWords'
 import { addExtraNew } from '../../db/study'
 import type { Settings } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useLiveQuery, useNow, useSettings } from '../../hooks/useLiveQuery'
+import { useOnline } from '../../hooks/useOnline'
 import { ACTIVATES, shortcutsBlocked } from '../../lib/shortcuts'
 import { japaneseLines, speak } from '../../lib/speech'
 import { dayStart } from '../../lib/srs/day'
@@ -49,6 +52,23 @@ function useProgress(settings: Settings | undefined) {
   return { streak: currentStreak(history, today >= goal, now, dayStartsAt), today, goal }
 }
 
+/**
+ * Today's new words for "Đặt câu với từ vừa học", read only on the done screen with AI set up and online
+ * (so grading never re-runs it).
+ */
+function useRecentWords(settings: Settings | undefined, enabled: boolean): string[] | undefined {
+  const now = useNow()
+  const from = settings ? dayStart(now, settings.dayStartsAt) : undefined
+  const decks = settings?.selectedDeckIds.join(',')
+  return useLiveQuery(
+    () =>
+      enabled && from !== undefined && settings
+        ? loadRecentNewWords(getDb(), from, settings.selectedDeckIds).then((ns) => ns.map((n) => n.id))
+        : undefined,
+    [enabled, from, decks],
+  )
+}
+
 export default function StudyPage() {
   const session = useStudySession()
   const settings = useSettings()
@@ -62,6 +82,11 @@ export default function StudyPage() {
   const lastGrade = useRef<{ rating: Rating; at: number }>(undefined)
 
   const { card, note, counts, flipped } = session
+  const aiReady = useAiReady()
+  const online = useOnline()
+  const practice = aiReady && online
+  const done = noteCount !== 0 && noteCount !== undefined && !session.loading && !card
+  const recentWords = useRecentWords(settings, practice && done)
 
   // The Japanese of the face on screen, read by the speaker button and P.
   const backShown = settings !== undefined && flipped !== settings.showBackFirst
@@ -185,6 +210,7 @@ export default function StudyPage() {
         nextLearningDue={session.nextLearningDue}
         unseenNew={session.unseenNew}
         onMoreNew={moreNew}
+        practiceHref={recentWords && recentWords.length > 0 ? `/luyen?words=${recentWords.join(',')}` : undefined}
       />
     )
   }
@@ -197,6 +223,11 @@ export default function StudyPage() {
         <div className="study-head-top">
           <h1 className="study-title">Học hôm nay</h1>
           <div className="study-tools">
+            {practice && (
+              <Link className="icon-btn" to="/luyen" aria-label="Luyện giao tiếp" title="Luyện giao tiếp">
+                <Icon name="chat" />
+              </Link>
+            )}
             {card && note && (
               <Link className="icon-btn" to={`/notes/${note.id}`} aria-label="Sửa thẻ" title="Sửa thẻ (E)" aria-keyshortcuts="E">
                 <Icon name="edit" />

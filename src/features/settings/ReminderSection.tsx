@@ -1,29 +1,16 @@
 import { useState } from 'react'
-import { getDb, type KotobaDB } from '../../db/db'
+import { getDb } from '../../db/db'
+import { ICS_NAME, reminderIcs } from '../../db/reminder'
 import { downloadText } from '../../lib/download'
-import { buildReminderIcs, reminderStartDate } from '../../lib/ics'
-import { newId } from '../../lib/ids'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { saveSetting, useDraftField, type Parsed } from './SettingFields'
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
-const UID_KEY = 'reminderUid'
-const ICS_NAME = 'kotoba-nhac-hoc.ics'
 
 const parseTime = (t: string): Parsed<string> => (TIME_RE.test(t) ? { value: t } : { error: 'Chọn giờ nhắc' })
 
-/** The calendar event's UID, made once per device and kept in meta, so a new file updates the old event. */
-function deviceUid(d: KotobaDB): Promise<string> {
-  return d.transaction('rw', d.meta, async () => {
-    const have = (await d.meta.get(UID_KEY))?.value
-    if (typeof have === 'string') return have
-    const uid = `${newId()}@kotoba`
-    await d.meta.put({ key: UID_KEY, value: uid })
-    return uid
-  })
-}
 
 type Permission = NotificationPermission | 'unsupported'
 
@@ -48,16 +35,7 @@ export default function ReminderSection({ reminderTime, notificationsEnabled }: 
     flush()
     const time = TIME_RE.test(text) ? text : reminderTime
     try {
-      const uid = await deviceUid(getDb())
-      const now = Date.now()
-      const ics = buildReminderIcs({
-        time,
-        startDate: reminderStartDate(now, time),
-        uid,
-        summary: 'Học Kotoba mỗi ngày',
-        description: 'Mở Kotoba và học các thẻ đến hạn hôm nay.',
-        dtstamp: new Date(now),
-      })
+      const ics = await reminderIcs(getDb(), time)
       downloadText(ICS_NAME, ics, 'text/calendar;charset=utf-8')
     } catch {
       toast.show({ message: 'Không tạo được file nhắc học. Hãy thử lại.' })
