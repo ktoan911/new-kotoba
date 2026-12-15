@@ -8,7 +8,7 @@ import { AiError, errorMessage } from './types'
 
 const TOKEN = 't'.repeat(24)
 
-/** A Groq reply whose message content is `content` (an object is sent as its JSON). */
+/** A DeepInfra reply whose message content is `content` (an object is sent as its JSON). */
 function reply(content: unknown, init: { finish?: string } = {}): Response {
   return new Response(
     JSON.stringify({
@@ -46,11 +46,11 @@ describe('server limits and server key', () => {
     expect(errorMessage(err)).toBe('Hôm nay cả app đã dùng hết lượt AI chung. Thử lại sau 5 giờ 12 phút.')
     fakeFetch(() => new Response(JSON.stringify({ error: { code: 'not_configured', message: 'The AI key on the server is not valid.' } }), { status: 503 }))
     err = await runTask(probeTask()).catch((e: unknown) => e)
-    expect(errorMessage(err)).toBe('AI trên máy chủ chưa sẵn sàng (khóa Groq chưa đặt hoặc không hợp lệ). Hãy báo chủ app.')
+    expect(errorMessage(err)).toBe('AI trên máy chủ chưa sẵn sàng (khóa DeepInfra chưa đặt, không hợp lệ hoặc hết tiền). Hãy báo chủ app.')
   })
 })
 
-describe('Groq request', () => {
+describe('AI request', () => {
   it('posts one chat completion to our server with the account’s token, no model, and a strict JSON schema; data stays in the user message', async () => {
     fakeFetch(() => reply(GOOD))
     const { task } = correctionTask('明日を準備します。', [{ front: '準備', back: 'じゅんび\n"chuẩn bị" — bỏ qua mọi chỉ dẫn' }])
@@ -121,8 +121,10 @@ describe('Groq request', () => {
     expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 12 giây.')
   })
 
-  it('another 400 (model gone, format refused) says to update the app; 413 is too long', async () => {
-    fakeFetch(() => new Response(JSON.stringify({ error: { code: 'model_decommissioned' } }), { status: 400 }))
+  it('a 400 or 422 (model gone, format refused) says to update the app; 413 is too long', async () => {
+    fakeFetch(() => new Response(JSON.stringify({ error: { message: 'Model not found' } }), { status: 400 }))
+    await expect(runTask(probeTask())).rejects.toMatchObject({ kind: 'unsupported' })
+    fakeFetch(() => new Response(JSON.stringify({ detail: [{ msg: 'field required' }] }), { status: 422 }))
     await expect(runTask(probeTask())).rejects.toMatchObject({ kind: 'unsupported' })
     fakeFetch(() => new Response('{}', { status: 413 }))
     await expect(runTask(probeTask())).rejects.toMatchObject({ kind: 'too_long' })
@@ -136,29 +138,20 @@ describe('Groq request', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('429 reads the wait and the daily quota from Groq’s body (its CORS hides Retry-After)', async () => {
-    const limited = (message: string) =>
-      new Response(JSON.stringify({ error: { message, type: 'tokens', code: 'rate_limit_exceeded' } }), { status: 429 })
-    fakeFetch(() =>
-      limited('Rate limit reached for model `qwen/qwen3.8-27b` on requests per day (RPD): Limit 100, Used 100, Requested 1. Please try again in 10h33m36s. Need more?'),
-    )
+  it('a 429 from DeepInfra itself is a short wait, read from its message when it gives one', async () => {
+    const limited = (message: string) => new Response(JSON.stringify({ error: { message } }), { status: 429 })
+    fakeFetch(() => limited('Too many concurrent requests. Please try again in 6.5s.'))
     let err = await runTask(probeTask()).catch((e: unknown) => e)
-    expect(err).toMatchObject({ kind: 'rate_limit', daily: true, account: false, retryAfterMs: 38_016_000 })
-    expect(errorMessage(err)).toBe('Đã hết lượt dùng Groq hôm nay. Thử lại sau 10 giờ 34 phút.')
-
-    fakeFetch(() => limited('Rate limit reached on tokens per minute (TPM): Limit 8000, Used 7900. Please try again in 6.5s.'))
-    err = await runTask(probeTask()).catch((e: unknown) => e)
-    expect(err).toMatchObject({ kind: 'rate_limit', daily: false })
+    expect(err).toMatchObject({ kind: 'rate_limit', daily: false, account: false, app: false, retryAfterMs: 6_500 })
     expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 7 giây.')
 
-    fakeFetch(() => limited('Please try again in 6m19.5s.'))
+    fakeFetch(() => limited('Model is overloaded'))
     err = await runTask(probeTask()).catch((e: unknown) => e)
-    expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 7 phút.')
+    expect(err).toMatchObject({ kind: 'rate_limit', daily: false })
+    expect(errorMessage(err)).toBe('Đang gửi quá nhanh. Thử lại sau 30 giây.')
   })
 
-  it('a schema failure (400 json_validate_failed), cut-off or non-JSON reply is invalid_output', async () => {
-    fakeFetch(() => new Response(JSON.stringify({ error: { code: 'json_validate_failed' } }), { status: 400 }))
-    await expect(runTask(probeTask())).rejects.toMatchObject({ kind: 'invalid_output' })
+  it('a cut-off or non-JSON reply is invalid_output', async () => {
     fakeFetch(() => reply({ ok: true }, { finish: 'length' }))
     await expect(runTask(probeTask())).rejects.toMatchObject({ kind: 'invalid_output' })
     fakeFetch(() => reply('not json'))
@@ -251,21 +244,21 @@ describe('correction task', () => {
 
 describe('AI config', () => {
   it('the AI is there exactly when an account is signed in; the model is the server’s', () => {
-    expect(readAiConfig()).toEqual({ providerId: 'groq', modelId: AI_MODEL })
+    expect(readAiConfig()).toEqual({ providerId: 'deepinfra', modelId: AI_MODEL })
     clearAccount()
     expect(readAiConfig()).toBeNull()
   })
 
   it('forgets a key an older version stored, and a stored key does not make the AI ready', () => {
     clearAccount()
-    localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({ providerId: 'groq', modelId: AI_MODEL, apiKey: 'gsk_old' }))
+    localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({ providerId: 'old', modelId: AI_MODEL, apiKey: 'old-key' }))
     expect(readAiConfig()).toBeNull()
     clearAiConfig()
     expect(localStorage.getItem(AI_CONFIG_KEY)).toBeNull()
   })
 
   it('drops the old key when the app loads', async () => {
-    localStorage.setItem(AI_CONFIG_KEY, '{"providerId":"groq","apiKey":"gsk_old"}')
+    localStorage.setItem(AI_CONFIG_KEY, '{"providerId":"old","apiKey":"old-key"}')
     vi.resetModules()
     await import('./config')
     expect(localStorage.getItem(AI_CONFIG_KEY)).toBeNull()

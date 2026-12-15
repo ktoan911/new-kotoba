@@ -3,9 +3,9 @@ import { API, type AiProxyRequest } from '../account/protocol'
 import { AiError, type AiProvider, type AiRequest, type ChatRequest, type GenerateOptions, type ToolCall } from './types'
 
 /**
- * Groq's OpenAI-style chat API, reached through our server (`/api/ai`, spec 2026-12-15 accounts §5.3): the
- * browser sends the body without `model` and the account's token; the server adds the model and the owner's
- * key and answers with Groq's own status and JSON, so replies and errors read exactly as from Groq.
+ * DeepInfra's OpenAI-compatible chat API, reached through our server (`/api/ai`, spec 2026-12-15 accounts
+ * §5.3): the browser sends the body without `model` and the account's token; the server adds the model and
+ * the owner's key and answers with DeepInfra's own status and JSON.
  */
 
 function retryAfterMs(res: Response): number | undefined {
@@ -22,8 +22,8 @@ export function parseWait(text: string): number | undefined {
 }
 
 /**
- * A 429 body reads like Groq's: "… on requests per day (RPD): Limit 100, Used 100 … Please try again in
- * 10h33m36s. …". Our server's own daily limit per account says "… (RPD) for this account: Limit 30. …".
+ * Our server's own daily limits say "… (RPD) for this account: Limit 30. Please try again in 5h12m." (or
+ * "for this app"); a 429 from DeepInfra itself (too many requests at once) is a short wait.
  */
 async function rateLimitOf(res: Response): Promise<AiError> {
   const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
@@ -40,14 +40,9 @@ async function errorOf(res: Response): Promise<AiError> {
   if (res.status === 401) return new AiError('not_configured')
   if (res.status === 403 || res.status === 404) return new AiError('forbidden')
   if (res.status === 429) return rateLimitOf(res)
-  if (res.status === 400) {
-    // A reply that broke the schema comes back as 400 json_validate_failed.
-    const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
-    if (body?.error?.code === 'json_validate_failed') return new AiError('invalid_output')
-    return new AiError('unsupported')
-  }
+  if (res.status === 400 || res.status === 422) return new AiError('unsupported')
   if (res.status === 413) return new AiError('too_long')
-  // 503: our server has no valid Groq key (unset, revoked); signing in again would not help.
+  // 503: our server has no valid DeepInfra key (unset, revoked, out of credit); signing in again would not help.
   if (res.status === 503) return new AiError('server_key')
   return new AiError('server')
 }
@@ -77,9 +72,9 @@ const isToolCall = (c: unknown): c is ToolCall => {
   return typeof (c as ToolCall | null)?.id === 'string' && typeof f?.name === 'string' && typeof f.arguments === 'string'
 }
 
-export const groqProvider: AiProvider = {
-  id: 'groq',
-  name: 'Groq',
+export const deepInfraProvider: AiProvider = {
+  id: 'deepinfra',
+  name: 'DeepInfra',
   async chat(req: ChatRequest, opts: GenerateOptions) {
     const res = await post(
       {
@@ -100,7 +95,7 @@ export const groqProvider: AiProvider = {
     if (!message || choice?.finish_reason === 'length') throw new AiError('invalid_output')
     const calls = Array.isArray(message.tool_calls) ? message.tool_calls : []
     if (!calls.every(isToolCall)) throw new AiError('invalid_output')
-    // A reasoning model may put its thinking in <think>…</think>; only the answer is shown.
+    // Thinking is turned off by the server; should any come back in <think>…</think>, only the answer is shown.
     const text = typeof message.content === 'string' ? message.content.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim() : ''
     const content = text || null
     if (!content && calls.length === 0) throw new AiError('invalid_output')

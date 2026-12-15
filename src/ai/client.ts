@@ -14,10 +14,10 @@ export function setAiFetch(fn?: typeof fetch): void {
 }
 
 async function providerFor(cfg: AiConfig): Promise<AiProvider> {
-  // Loaded on the first request, so no AI code sits in the first download. Groq is the only provider.
-  if (cfg.providerId !== 'groq') throw new AiError('not_configured')
-  const { groqProvider } = await import('./groq')
-  return groqProvider
+  // Loaded on the first request, so no AI code sits in the first download. DeepInfra is the only provider.
+  if (cfg.providerId !== 'deepinfra') throw new AiError('not_configured')
+  const { deepInfraProvider } = await import('./deepinfra')
+  return deepInfraProvider
 }
 
 const utf8Bytes = (s: string) => new TextEncoder().encode(s).length

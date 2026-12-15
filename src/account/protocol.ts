@@ -20,12 +20,12 @@ export const PASSWORD_MAX = 200
 export const BODY_MAX = { account: 2 * 1024, sync: 4 * 1024 * 1024, ai: 96 * 1024 } as const
 
 /** The model every AI call uses; the server sets it, the client never sends it. */
-export const AI_MODEL = 'qwen/qwen3.8-27b'
+export const AI_MODEL = 'Qwen/Qwen4-35B-A3B'
 /** AI calls each account may make per UTC day unless the server's AI_DAILY_LIMIT says otherwise. */
 export const AI_DAILY_LIMIT_DEFAULT = 30
 /**
  * AI calls all accounts together may make per UTC day unless the server's AI_GLOBAL_DAILY_LIMIT says
- * otherwise (the app's Groq key allows about 100 a day).
+ * otherwise (it caps what the owner's DeepInfra account pays for).
  */
 export const AI_GLOBAL_DAILY_LIMIT_DEFAULT = 90
 /** New accounts one address (an IPv6 /64) may create per UTC day unless ACCOUNT_CREATE_DAILY_LIMIT says otherwise. */
@@ -89,9 +89,9 @@ export const SYNC_ACCOUNT_MAX_ROWS_DEFAULT = 200_000
 // ---- POST /api/ai (bearer) ----
 
 /**
- * A Groq chat-completions body without `model` (the server adds it). The server forwards only these
- * fields and answers with Groq's own status and JSON, so the client reads replies and errors (429 "try
- * again in …", "per day") exactly as from Groq.
+ * An OpenAI-style chat-completions body without `model` (the server adds it). The server forwards only
+ * these fields to DeepInfra (`max_completion_tokens` as `max_tokens`, thinking off) and answers with
+ * DeepInfra's own status and JSON.
  */
 export interface AiProxyRequest {
   messages: unknown[]
@@ -104,7 +104,7 @@ export interface AiProxyRequest {
   stream?: false
 }
 
-// ---- errors (every function, except Groq's own errors passed through by /api/ai) ----
+// ---- errors (every function, except DeepInfra's own errors passed through by /api/ai) ----
 
 export type ErrorCode =
   | 'bad_request' // 400: malformed body, password too short/long
@@ -114,11 +114,11 @@ export type ErrorCode =
   // 429: too many sign-in attempts, new accounts or sync requests from this address; the account's or the
   // whole app's AI calls for today
   | 'rate_limited'
-  | 'not_configured' // 503: a server env variable is missing, or the server's Groq key is not valid
-  | 'server' // 500/502: Turso or Groq failed
+  | 'not_configured' // 503: a server env variable is missing, or the server's DeepInfra key is not valid (or out of credit)
+  | 'server' // 500/502: Turso or DeepInfra failed
 
 /**
- * `{ error: { code, message } }`. For 429 the message is written like Groq's ("… per day … Please try
+ * `{ error: { code, message } }`. For 429 the message is written in one shape ("… per day … Please try
  * again in 3h2m.", or "… per minute … try again in 40s.") so the client's 429 parser reads it:
  * - "Rate limit reached on requests per minute. Please try again in 37s." (sign-in, sync)
  * - "Rate limit reached on account creation per day. Please try again in 5h12m."

@@ -20,7 +20,7 @@ const FEEDBACK = {
   targets: [{ index: 1, used: true }],
 }
 
-function groqReply(content: object) {
+function aiReply(content: object) {
   return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }] }), {
     status: 200,
   })
@@ -67,7 +67,7 @@ async function withKey(): Promise<Note> {
 
 describe('Luyện giao tiếp › Đặt câu', () => {
   it('without a key offers to set one up and sends nothing', async () => {
-    network(() => groqReply(FEEDBACK))
+    network(() => aiReply(FEEDBACK))
     renderAt()
     expect(await screen.findByRole('heading', { name: 'Chưa thiết lập trợ lý AI' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Thiết lập AI' })).toHaveAttribute('href', '/settings')
@@ -76,11 +76,11 @@ describe('Luyện giao tiếp › Đặt câu', () => {
 
   it('sends the sentence with the target word once, then shows the verdict, the fix, the notes and the word used', async () => {
     const note = await withKey()
-    network(() => groqReply(FEEDBACK))
+    network(() => aiReply(FEEDBACK))
     renderAt(`/luyen?words=${note.id}`)
     const chips = await screen.findByRole('list', { name: 'Từ mục tiêu (tùy chọn)' })
     expect(within(chips).getByText('コーヒー')).toBeInTheDocument()
-    expect(screen.getByText('Gửi tới Groq: câu của bạn và 1 thẻ (hai mặt).', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Gửi tới DeepInfra: câu của bạn và 1 thẻ (hai mặt).', { exact: false })).toBeInTheDocument()
 
     await userEvent.type(box(), 'コーヒーがください。')
     expect(bodies).toHaveLength(0) // typing sends nothing
@@ -101,7 +101,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
 
   it('a removed target word is not sent', async () => {
     const note = await withKey()
-    network(() => groqReply({ ...FEEDBACK, targets: [] }))
+    network(() => aiReply({ ...FEEDBACK, targets: [] }))
     renderAt(`/luyen?words=${note.id}`)
     await userEvent.click(await screen.findByRole('button', { name: 'Bỏ từ コーヒー' }))
     await userEvent.type(box(), '猫です。')
@@ -112,7 +112,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
 
   it('Enter makes a new line; Ctrl+Enter sends', async () => {
     await withKey()
-    network(() => groqReply({ ...FEEDBACK, targets: [] }))
+    network(() => aiReply({ ...FEEDBACK, targets: [] }))
     renderAt()
     await userEvent.type(await sentenceBox(), 'あ{Enter}い')
     expect(bodies).toHaveLength(0)
@@ -125,7 +125,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
   it('Dừng drops the reply that arrives afterwards and keeps the sentence', async () => {
     await withKey()
     let release!: () => void
-    network(() => new Promise<Response>((r) => (release = () => r(groqReply({ ...FEEDBACK, targets: [] })))))
+    network(() => new Promise<Response>((r) => (release = () => r(aiReply({ ...FEEDBACK, targets: [] })))))
     renderAt()
     await userEvent.type(await sentenceBox(), '猫です。')
     await userEvent.click(send())
@@ -151,7 +151,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
 
   it('offline: the sentence stays editable, sending is off until the connection is back', async () => {
     await withKey()
-    network(() => groqReply({ ...FEEDBACK, targets: [] }))
+    network(() => aiReply({ ...FEEDBACK, targets: [] }))
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     try {
       renderAt()
@@ -168,7 +168,7 @@ describe('Luyện giao tiếp › Đặt câu', () => {
 
   it('a sentence over 300 characters cannot be sent', async () => {
     await withKey()
-    network(() => groqReply(FEEDBACK))
+    network(() => aiReply(FEEDBACK))
     renderAt()
     fireEvent.change(await sentenceBox(), { target: { value: 'あ'.repeat(301) } })
     expect(screen.getByText('301/300 ký tự · quá dài')).toBeInTheDocument()

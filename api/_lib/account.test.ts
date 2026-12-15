@@ -100,7 +100,7 @@ describe('POST /api/account', () => {
     expect(limited.status).toBe(429)
     const { error } = await body<ApiError>(limited)
     expect(error).toEqual({ code: 'rate_limited', message: 'Rate limit reached on requests per minute. Please try again in 37s.' })
-    // the app's 429 reader (src/ai/groq.ts) finds the wait, and it is not a daily limit
+    // the app's 429 reader (src/ai/deepinfra.ts) finds the wait, and it is not a daily limit
     expect(/try again in ([\d.hms]+?)\.?(?:\s|$)/i.exec(error.message)?.[1]).toBe('37s')
     expect(/per day|\(RPD\)|\(TPD\)/i.test(error.message)).toBe(false)
     // nothing was created while limited
@@ -134,7 +134,7 @@ describe('POST /api/account', () => {
       code: 'rate_limited',
       message: 'Rate limit reached on account creation per day. Please try again in 5h12m.',
     })
-    // what src/ai/groq.ts reads from a 429: the wait, and that it is daily
+    // what src/ai/deepinfra.ts reads from a 429: the wait, and that it is daily
     expect(/try again in ([\d.hms]+?)\.?(?:\s|$)/i.exec(error.message)?.[1]).toBe('5h12m')
     expect(/per day|\(RPD\)|\(TPD\)/i.test(error.message)).toBe(true)
     expect(turso.db.prepare('SELECT COUNT(*) AS n FROM kotoba_accounts').all()).toEqual([{ n: 5 }])

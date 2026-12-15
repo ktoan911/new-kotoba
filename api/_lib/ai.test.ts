@@ -1,23 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { AI_MODEL, type ApiError } from '../../src/account/protocol.js'
-import { parseWait } from '../../src/ai/groq.js'
-import { ALL_ACCOUNTS, dailyLimit, globalDailyLimit, GROQ_ENDPOINT, handleAi, untilUtcMidnight } from './ai.js'
+import { parseWait } from '../../src/ai/deepinfra.js'
+import { ALL_ACCOUNTS, dailyLimit, globalDailyLimit, DEEPINFRA_ENDPOINT, handleAi, untilUtcMidnight } from './ai.js'
 import { accountKey } from './auth.js'
 import type { Deps } from './http.js'
 import { bearer, ENV, post, setup, signUp } from './testing.js'
 
 const OK = JSON.stringify({ id: 'chatcmpl-1', choices: [{ index: 0, message: { role: 'assistant', content: 'xin chào' } }] })
 
-/** The functions' deps with a fake Groq in front of the fake Turso. */
-function withGroq(env: Record<string, string | undefined> = ENV) {
+/** The functions' deps with a fake DeepInfra in front of the fake Turso. */
+function withAi(env: Record<string, string | undefined> = ENV) {
   const s = setup(env)
   const calls: { url: string; init: RequestInit; body: Record<string, unknown> }[] = []
   let reply: () => Response | Promise<Response> = () => new Response(OK, { status: 200 })
   const deps: Deps = {
     ...s.deps,
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) !== GROQ_ENDPOINT) return s.turso.fetch(input, init)
+      if (String(input) !== DEEPINFRA_ENDPOINT) return s.turso.fetch(input, init)
       calls.push({ url: String(input), init: init!, body: JSON.parse(String(init!.body)) as Record<string, unknown> })
       return reply()
     }) as typeof fetch,
@@ -36,7 +36,7 @@ const ask = (deps: Deps, token: string, body: unknown = { messages: [{ role: 'us
   handleAi(post('/api/ai', body, bearer(token)), deps)
 
 /** Today's counts in kotoba_ai_usage, by account key ('*' for the whole app). */
-const usage = (g: ReturnType<typeof withGroq>) =>
+const usage = (g: ReturnType<typeof withAi>) =>
   Object.fromEntries(
     (g.turso.db.prepare('SELECT account, n FROM kotoba_ai_usage').all() as { account: string; n: number }[]).map((r) => [
       r.account,
@@ -47,8 +47,8 @@ const usage = (g: ReturnType<typeof withGroq>) =>
 const APP_LIMITED = 'Rate limit reached on requests per day (RPD) for this app: Limit 2. Please try again in 5h12m.'
 
 describe('POST /api/ai', () => {
-  it('forwards to Groq with the server key and returns its reply unchanged', async () => {
-    const g = withGroq()
+  it('forwards to DeepInfra with the server key and returns its reply unchanged', async () => {
+    const g = withAi()
     const token = await signUp(g.deps, 'account a')
     const res = await ask(g.deps, token)
     expect(res.status).toBe(200)
@@ -57,14 +57,14 @@ describe('POST /api/ai', () => {
     expect(await res.text()).toBe(OK)
     expect(g.calls).toHaveLength(1)
     expect(g.calls[0].init.method).toBe('POST')
-    expect((g.calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer gsk_test')
+    expect((g.calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer di_test')
   })
 
-  it('passes Groq’s own 429 through, status and body', async () => {
-    const g = withGroq()
+  it('passes DeepInfra’s own 429 through, status and body', async () => {
+    const g = withAi()
     const token = await signUp(g.deps, 'account a')
     const limited = JSON.stringify({
-      error: { message: 'Rate limit reached on tokens per minute (TPM): Limit 6000. Please try again in 6m19.5s.', type: 'tokens' },
+      error: { message: 'Too many concurrent requests. Please try again in 6s.' },
     })
     g.reply(() => new Response(limited, { status: 429, headers: { 'content-type': 'application/json' } }))
     const res = await ask(g.deps, token)
@@ -72,8 +72,8 @@ describe('POST /api/ai', () => {
     expect(await res.text()).toBe(limited)
   })
 
-  it('sets the model, never streams, caps the output and drops other fields', async () => {
-    const g = withGroq()
+  it('sets the model, never streams, caps the output as max_tokens, turns thinking off and drops other fields', async () => {
+    const g = withAi()
     const token = await signUp(g.deps, 'account a')
     const sent = {
       model: 'llama-3.3-70b-versatile',
@@ -95,12 +95,13 @@ describe('POST /api/ai', () => {
       tools: sent.tools,
       tool_choice: 'auto',
       temperature: 0.2,
-      max_completion_tokens: 1000,
+      max_tokens: 1000,
       response_format: { type: 'json_object' },
+      reasoning_effort: 'none',
       stream: false,
     })
     await ask(g.deps, token, { messages: [], max_completion_tokens: 300 })
-    expect(g.calls[1].body).toEqual({ model: AI_MODEL, messages: [], max_completion_tokens: 300, stream: false })
+    expect(g.calls[1].body).toEqual({ model: AI_MODEL, messages: [], max_tokens: 300, reasoning_effort: 'none', stream: false })
   })
 
   it.each([
@@ -112,8 +113,8 @@ describe('POST /api/ai', () => {
     ['tool_choice "required"', { messages: [], max_completion_tokens: 10, tool_choice: 'required' }],
     ['a temperature that is not a number', { messages: [], max_completion_tokens: 10, temperature: 'hot' }],
     ['a response_format that is not an object', { messages: [], max_completion_tokens: 10, response_format: 'json' }],
-  ])('answers 400 for %s, without calling Groq or counting', async (_, sent) => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '1' })
+  ])('answers 400 for %s, without calling DeepInfra or counting', async (_, sent) => {
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1' })
     const token = await signUp(g.deps, 'account a')
     const res = await ask(g.deps, token, sent)
     expect(res.status).toBe(400)
@@ -122,15 +123,15 @@ describe('POST /api/ai', () => {
     expect((await ask(g.deps, token)).status).toBe(200)
   })
 
-  it('answers 401 without a known account, without calling Groq', async () => {
-    const g = withGroq()
+  it('answers 401 without a known account, without calling DeepInfra', async () => {
+    const g = withAi()
     expect((await handleAi(post('/api/ai', { messages: [], max_completion_tokens: 1 }), g.deps)).status).toBe(401)
     expect((await ask(g.deps, 'B'.repeat(43))).status).toBe(401)
     expect(g.calls).toHaveLength(0)
   })
 
   it('allows AI_DAILY_LIMIT calls per account per UTC day, then a 429 the app reads as daily', async () => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '2' })
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '2' })
     const a = await signUp(g.deps, 'account a')
     const b = await signUp(g.deps, 'account b')
     expect((await ask(g.deps, a)).status).toBe(200)
@@ -142,7 +143,7 @@ describe('POST /api/ai', () => {
       code: 'rate_limited',
       message: 'Rate limit reached on requests per day (RPD) for this account: Limit 2. Please try again in 5h12m.',
     })
-    // what src/ai/groq.ts reads from a 429
+    // what src/ai/deepinfra.ts reads from a 429
     const wait = /try again in ([\d.hms]+?)\.?(?:\s|$)/i.exec(error.message)?.[1]
     expect(wait).toBe('5h12m')
     expect(parseWait(wait!)).toBe((5 * 60 + 12) * 60_000)
@@ -156,7 +157,7 @@ describe('POST /api/ai', () => {
   })
 
   it('counts 30 a day by default', async () => {
-    const g = withGroq()
+    const g = withAi()
     const a = await signUp(g.deps, 'account a')
     for (let i = 0; i < 30; i++) expect((await ask(g.deps, a)).status).toBe(200)
     const res = await ask(g.deps, a)
@@ -164,8 +165,8 @@ describe('POST /api/ai', () => {
     expect(((await res.json()) as ApiError).error.message).toContain('Limit 30.')
   })
 
-  it('answers 502 when Groq cannot be reached (the call still counts)', async () => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '1' })
+  it('answers 502 when DeepInfra cannot be reached (the call still counts)', async () => {
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1' })
     const a = await signUp(g.deps, 'account a')
     g.reply(() => {
       throw new TypeError('fetch failed')
@@ -177,8 +178,8 @@ describe('POST /api/ai', () => {
     expect((await ask(g.deps, a)).status).toBe(429)
   })
 
-  it('answers 502 when Groq answers without JSON', async () => {
-    const g = withGroq()
+  it('answers 502 when DeepInfra answers without JSON', async () => {
+    const g = withAi()
     const a = await signUp(g.deps, 'account a')
     g.reply(() => new Response('<html>Bad gateway</html>', { status: 503 }))
     const res = await ask(g.deps, a)
@@ -187,7 +188,7 @@ describe('POST /api/ai', () => {
   })
 
   it('counts under the account key (SHA-256 of the token), never the token', async () => {
-    const g = withGroq()
+    const g = withAi()
     const a = await signUp(g.deps, 'account a')
     await ask(g.deps, a)
     expect(usage(g)).toEqual({ [await accountKey(a)]: 1, [ALL_ACCOUNTS]: 1 })
@@ -195,7 +196,7 @@ describe('POST /api/ai', () => {
   })
 
   it('allows AI_GLOBAL_DAILY_LIMIT calls for all accounts together per UTC day, then a 429 the app reads as daily', async () => {
-    const g = withGroq({ ...ENV, AI_GLOBAL_DAILY_LIMIT: '2' })
+    const g = withAi({ ...ENV, AI_GLOBAL_DAILY_LIMIT: '2' })
     const [a, b, c] = [await signUp(g.deps, 'account a'), await signUp(g.deps, 'account b'), await signUp(g.deps, 'account c')]
     expect((await ask(g.deps, a)).status).toBe(200)
     expect((await ask(g.deps, b)).status).toBe(200)
@@ -216,7 +217,7 @@ describe('POST /api/ai', () => {
   })
 
   it('gives the app’s place back when the account is over its own limit', async () => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '1', AI_GLOBAL_DAILY_LIMIT: '2' })
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1', AI_GLOBAL_DAILY_LIMIT: '2' })
     const [a, b, c] = [await signUp(g.deps, 'account a'), await signUp(g.deps, 'account b'), await signUp(g.deps, 'account c')]
     expect((await ask(g.deps, a)).status).toBe(200)
     for (let i = 0; i < 3; i++) {
@@ -233,7 +234,7 @@ describe('POST /api/ai', () => {
   })
 
   it('lets no more calls through than the limits when requests come at once', async () => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '2', AI_GLOBAL_DAILY_LIMIT: '3' })
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '2', AI_GLOBAL_DAILY_LIMIT: '3' })
     const a = await signUp(g.deps, 'account a')
     const b = await signUp(g.deps, 'account b')
     const c = await signUp(g.deps, 'account c')
@@ -248,7 +249,7 @@ describe('POST /api/ai', () => {
   })
 
   it('counts 90 a day for the whole app by default', async () => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '1000' })
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1000' })
     const a = await signUp(g.deps, 'account a')
     for (let i = 0; i < 90; i++) expect((await ask(g.deps, a)).status).toBe(200)
     const res = await ask(g.deps, a)
@@ -256,8 +257,8 @@ describe('POST /api/ai', () => {
     expect(((await res.json()) as ApiError).error.message).toContain('for this app: Limit 90.')
   })
 
-  it.each([401, 403])('answers 503 not_configured when Groq answers %i (the server’s key), and the call counts', async (status) => {
-    const g = withGroq({ ...ENV, AI_DAILY_LIMIT: '1' })
+  it.each([401, 403])('answers 503 not_configured when DeepInfra answers %i (the server’s key), and the call counts', async (status) => {
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1' })
     const a = await signUp(g.deps, 'account a')
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     g.reply(() => new Response(JSON.stringify({ error: { message: 'Invalid API Key', code: 'invalid_api_key' } }), { status }))
@@ -266,14 +267,29 @@ describe('POST /api/ai', () => {
     expect((await res.json()) as ApiError).toEqual({
       error: { code: 'not_configured', message: 'The AI key on the server is not valid.' },
     })
-    expect(JSON.stringify(err.mock.calls)).not.toContain('gsk_test')
+    expect(JSON.stringify(err.mock.calls)).not.toContain('di_test')
     err.mockRestore()
     g.reply(() => new Response(OK))
     expect((await ask(g.deps, a)).status).toBe(429)
   })
 
-  it.each(['TURSO_URL', 'TURSO_TOKEN', 'GROQ_API_KEY'])('answers 503 without %s', async (name) => {
-    const g = withGroq({ ...ENV, [name]: '  ' })
+  it('answers 503 not_configured when DeepInfra answers 402 (no credit left), and the call counts', async () => {
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1' })
+    const a = await signUp(g.deps, 'account a')
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    g.reply(() => new Response(JSON.stringify({ error: { message: 'Insufficient balance' } }), { status: 402 }))
+    const res = await ask(g.deps, a)
+    expect(res.status).toBe(503)
+    expect((await res.json()) as ApiError).toEqual({
+      error: { code: 'not_configured', message: 'The AI account on the server has no credit left.' },
+    })
+    err.mockRestore()
+    g.reply(() => new Response(OK))
+    expect((await ask(g.deps, a)).status).toBe(429)
+  })
+
+  it.each(['TURSO_URL', 'TURSO_TOKEN', 'DEEPINFRA_API_KEY'])('answers 503 without %s', async (name) => {
+    const g = withAi({ ...ENV, [name]: '  ' })
     const res = await ask(g.deps, 'A'.repeat(43))
     expect(res.status).toBe(503)
     expect(((await res.json()) as ApiError).error.code).toBe('not_configured')
@@ -296,7 +312,7 @@ describe('the daily limit', () => {
     expect(globalDailyLimit({ AI_GLOBAL_DAILY_LIMIT: 'lots' })).toBe(90)
   })
 
-  it('writes the time to the next UTC midnight like Groq', () => {
+  it('writes the time to the next UTC midnight for the client’s 429 reader', () => {
     expect(untilUtcMidnight(Date.parse('2026-12-15T18:48:00Z'))).toBe('5h12m')
     expect(untilUtcMidnight(Date.parse('2026-12-15T23:59:30Z'))).toBe('1m')
     expect(untilUtcMidnight(Date.parse('2026-12-15T22:59:30Z'))).toBe('1h1m')

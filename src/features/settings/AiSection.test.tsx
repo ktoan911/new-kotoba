@@ -11,7 +11,7 @@ describe('AiSection', () => {
     render(<AiSection />)
     expect(
       screen.getByText(
-        'Trợ lý AI dùng khóa Groq của máy chủ. Mỗi tài khoản 30 lượt AI mỗi ngày; Trợ lý thường dùng 2–3 lượt cho một yêu cầu.',
+        'Trợ lý AI dùng model Qwen4-35B-A3B trên DeepInfra, qua khóa của máy chủ. Mỗi tài khoản 30 lượt AI mỗi ngày; Trợ lý thường dùng 2–3 lượt cho một yêu cầu.',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

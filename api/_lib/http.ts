@@ -1,7 +1,7 @@
 import type { ApiError, ErrorCode } from '../../src/account/protocol.js'
 import { SyncError } from '../../src/sync/turso.js'
 
-/** What a handler needs from outside: the environment, and `fetch` for Turso and Groq (tests pass fakes). */
+/** What a handler needs from outside: the environment, and `fetch` for Turso and DeepInfra (tests pass fakes). */
 export interface Deps {
   env: Record<string, string | undefined>
   fetch: typeof fetch
@@ -27,7 +27,7 @@ export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: HEADERS })
 }
 
-/** A JSON body sent as it is (Groq's reply). */
+/** A JSON body sent as it is (DeepInfra's reply). */
 export function rawJson(status: number, text: string): Response {
   return new Response(text, { status, headers: HEADERS })
 }

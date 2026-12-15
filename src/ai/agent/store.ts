@@ -17,7 +17,7 @@ export type ChatItem =
 export interface AgentState {
   items: ChatItem[]
   busy: boolean
-  /** ms the loop is waiting out Groq's per-minute limit (0 when not waiting) */
+  /** ms the loop is waiting out a short rate limit (0 when not waiting) */
   waitMs: number
   /** a screen to open, taken by the Trợ lý page once the reply is on screen */
   navigateTo?: string

@@ -9,7 +9,7 @@ export const ENV = {
   TURSO_URL: 'libsql://kotoba-test.turso.io',
   TURSO_TOKEN: 'turso-token',
   ACCOUNT_SECRET: 'a-long-random-test-secret',
-  GROQ_API_KEY: 'gsk_test',
+  DEEPINFRA_API_KEY: 'di_test',
   LEGACY_PASSWORD: 'mật-khẩu-chủ-app', // a placeholder: the real one is only ever set on Vercel
 }
 
