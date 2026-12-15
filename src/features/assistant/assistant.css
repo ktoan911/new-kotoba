@@ -123,3 +123,104 @@
 .assistant-composer-row .btn {
   flex: none;
 }
+
+/* The Trợ lý's answer, drawn from its Markdown (Markdown.tsx). */
+.md {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  line-height: 1.6;
+}
+
+/* Over .bubble-text's pre-wrap, whichever stylesheet loads last: line breaks come from the Markdown. */
+.bubble .md {
+  white-space: normal;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md pre,
+.md blockquote {
+  margin: 0;
+}
+
+.md ul,
+.md ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: 1.4em;
+}
+
+.md li ul {
+  margin-top: var(--space-1);
+}
+
+.md strong {
+  font-weight: 700;
+}
+
+.md .md-heading {
+  margin-top: var(--space-1);
+}
+
+.md code {
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: var(--color-surface);
+  font-size: 0.92em;
+}
+
+.md pre {
+  overflow-x: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--fs-sm);
+  white-space: pre;
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md blockquote {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.md hr {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.md-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.md th,
+.md td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+  min-width: 4em;
+}
+
+.md th {
+  background: var(--color-surface);
+  font-weight: 700;
+}

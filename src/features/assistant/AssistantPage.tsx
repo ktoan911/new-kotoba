@@ -5,6 +5,7 @@ import { useAiReady } from '../../ai/config'
 import { useOnline } from '../../hooks/useOnline'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
+import Markdown from './Markdown'
 import Icon from '../../ui/icons'
 import '../../ui/chat.css'
 import './assistant.css'
@@ -43,7 +44,7 @@ function Item({ item, busy }: { item: ChatItem; busy: boolean }) {
               ))}
             </ul>
           )}
-          {item.text && <p className="bubble-text">{item.text}</p>}
+          {item.text && <Markdown className="bubble-text" text={item.text} />}
           {item.navigate && (
             <Link className="assistant-open" to={item.navigate}>
               Mở lại màn này
