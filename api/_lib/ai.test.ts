@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { AI_MODEL, type ApiError } from '../../src/account/protocol.js'
+import { AI_MODEL, BODY_MAX, type ApiError } from '../../src/account/protocol.js'
 import { parseWait } from '../../src/ai/deepinfra.js'
 import { ALL_ACCOUNTS, dailyLimit, globalDailyLimit, DEEPINFRA_ENDPOINT, handleAi, untilUtcMidnight } from './ai.js'
 import { accountKey } from './auth.js'
@@ -121,6 +121,22 @@ describe('POST /api/ai', () => {
     expect(((await res.json()) as ApiError).error.code).toBe('bad_request')
     expect(g.calls).toHaveLength(0)
     expect((await ask(g.deps, token)).status).toBe(200)
+  })
+
+  it('forwards a message with three pictures as it is; a body over BODY_MAX.ai is 413 and not counted', async () => {
+    const g = withAi()
+    const token = await signUp(g.deps, 'account a')
+    const picture = (c: string) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${c.repeat(999_000)}` } })
+    const messages = [{ role: 'user', content: [{ type: 'text', text: 'Đọc giúp mình' }, picture('a'), picture('b'), picture('c')] }]
+    expect((await ask(g.deps, token, { messages, max_completion_tokens: 100 })).status).toBe(200)
+    expect(g.calls[0].body.messages).toEqual(messages)
+
+    const tooBig = [{ role: 'user', content: [picture('a'), picture('b'), picture('c'), picture('d'), picture('e')] }]
+    const res = await ask(g.deps, token, { messages: tooBig, max_completion_tokens: 100 })
+    expect(res.status).toBe(413)
+    expect(((await res.json()) as ApiError).error.code).toBe('too_large')
+    expect(g.calls).toHaveLength(1)
+    expect(BODY_MAX.ai).toBeLessThan(4.5 * 1024 * 1024)
   })
 
   it('answers 401 without a known account, without calling DeepInfra', async () => {

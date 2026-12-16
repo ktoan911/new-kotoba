@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { agent } from '../../ai/agent/store'
@@ -11,8 +11,20 @@ import { newId } from '../../lib/ids'
 import NavBar from '../layout/NavBar'
 import AssistantPage from './AssistantPage'
 
+// jsdom has no canvas: a picture becomes a data: URL named after the file, and "broken.png" fails.
+vi.mock('./image', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./image')>()
+  return {
+    ...real,
+    prepareImage: async (file: File) => {
+      if (file.name === 'broken.png') throw new real.ImageError('Không đọc được ảnh này. Hãy dùng ảnh JPG, PNG hoặc WebP.')
+      return `data:image/jpeg;base64,${btoa(file.name)}`
+    },
+  }
+})
+
 let d: KotobaDB
-let sent: { messages: { role: string; content: string }[] }[]
+let sent: { messages: { role: string; content: unknown }[] }[]
 
 function script(...replies: ({ content?: string; calls?: [string, object][] })[]) {
   sent = []
@@ -63,6 +75,48 @@ describe('Trợ lý', () => {
     clearAccount()
     await waitFor(() => expect(within(nav).queryByRole('link', { name: /Trợ lý/ })).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Chưa thiết lập trợ lý AI' })).toBeInTheDocument()
+  })
+
+  it('attaches pictures (chosen or pasted), shows them, and sends them with the message', async () => {
+    script({ content: 'Biển này là **駅** (えき).' })
+    renderAt()
+    const file = (name: string) => new File(['x'], name, { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Chọn ảnh'), { target: { files: [file('bien.png')] } })
+    const tray = await screen.findByRole('list', { name: 'Ảnh đính kèm' })
+    expect(within(tray).getByRole('img', { name: 'Ảnh đính kèm 1' })).toHaveAttribute('src', `data:image/jpeg;base64,${btoa('bien.png')}`)
+
+    // Pasting a picture into the box adds it too.
+    fireEvent.paste(box(), { clipboardData: { files: [file('menu.png')], getData: () => '' } })
+    expect(await within(tray).findByRole('img', { name: 'Ảnh đính kèm 2' })).toBeInTheDocument()
+    await userEvent.click(within(tray).getByRole('button', { name: 'Bỏ ảnh 2' }))
+    expect(within(tray).queryByRole('img', { name: 'Ảnh đính kèm 2' })).not.toBeInTheDocument()
+
+    // Pictures alone are enough to send.
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+    const chat = await screen.findByRole('list', { name: 'Cuộc trò chuyện' })
+    expect(within(chat).getByRole('img', { name: 'Ảnh đã gửi 1' })).toBeInTheDocument()
+    expect(await within(chat).findByText('駅')).toBeInTheDocument()
+    expect(sent[0].messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Hãy xem ảnh này.' },
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${btoa('bien.png')}` } },
+      ],
+    })
+    expect(screen.queryByRole('list', { name: 'Ảnh đính kèm' })).not.toBeInTheDocument()
+  })
+
+  it('says why a picture was not added, and takes at most three per message', async () => {
+    renderAt()
+    const file = (name: string) => new File(['x'], name, { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Chọn ảnh'), { target: { files: [file('broken.png')] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không đọc được ảnh này.')
+
+    fireEvent.change(screen.getByLabelText('Chọn ảnh'), { target: { files: ['1.png', '2.png', '3.png', '4.png'].map(file) } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mỗi tin nhắn gửi được tối đa 3 ảnh.')
+    const tray = screen.getByRole('list', { name: 'Ảnh đính kèm' })
+    await waitFor(() => expect(within(tray).getAllByRole('img')).toHaveLength(3))
+    expect(screen.getByRole('button', { name: 'Đính kèm ảnh' })).toBeDisabled()
   })
 
   it('does the work asked for and shows what was done with the answer', async () => {

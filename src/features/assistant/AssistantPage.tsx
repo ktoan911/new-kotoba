@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { agent, useAgent, type ChatItem } from '../../ai/agent/store'
 import { useAiReady } from '../../ai/config'
@@ -6,6 +6,7 @@ import { useOnline } from '../../hooks/useOnline'
 import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Markdown from './Markdown'
+import { IMAGES_PER_MESSAGE, ImageError, prepareImage } from './image'
 import Icon from '../../ui/icons'
 import '../../ui/chat.css'
 import './assistant.css'
@@ -27,7 +28,14 @@ function Item({ item, busy }: { item: ChatItem; busy: boolean }) {
       return (
         <li className="bubble bubble-learner">
           <span className="bubble-name">Bạn</span>
-          <p className="bubble-text">{item.text}</p>
+          {item.images && item.images.length > 0 && (
+            <div className="bubble-images">
+              {item.images.map((src, i) => (
+                <img key={i} src={src} alt={`Ảnh đã gửi ${i + 1}`} />
+              ))}
+            </div>
+          )}
+          {item.text && <p className="bubble-text">{item.text}</p>}
         </li>
       )
     case 'assistant':
@@ -96,6 +104,10 @@ export default function AssistantPage() {
   const boxId = useId()
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const [images, setImages] = useState<string[]>([])
+  const [preparing, setPreparing] = useState(0)
+  const [imageError, setImageError] = useState('')
 
   // ?q= (from Thống kê) fills the box once; the address then loses it.
   useEffect(() => {
@@ -116,13 +128,43 @@ export default function AssistantPage() {
   }, [navigateTo, navigate])
 
   const length = [...draft.trim()].length
-  const canSend = ready && online && !busy && length > 0 && length <= MESSAGE_MAX
+  const canSend = ready && online && !busy && preparing === 0 && (length > 0 || images.length > 0) && length <= MESSAGE_MAX
 
-  const send = (text = draft) => {
-    if (!ready || !online || busy || !text.trim()) return
-    void agent.send(text)
+  const send = (text = draft, pictures = images) => {
+    if (!ready || !online || busy || preparing > 0 || (!text.trim() && pictures.length === 0)) return
+    void agent.send(text, pictures)
     setDraft('')
+    setImages([])
+    setImageError('')
     box.current?.focus()
+  }
+
+  /** Scales the chosen or pasted pictures down and adds them, up to `IMAGES_PER_MESSAGE`. */
+  const addImages = async (files: File[]) => {
+    const pictures = files.filter((f) => f.type.startsWith('image/'))
+    if (pictures.length === 0) return
+    const room = IMAGES_PER_MESSAGE - images.length
+    setImageError(pictures.length > room ? `Mỗi tin nhắn gửi được tối đa ${IMAGES_PER_MESSAGE} ảnh.` : '')
+    const take = pictures.slice(0, Math.max(0, room))
+    if (take.length === 0) return
+    setPreparing((n) => n + take.length)
+    for (const f of take) {
+      try {
+        const url = await prepareImage(f)
+        setImages((cur) => (cur.length < IMAGES_PER_MESSAGE ? [...cur, url] : cur))
+      } catch (e) {
+        setImageError(e instanceof ImageError ? e.message : 'Không đọc được ảnh này.')
+      } finally {
+        setPreparing((n) => n - 1)
+      }
+    }
+  }
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+    if (files.length === 0) return
+    e.preventDefault()
+    void addImages(files)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -203,15 +245,67 @@ export default function AssistantPage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           aria-describedby={`${boxId}-hint`}
+        />
+        {(images.length > 0 || preparing > 0) && (
+          <ul className="assistant-attachments" aria-label="Ảnh đính kèm">
+            {images.map((src, i) => (
+              <li key={src.slice(-32) + i}>
+                <img src={src} alt={`Ảnh đính kèm ${i + 1}`} />
+                <button
+                  type="button"
+                  className="assistant-attachment-remove"
+                  aria-label={`Bỏ ảnh ${i + 1}`}
+                  onClick={() => setImages((cur) => cur.filter((_, j) => j !== i))}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </li>
+            ))}
+            {preparing > 0 && (
+              <li className="assistant-attachment-busy" role="status">
+                Đang xử lý ảnh…
+              </li>
+            )}
+          </ul>
+        )}
+        {imageError && (
+          <p className="form-error" role="alert">
+            {imageError}
+          </p>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          aria-label="Chọn ảnh"
+          onChange={(e) => {
+            void addImages([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
         />
         <div className="assistant-composer-row">
           <p className="field-hint" id={`${boxId}-hint`}>
-            {online ? 'Gửi tới DeepInfra kèm danh sách tập. Ctrl+Enter để gửi.' : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
+            {online
+              ? 'Gửi tới DeepInfra kèm danh sách tập và ảnh đính kèm. Dán ảnh bằng Ctrl+V. Ctrl+Enter để gửi.'
+              : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
           </p>
-          <Button variant="primary" onClick={() => send()} disabled={!canSend}>
-            Gửi
-          </Button>
+          <div className="assistant-composer-actions">
+            <Button
+              onClick={() => picker.current?.click()}
+              disabled={busy || images.length + preparing >= IMAGES_PER_MESSAGE}
+              aria-label="Đính kèm ảnh"
+            >
+              <Icon name="image" size={18} />
+              <span className="assistant-attach-label">Ảnh</span>
+            </Button>
+            <Button variant="primary" onClick={() => send()} disabled={!canSend}>
+              Gửi
+            </Button>
+          </div>
         </div>
       </div>
     </div>

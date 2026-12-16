@@ -6,7 +6,7 @@ import { newId } from '../../lib/ids'
 import { setAccount } from '../../account/account'
 import { setAiFetch } from '../client'
 import type { ChatMessage } from '../types'
-import { MAX_STEPS, recentHistory, resolve, send, type AgentSession } from './loop'
+import { historyBytes, IMAGE_ONLY_TEXT, MAX_STEPS, recentHistory, resolve, send, type AgentSession } from './loop'
 import { TOOL_BY_NAME } from './tools'
 
 let d: KotobaDB
@@ -143,6 +143,56 @@ describe('Trợ lý loop', () => {
     expect(kept.length).toBeLessThan(messages.length)
     expect(kept.at(-1)).toBe(messages.at(-1))
     expect(recentHistory([{ role: 'user', content: 'y'.repeat(30_000) }], 20_000)).toHaveLength(1)
+  })
+
+  it('sends pictures with the message, and with every step of that turn', async () => {
+    const deck = await createDeck(d, { name: 'N5' })
+    const pic = `data:image/jpeg;base64,${'A'.repeat(200_000)}`
+    script({ calls: [['add_cards', { deckId: deck.id, cards: [{ front: '駅', back: 'えき · nhà ga' }] }]] }, { content: 'Đã thêm 駅.' })
+    const out = await send(session, 'Thêm từ trong ảnh vào N5', {}, [pic])
+    expect(out.text).toBe('Đã thêm 駅.')
+    const withPicture = {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Thêm từ trong ảnh vào N5' },
+        { type: 'image_url', image_url: { url: pic } },
+      ],
+    }
+    expect(requests[0].messages[1]).toEqual(withPicture)
+    expect(requests[1].messages[1]).toEqual(withPicture)
+    expect(requests[0].messages[0].content).toContain('attach pictures')
+  })
+
+  it('a message of only pictures asks the model to look at them', async () => {
+    script({ content: 'Đây là biển 駅.' })
+    await send(session, '', {}, ['data:image/jpeg;base64,AAAA'])
+    expect(requests[0].messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: IMAGE_ONLY_TEXT },
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } },
+      ],
+    })
+  })
+
+  it('history: older messages lose their pictures (a note stays), and a picture counts as a small fixed cost', async () => {
+    const pic = `data:image/jpeg;base64,${'A'.repeat(500_000)}`
+    const first: ChatMessage = {
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Đọc ảnh' },
+        { type: 'image_url', image_url: { url: pic } },
+        { type: 'image_url', image_url: { url: pic } },
+      ],
+    }
+    const newest: ChatMessage = { role: 'user', content: [{ type: 'text', text: 'Còn ảnh này?' }, { type: 'image_url', image_url: { url: pic } }] }
+    const messages: ChatMessage[] = [first, { role: 'assistant', content: 'Đó là 駅.' }, newest]
+    const kept = recentHistory(messages, 20_000)
+    expect(kept).toHaveLength(3)
+    expect(kept[0]).toEqual({ role: 'user', content: 'Đọc ảnh\n[2 ảnh đã gửi trước đó]' })
+    expect(kept[2]).toBe(newest)
+    expect(historyBytes(newest)).toBeLessThan(2_000)
+    expect(messages[0]).toBe(first)
   })
 
   it('Dừng while tools run: the calls not run are answered as cancelled, so the next message is valid', async () => {

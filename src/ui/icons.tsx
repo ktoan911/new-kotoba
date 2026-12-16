@@ -38,6 +38,7 @@ export const ICON_NAMES = [
   'star',
   'assistant',
   'chat',
+  'image',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
@@ -212,6 +213,14 @@ const SHAPES: Record<IconName, ReactNode> = {
     <>
       <path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9Z" />
       <path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h5" />
+    </>
+  ),
+  // A framed picture: a sun over hills.
+  image: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="9.5" r="1.75" />
+      <path d="m4 17.5 5-5 3.5 3.5 2.5-2.5 5 5" />
     </>
   ),
 }

@@ -9,7 +9,7 @@ import { abandon, resolve, send, type AgentSession, type Outcome, type Pending, 
  */
 
 export type ChatItem =
-  | { kind: 'user'; text: string }
+  | { kind: 'user'; text: string; images?: string[] }
   | { kind: 'assistant'; text: string | null; done: string[]; navigate?: string }
   | { kind: 'confirm'; summary: string; status: 'pending' | 'approved' | 'cancelled' }
   | { kind: 'error'; text: string }
@@ -84,15 +84,16 @@ function closePending(status: 'approved' | 'cancelled'): Pending | undefined {
 }
 
 export const agent = {
-  send(text: string): Promise<void> {
+  /** A learner message: text, pictures (`data:` URLs from `prepareImage`), or both. */
+  send(text: string, images: string[] = []): Promise<void> {
     const t = text.trim()
-    if (!t || state.busy) return Promise.resolve()
+    if ((!t && images.length === 0) || state.busy) return Promise.resolve()
     const s = sessionNow()
     // Writing something else instead of answering the card cancels it.
     const open = closePending('cancelled')
     if (open) abandon(s, open)
-    set({ items: [...state.items, { kind: 'user', text: t }] })
-    return run((o) => send(s, t, o))
+    set({ items: [...state.items, images.length ? { kind: 'user', text: t, images } : { kind: 'user', text: t }] })
+    return run((o) => send(s, t, o, images))
   },
   approve(): Promise<void> {
     if (state.busy || !pending) return Promise.resolve()

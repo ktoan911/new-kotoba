@@ -16,8 +16,11 @@ export const API = {
 export const PASSWORD_MIN = 4
 export const PASSWORD_MAX = 200
 
-/** Largest request body each function accepts (bytes); Vercel itself refuses bodies over 4.5 MB. */
-export const BODY_MAX = { account: 2 * 1024, sync: 4 * 1024 * 1024, ai: 96 * 1024 } as const
+/**
+ * Largest request body each function accepts (bytes); Vercel itself refuses bodies over 4.5 MB. An AI call
+ * may carry up to three pictures of at most 1,000,000 characters each (src/features/assistant/image.ts).
+ */
+export const BODY_MAX = { account: 2 * 1024, sync: 4 * 1024 * 1024, ai: 4 * 1024 * 1024 } as const
 
 /** The model every AI call uses; the server sets it, the client never sends it. */
 export const AI_MODEL = 'Qwen/Qwen4-35B-A3B'
