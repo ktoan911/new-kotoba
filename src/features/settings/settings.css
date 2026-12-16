@@ -23,6 +23,13 @@
 
 .settings-heading {
   margin: 0;
+  scroll-margin-top: calc(env(safe-area-inset-top) + var(--space-6));
+}
+
+@media (min-width: 768px) {
+  .settings-heading {
+    scroll-margin-top: calc(env(safe-area-inset-top) + var(--topbar-height) + var(--space-6));
+  }
 }
 
 .settings-subheading {

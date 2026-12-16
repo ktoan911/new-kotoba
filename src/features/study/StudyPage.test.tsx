@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote, type NoteInput } from '../../db/notes'
-import { getMeta, getSettings, saveSettings } from '../../db/settings'
+import { getMeta, getSettings, saveSettings, setMeta } from '../../db/settings'
 import { clearUndo } from '../../db/study'
 import { newId } from '../../lib/ids'
 import { dayKey } from '../../lib/srs/day'
@@ -683,7 +683,7 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
     expect(screen.getByRole('checkbox', { name: 'Tất cả các tập' })).not.toBeChecked()
   })
 
-  it('dải nhắc học đóng được trong ngày; dải nhắc sao lưu khi chưa sao lưu', async () => {
+  it('giữ lời nhắc đến giờ học trên trang và đưa nhắc sao lưu vào chuông Thông báo', async () => {
     await addDeck()
     await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
     // 04:00 is when the study day starts, so its reminder has always passed.
@@ -691,12 +691,23 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
     const user = userEvent.setup()
     renderPage()
     expect(await screen.findByText(/Đến giờ học rồi/)).toBeInTheDocument()
-    expect(screen.getByText(/sao lưu/)).toBeInTheDocument()
+    const bell = await screen.findByRole('button', { name: 'Thông báo' })
+    await waitFor(() => expect(bell).toHaveTextContent('1'))
+    expect(screen.queryByText(/sao lưu dữ liệu/)).not.toBeInTheDocument()
 
     const reminder = screen.getByText(/Đến giờ học rồi/).closest('.banner') as HTMLElement
     await user.click(within(reminder).getByRole('button', { name: 'Đóng' }))
     await waitFor(() => expect(screen.queryByText(/Đến giờ học rồi/)).not.toBeInTheDocument())
     expect(await getMeta(d, 'reminderDismissed')).toBe(dayKey(Date.now(), 4))
+
+    await user.click(bell)
+    const dialog = within(screen.getByRole('dialog', { name: 'Thông báo' }))
+    expect(dialog.getByText(/chưa sao lưu dữ liệu/)).toBeVisible()
+    expect(dialog.getByRole('link', { name: 'Sao lưu' })).toHaveAttribute('href', '/settings#backup')
+    await user.keyboard('2{ArrowLeft}{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bell).toHaveFocus()
+    expect(await logs()).toHaveLength(0)
   })
 
   it('dải nhắc học tự hiện khi qua giờ nhắc lúc app đang mở, kể cả sau nửa đêm', async () => {
@@ -717,7 +728,8 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
     expect(screen.getByText(/Đến giờ học rồi/)).toBeInTheDocument()
   })
 
-  it('dải cảnh báo dồn thẻ khi một ngày tới có quá nhiều thẻ ôn', async () => {
+  it('gom cả hai lời nhắc vào chuông và cập nhật số lượng khi các điều kiện thay đổi', async () => {
+    const user = userEvent.setup()
     await addDeck()
     const note = await addNote(d, 'a', word('いぬ', 'いぬ', 'con chó'))
     const [c] = await d.cards.where('noteId').equals(note.id).toArray()
@@ -729,7 +741,27 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
         fsrs: { ...c.fsrs, state: 2 as const, reps: 3, due: tomorrow },
       })),
     )
+    await setMeta(d, 'lastBackupAt', Date.now() - 15 * 86_400_000)
     renderPage()
-    expect(await screen.findByText(/dồn/)).toBeInTheDocument()
+    const bell = await screen.findByRole('button', { name: 'Thông báo' })
+    await waitFor(() => expect(bell).toHaveTextContent('2'))
+    expect(screen.queryByText(/giảm số từ mới/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Đã lâu chưa sao lưu/)).not.toBeInTheDocument()
+
+    await user.click(bell)
+    const dialog = within(screen.getByRole('dialog', { name: 'Thông báo' }))
+    expect(dialog.getByText(/dồn tới 25 thẻ ôn/)).toBeVisible()
+    expect(dialog.getByRole('link', { name: 'Chỉnh số từ mới' })).toHaveAttribute('href', '/settings#review')
+    expect(dialog.getByText(/Đã lâu chưa sao lưu/)).toBeVisible()
+    await setMeta(d, 'lastBackupAt', Date.now())
+    await waitFor(() => expect(bell).toHaveTextContent('1'))
+    expect(dialog.queryByRole('link', { name: 'Sao lưu' })).toBeNull()
+    expect(dialog.getByText(/giảm số từ mới/)).toBeVisible()
+
+    await d.cards.where('fsrs.state').equals(2).delete()
+    expect(await dialog.findByText('Bạn không có thông báo nào.')).toBeVisible()
+    expect(bell).toHaveTextContent(/^$/)
+    await user.click(dialog.getByRole('button', { name: 'Đóng' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

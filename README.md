@@ -4,6 +4,7 @@
 
 - **Thẻ hai mặt** (mặt trước / mặt sau, chữ tự do, nhiều dòng). Nhập như Quizlet: dán văn bản hoặc chọn tệp `.txt/.csv/.tsv`, chọn dấu ngăn giữa hai mặt và giữa các thẻ, xem trước rồi nhập. Có bộ mẫu N5 (15 thẻ) một chạm.
 - **Học hôm nay**: thẻ to, chạm hoặc Space để lật (lật qua lại bao nhiêu lần cũng được, có hiệu ứng xoay 3D), chấm **Chưa thuộc** / **Đã thuộc** bằng nút, phím hoặc **vuốt trái/phải**, hoàn tác. App tự chọn thẻ đến hạn ôn cộng một số từ mới mỗi ngày; hết thì "Học thêm 10 từ mới".
+- **Thông báo**. Bấm chuông cạnh “Học hôm nay” để xem lời nhắc sao lưu và gợi ý giảm số từ mới khi sắp dồn thẻ ôn. Số trên chuông cho biết có bao nhiêu lời nhắc. Bấm từng lời nhắc để mở đúng mục trong Cài đặt. Chuông hoạt động cả khi chưa cấp quyền thông báo cho trình duyệt.
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
 - **Tra Hán tự ngoại tuyến**. Bôi đen chữ trên thẻ rồi bấm “Tra Hán tự”, hoặc bấm 漢 để tra cả mặt thẻ. Bảng tra có 6.359 chữ với số nét, nghĩa và các âm đọc có sẵn. Chữ từ Mazii có thêm cấp JLPT và các mục **Cấu tạo**, **Ví dụ**, **Bình luận** khi có dữ liệu.
 - **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.

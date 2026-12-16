@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import type { Settings } from '../../db/types'
 import { useSettings } from '../../hooks/useLiveQuery'
 import Button from '../../ui/Button'
@@ -23,16 +23,18 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h)
 interface SectionProps {
   title: string
   icon: IconName
+  anchor?: string
   danger?: boolean
   children: ReactNode
 }
 
 /** A settings group: a card with an icon, a title and the group's fields. */
-function Section({ title, icon, danger, children }: SectionProps) {
-  const id = useId()
+function Section({ title, icon, anchor, danger, children }: SectionProps) {
+  const generatedId = useId()
+  const id = anchor ?? generatedId
   return (
     <section className={danger ? 'settings-section settings-danger' : 'settings-section'} aria-labelledby={id}>
-      <h2 className="section-title settings-heading" id={id}>
+      <h2 className="section-title settings-heading" id={id} tabIndex={anchor ? -1 : undefined}>
         <span className="section-icon">
           <Icon name={icon} />
         </span>
@@ -153,6 +155,16 @@ function StorageStatus() {
 /** Cài đặt (TK §9): every setting saves itself on change; plus storage, Nhập, backup, reminder, wipe. */
 export default function SettingsPage() {
   const s = useSettings()
+  const { hash } = useLocation()
+  const loaded = !!s
+
+  // HashRouter cannot scroll to the inner fragment until the settings have loaded.
+  useEffect(() => {
+    if (!loaded || (hash !== '#review' && hash !== '#backup')) return
+    const heading = document.getElementById(hash.slice(1))
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView?.({ block: 'start' })
+  }, [hash, loaded])
 
   if (!s) {
     return (
@@ -174,7 +186,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <Section title="Lịch ôn" icon="calendar">
+      <Section title="Lịch ôn" icon="calendar" anchor="review">
         <RangeField
           field="desiredRetention"
           label="Tỉ lệ nhớ mong muốn"
@@ -296,7 +308,7 @@ export default function SettingsPage() {
         <AccountSection />
       </Section>
 
-      <Section title="Sao lưu và khôi phục" icon="download">
+      <Section title="Sao lưu và khôi phục" icon="download" anchor="backup">
         <BackupSection />
       </Section>
 
