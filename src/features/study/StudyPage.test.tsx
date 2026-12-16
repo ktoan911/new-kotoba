@@ -12,13 +12,37 @@ import { dayKey } from '../../lib/srs/day'
 import type { KanjiEntry } from '../../lib/kanji/dict'
 import StudyPage from './StudyPage'
 
-// The kanji sheet reads this small dictionary instead of fetching public/data/kanji.json.
+// Use a small fixture in place of the offline dictionary.
 vi.mock('../../lib/kanji/dict', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/kanji/dict')>()),
   loadKanjiDict: async () =>
     new Map<string, KanjiEntry>([
-      ['学', { char: '学', hanViet: ['học'], on: ['ガク'], kun: ['まな.ぶ'], meanings: ['study'], strokes: 8 }],
-      ['生', { char: '生', hanViet: ['sinh'], on: ['セイ'], kun: ['い.きる'], meanings: ['life'], strokes: 5 }],
+      ['学', {
+        source: 'mazii',
+        kanji: '学',
+        level: '5',
+        han_viet: 'HỌC',
+        onyomi: 'ガク',
+        kunyomi: 'まな.ぶ',
+        meaning: 'trường học; cơ sở giáo dục',
+        stroke_count: '8',
+        composition: [],
+        examples: [],
+        top_comments: [],
+      }],
+      ['生', {
+        source: 'mazii',
+        kanji: '生',
+        level: '5',
+        han_viet: 'SANH, SINH',
+        onyomi: 'セイ ショウ',
+        kunyomi: 'い.きる',
+        meaning: 'sinh ra; tạo ra',
+        stroke_count: '5',
+        composition: [],
+        examples: [],
+        top_comments: [],
+      }],
     ]),
 }))
 
@@ -567,8 +591,11 @@ describe('StudyPage — tra Hán tự', () => {
     await waitFor(() => expect(shownText()).toBe('学生'))
     await user.click(within(card()).getByRole('button', { name: 'Tra các chữ Hán trên thẻ' }))
     const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
-    expect(await within(sheet).findByText('HỌC')).toBeInTheDocument()
-    expect(within(sheet).getByText('SINH')).toBeInTheDocument()
+    expect(await within(sheet).findByRole('heading', { name: '学' })).toBeVisible()
+    expect(within(sheet).getByText('trường học; cơ sở giáo dục')).toBeVisible()
+    await user.click(within(sheet).getByRole('button', { name: /生/ }))
+    expect(within(sheet).getByRole('heading', { name: '生' })).toBeVisible()
+    expect(within(sheet).getByText('sinh ra; tạo ra')).toBeVisible()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -611,7 +638,8 @@ describe('StudyPage — tra Hán tự', () => {
     await user.click(await screen.findByRole('button', { name: 'Tra Hán tự' }))
     const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
     expect(await within(sheet).findByText('HỌC')).toBeInTheDocument()
-    expect(within(sheet).queryByText('SINH')).not.toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: /生/ })).not.toBeInTheDocument()
+    expect(within(sheet).queryByRole('heading', { name: '生' })).not.toBeInTheDocument()
     expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
     await act(() => new Promise((r) => setTimeout(r, 50)))
     expect(await logs()).toHaveLength(0)

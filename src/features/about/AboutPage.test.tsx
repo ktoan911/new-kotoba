@@ -65,18 +65,19 @@ describe('AboutPage', () => {
     }
   })
 
-  it('ghi nguồn dữ liệu Hán tự KANJIDIC2 (EDRDG, CC BY-SA 4.0) kèm liên kết', () => {
+  it('phân biệt dữ liệu Mazii và phần bổ sung KANJIDIC2 kèm giấy phép', () => {
     render(<AboutPage />)
     const heading = screen.getByRole('heading', { name: 'Dữ liệu Hán tự' })
     const section = heading.nextElementSibling as HTMLElement
-    expect(section).toHaveTextContent(/Dữ liệu Hán tự: KANJIDIC2 © EDRDG, giấy phép CC BY-SA 4\.0/)
-    expect(within(section).getByRole('link', { name: 'KANJIDIC2' })).toHaveAttribute(
-      'href',
-      'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project',
-    )
+    expect(section).toHaveTextContent('6.359 chữ')
+    expect(section).toHaveTextContent('2.229 chữ từ N5 đến N1')
+    expect(section).toHaveTextContent('nghĩa tiếng Việt')
+    expect(section).toHaveTextContent('4.130 chữ còn lại có nghĩa tiếng Anh')
+    expect(section).toHaveTextContent('KANJIDIC2 © EDRDG')
+    expect(within(section).getByRole('link', { name: 'Mazii' })).toHaveAttribute('href', 'https://mazii.net/')
     expect(within(section).getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
-      'href',
-      'https://creativecommons.org/licenses/by-sa/4.0/',
+      'href', 'https://creativecommons.org/licenses/by-sa/4.0/',
     )
+    expect(within(section).getByRole('link', { name: 'chi tiết' })).toHaveAttribute('href', './kanji_dict/LICENSE-kanjidic2.txt')
   })
 })

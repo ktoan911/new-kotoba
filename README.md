@@ -5,7 +5,7 @@
 - **Thẻ hai mặt** (mặt trước / mặt sau, chữ tự do, nhiều dòng). Nhập như Quizlet: dán văn bản hoặc chọn tệp `.txt/.csv/.tsv`, chọn dấu ngăn giữa hai mặt và giữa các thẻ, xem trước rồi nhập. Có bộ mẫu N5 (15 thẻ) một chạm.
 - **Học hôm nay**: thẻ to, chạm hoặc Space để lật (lật qua lại bao nhiêu lần cũng được, có hiệu ứng xoay 3D), chấm **Chưa thuộc** / **Đã thuộc** bằng nút, phím hoặc **vuốt trái/phải**, hoàn tác. App tự chọn thẻ đến hạn ôn cộng một số từ mới mỗi ngày; hết thì "Học thêm 10 từ mới".
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
-- **Tra Hán tự** offline: bôi đen chữ có kanji trên thẻ rồi bấm "Tra Hán tự" (hoặc nút 漢 để tra mọi kanji ở mặt đang hiện): âm **Hán Việt**, On, Kun, nghĩa tiếng Anh, số nét.
+- **Tra Hán tự ngoại tuyến**. Bôi đen chữ trên thẻ rồi bấm “Tra Hán tự”, hoặc bấm 漢 để tra cả mặt thẻ. Bảng tra có 6.359 chữ với số nét, nghĩa và các âm đọc có sẵn. Chữ từ Mazii có thêm cấp JLPT và các mục **Cấu tạo**, **Ví dụ**, **Bình luận** khi có dữ liệu.
 - **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
 - **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
@@ -84,7 +84,7 @@ src/
   lib/               logic thuần, không import Dexie/React/db (có Vitest cạnh từng file)
     srs/             fsrs.ts (bọc ts-fsrs), day.ts (mốc 4:00), queue.ts (hàng đợi, giới hạn), format.ts
     flashImport/     split (tách thẻ, đoán dấu ngăn), plan (Mới/Cập nhật/Trùng/Thiếu mặt), tsv (xuất tập)
-    kanji/           dict.ts (tải lười data/kanji.json, tách kanji, tra tối đa 12 chữ)
+    kanji/           dict.ts (gộp hai nguồn khi cần, tách kanji, tra tối đa 12 chữ)
     ics.ts, stats.ts, providers.ts (§10), speech.ts, shuffle.ts, shortcuts.ts, decks.ts, format.ts, ids.ts …
   data/              n5.tsv (bộ mẫu 15 thẻ, đóng gói vào mã bằng `?raw`)
   features/          màn hình: study (Học, vuốt, thẻ lật), browse (Lật thẻ tự do), kanji (nút Tra, bảng tra), deck,
@@ -93,9 +93,8 @@ src/
   ui/                Dialog, Toast, Button, Banner, Chart (SVG), Icon, ErrorBoundary
   pwa/               đăng ký service worker, thông báo cục bộ, nhận dạng iOS, kiểm tra header hosting
   styles/            tokens.css (màu, theme sáng/tối), base.css, buttons.css, nav.css, dialog.css, toast.css, forms.css, fonts.ts
-scripts/             size.mjs (ngân sách JS), sizeLib.mjs, build-icons.mjs (icon, ảnh khởi động),
-                     build-kanji.mjs + hanviet-overrides.json (dữ liệu Hán tự)
-public/              icons/, splash/, data/ (kanji.json, LICENSE-kanji.txt), _headers, robots.txt
+scripts/             size.mjs (ngân sách JS), sizeLib.mjs, build-icons.mjs (icon, ảnh khởi động)
+public/              icons/, splash/, kanji_dict/ (Mazii, phần bổ sung KANJIDIC2 và giấy phép), _headers, robots.txt
 e2e/                 Playwright: journey (cả hành trình), study, import, browse, kanji, layout (360 px), offline
 perf/                đo độ trễ chấm điểm (không chạy trong CI)
 .github/workflows/   ci.yml
@@ -244,12 +243,12 @@ Chạy thử trên máy: tạo `.env.local` (không commit) với 5 biến trên
 
 ## Dữ liệu Hán tự
 
-Dữ liệu Hán tự: [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG, giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([giấy phép của EDRDG](https://www.edrdg.org/edrdg/licence.html)). Tệp đã biến đổi `public/data/kanji.json` vẫn theo CC BY-SA 4.0 (xem `public/data/LICENSE-kanji.txt`).
+Kotoba tra được **6.359 chữ** từ hai tệp trong `public/kanji_dict/`. Khi một chữ có ở cả hai nguồn, ứng dụng giữ nguyên mục từ Mazii.
 
-- `public/data/kanji.json` (được commit) có mọi chữ JIS X 0208 của KANJIDIC2 cùng các chữ thường dụng nằm ngoài JIS X 0208 (𠮟 剝 塡 頰): 6.359 chữ, ~556 KB, ~185 KB gzip. Mỗi chữ: `[hánViệt[], on[], kun[], nghĩaTiếngAnh[], sốNét]`; âm Hán Việt tối đa 3, chữ thường.
-- Tạo lại (cần mạng): `bin/n node scripts/build-kanji.mjs`, hoặc tải `kanjidic2.xml.gz` trước rồi `bin/n node scripts/build-kanji.mjs đường/dẫn/kanjidic2.xml.gz` (tệp phải nằm trong thư mục dự án vì Docker chỉ gắn thư mục này; đừng commit tệp XML). Script báo số chữ có âm Hán Việt và **thất bại** nếu ít hơn 2.100 chữ thường dụng có âm.
-- `scripts/hanviet-overrides.json` (tối đa 50 mục) thay danh sách âm Hán Việt của một chữ: đưa âm thông dụng lên đầu khi KANJIDIC2 xếp khác, hoặc bổ sung chữ KANJIDIC2 không có âm. `src/lib/kanji/dataSpotCheck.test.ts` kiểm âm đầu của 30 chữ thông dụng.
-- App tải tệp lần đầu khi cần tra (`loadKanjiDict`), không nằm trong JS tải đầu; service worker precache tệp nên tra được khi không có mạng.
+- [Mazii](https://mazii.net/) cung cấp **2.229 chữ** từ N5 đến N1, **20.638 ví dụ** và **10.802 bình luận**. Tệp `mazii_kanji.json` giữ nguyên các trường của nguồn và mọi cách đọc, chẳng hạn 一日 có cả いちにち, いちじつ và ついたち.
+- `kanjidic2_extra.json` chứa **4.130 chữ** còn thiếu, trích từ bản từ điển cũ của Kotoba. Mỗi chữ giữ nguyên dữ liệu `[hánViệt[], on[], kun[], nghĩaTiếngAnh[], sốNét]`. Nguồn [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) © EDRDG. Tệp bổ sung dùng giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([chi tiết](public/kanji_dict/LICENSE-kanjidic2.txt)).
+- `loadKanjiDict` đọc song song hai tệp khi tra lần đầu. Service worker lưu sẵn cả hai (khoảng 4,76 MiB) để dùng ngoại tuyến. Từ điển nằm ngoài gói JavaScript và tách biệt với dữ liệu học, sao lưu và đồng bộ.
+- Khi cập nhật Mazii, bỏ các chữ đã có trong Mazii khỏi tệp bổ sung và đối chiếu số lượng cùng các mục mẫu trong `src/lib/kanji/dataSpotCheck.test.ts`. Chạy `npm run build` và `npx playwright test e2e/kanji.spec.ts` để kiểm tra cả tra cứu ngoại tuyến.
 
 ## Đưa lên mạng (Vercel)
 
@@ -287,7 +286,7 @@ Sau đó:
 
 ## Các giai đoạn sau
 
-Chưa làm, theo `docs/requirements.md`: từ điển offline đầy đủ (JMdict, thứ tự nét, tra theo bộ thủ), phương pháp học sâu hơn (đoán âm On từ Hán Việt, mẹo nhớ), giai đoạn 5 đồng bộ Firebase (tùy chọn). Giai đoạn 1.5 đã làm trước phần tra Hán tự (KANJIDIC2) và bỏ các màn Luyện tập, Tra từ.
+Chưa làm, theo `docs/requirements.md`: từ điển offline đầy đủ (JMdict, thứ tự nét, tra theo bộ thủ), phương pháp học sâu hơn (đoán âm On từ Hán Việt, mẹo nhớ), giai đoạn 5 đồng bộ Firebase (tùy chọn). Giai đoạn 1.5 đã làm trước phần tra Hán tự và bỏ các màn Luyện tập, Tra từ.
 
 
 ## Tiêu chí hoàn thành §11
@@ -428,7 +427,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Chấm **hai mức** (Chưa thuộc = Again, Đã thuộc = Good), bỏ Khó/Dễ cho giống Quizlet; FSRS vẫn tính lịch. **Thay thế** bốn mức Quên/Khó/Được/Dễ của giai đoạn 1.
 - Thêm **"Lật thẻ tự do"** (`#/flashcards`): đúng nghĩa "giống Quizlet" (duyệt bộ thẻ) mà không đụng lịch ôn.
 - Giữ **nhãn (tags), thống kê, nhắc giờ học, sao lưu**. Khi chuyển dữ liệu cũ, ví dụ và mẹo nhớ được đưa vào mặt sau (không mất chữ), chỉ ảnh bị bỏ khỏi giao diện (dữ liệu ảnh vẫn giữ).
-- Bản thiết kế được rà soát và duyệt kèm **12 thay đổi** (2026-12-10), đã áp dụng: nguồn Hán Việt là KANJIDIC2, bỏ JLPT (giờ chỉ là nhãn), phủ JIS X 0208, quy tắc giữ thẻ/log khi chuyển dữ liệu, giữ ảnh cũ, quy tắc trùng/cập nhật khi nhập, tách theo dấu phẩy đầu tiên, phạm vi tra.
+- Bản thiết kế được rà soát và duyệt ngày 2026-12-10. Các quyết định về chuyển dữ liệu, giữ ảnh cũ, xử lý thẻ trùng và tách theo dấu phẩy đầu tiên vẫn áp dụng. Dữ liệu tra Hán tự được cập nhật ngày 2026-12-16.
 - Kiểm thử e2e **chỉ chạy Chromium**; vuốt và bôi đen trên iOS cần thử tay (nút 漢 là đường dự phòng). Xem "Kiểm tra tay".
 
 ### Thiết kế lại giai đoạn 1.5: các quyết định khi làm (theo task)
@@ -438,9 +437,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Kiểu `ReviewLog` giữ nguyên (`mode`, `typedAnswer?` để đọc log cũ); `grade` không còn nhận `typedAnswer`. Chấm còn hai nút: "Chưa thuộc" (1, ←) = Again, "Đã thuộc" (2, →) = Good; vẫn chỉ chấm sau khi lật. Phát âm đọc mặt trước.
 - "Dùng bộ mẫu N5" (trang Học trống) chỉ **thêm** thẻ chưa có trong tập "Mẫu N5", không ghi đè mặt sau đã sửa (hay đã chuyển từ dữ liệu cũ). Ở trang Nhập, nút này chỉ điền văn bản mẫu để xem trước, rồi nhập như mọi văn bản (thẻ có mặt sau khác là "Cập nhật").
 - Nhập vào "Tập mới" luôn tạo tập gốc. Form thẻ không có chỗ tải ảnh mới (đặc tả §5.1), ảnh cũ được giữ khi lưu. Bỏ bộ lọc JLPT (JLPT giờ là nhãn) và liên kết "mẹo nhớ" ở huy hiệu "Hay quên". Xuất tập chỉ còn `.tsv`, gồm cả các tập con như trước. Gỡ `wanakana`, `CharGrid`, `lib/image.ts` (không còn dùng).
-- **Dữ liệu Hán tự (task 7).** Nguồn duy nhất là XML KANJIDIC2 của EDRDG (trường `reading r_type="vietnam"`), tải trong Docker bằng `fetch` của Node, giải nén bằng `node:zlib`, tách bằng regex theo từng khối `<character>` (không thêm phụ thuộc). Lấy chữ có mã `jis208` **và** mọi chữ lớp 1–8 (thường dụng), để 𠮟 剝 塡 頰 (thường dụng nhưng ngoài JIS X 0208) cũng có mặt. Âm Hán Việt được chuẩn hóa NFC (KANJIDIC2 viết một số âm bằng dấu tổ hợp, vd `ho` + dấu nặng rời), giữ nguyên kiểu bỏ dấu của nguồn (`thủy`); test so âm sau khi bỏ khác biệt vị trí dấu. Chỉ lấy nghĩa không có `m_lang` (tiếng Anh), `stroke_count` đầu tiên, giữ nguyên ký hiệu `.`/`-` của âm Kun. JSON gọn, mỗi chữ một dòng để diff dễ đọc khi build lại.
-- Override Hán Việt (8 mục): đổi thứ tự 生 sinh, 本 bản, 読 độc, 山 sơn, 会 hội (KANJIDIC2 xếp sanh, bổn, đậu, san, cối trước); 込 → `vào` (chữ Nhật tự tạo, KANJIDIC2 ghi `liêu`; KANJIDIC2 cũng dùng nhãn theo nghĩa cho các chữ tự tạo khác như 峠 đèo, 枠 khung); 𠮟 và 剝 lấy đúng âm của dị thể JIS X 0208 trong KANJIDIC2 (叱 sất; 剥 bác, phốc, bóc).
-- `loadKanjiDict` tải `new URL('data/kanji.json', document.baseURI)`: app dùng `base: './'` và HashRouter, `document.baseURI` là trang `index.html` (phần `#/…` không tính), nên đường dẫn đúng cả khi app nằm trong thư mục con; trùng với mục precache `data/kanji.json` (tính theo phạm vi service worker). Lỗi tải (mạng hoặc HTTP không ok) bị quên đi để lần gọi sau tải lại.
+- **Dữ liệu Hán tự (2026-12-16).** Bảng tra và công cụ `lookup_kanji` của trợ lý ưu tiên Mazii, bổ sung chữ còn thiếu từ KANJIDIC2 và giữ thứ tự âm Hán Việt của từng nguồn. Bình luận và danh sách ví dụ chỉ hiển thị trong bảng tra. Ứng dụng lấy đường dẫn tệp theo `document.baseURI` để chạy trong thư mục con và cho phép tải lại khi gặp lỗi.
 - Trang Giới thiệu: thêm mục "Dữ liệu Hán tự", sửa bảng phông chữ thành Be Vietnam Pro và Noto Sans JP (Klee One, Zen Kaku Gothic New đã bỏ ở thiết kế mới).
 - **Giao diện các màn còn lại (task 9).** Kho từ có ô "Tìm tập" lọc theo tên/đường dẫn tập (khớp không dấu, hiện danh sách phẳng theo đường dẫn); "Nhập thẻ" và "Thêm thẻ" ở đầu trang (khi đang mở một tập thì nhắm vào tập đó), "Tạo tập mới" là ô viền đứt cuối danh sách. Tập không có màu dùng nền chuyển sắc của logo cho ô chữ cái đầu. Trên điện thoại, bảng từ của tập không có tập con ẩn cột Tập. Thanh thao tác hàng loạt nổi trên thanh điều hướng. Nút "Xóa" và nút đóng luôn nằm cố định cạnh nhau; "Gắn tag", "Chuyển tập", "Tạm ẩn" hiện thẳng; "Bỏ tag", "Bỏ tạm ẩn", "Học lại từ đầu" nằm trong menu "⋯" (dùng được bằng phím mũi tên, Home/End, Esc; vẫn hỏi lại bằng hộp thoại như cũ). Trên điện thoại các nút xuống dòng vừa khung 360 px, không cuộn ngang. Trang Nhập nhận cả tệp kéo thả vào ô dán. Cảnh báo ngoặc kép: khi tách theo Tab/phẩy, một thẻ trải nhiều dòng mà có số dấu `"` lẻ thì báo dòng của thẻ đó (`unclosedQuoteLine`). Khi đổi tập nhận, kết quả đọc thẻ có sẵn được gắn mã tập; chưa khớp thì coi như đang tải (không hiện trạng thái, nút Nhập tắt). Ô "Chuỗi hiện tại" ở Thống kê dùng nền màu chính (cặp chữ/nền đã có test) thay vì nền chuyển sắc, vì chữ trắng trên đầu sáng của dải chuyển sắc chưa đạt 4.5:1. Cài đặt: các mục bật/tắt là công tắc (`role="switch"`), giao diện chọn bằng nút phân đoạn, Nhập thẻ và Giới thiệu là hai dòng liên kết, "Thẻ hay quên" gộp vào "Thẻ học". Màn Học kéo trang xuống sát thanh điều hướng để thẻ cao hơn khi có banner.
 - **Task 10 (dọn cuối).** Tiêu đề form là "Thêm thẻ" / "Sửa thẻ" (khớp nút "Thêm thẻ"). Trên điện thoại, tiêu đề cột "Tập" của bảng thẻ cũng ẩn khi tập không có tập con (trước đó chỉ ẩn ô dữ liệu). PNG icon và ảnh khởi động nén bằng pngquant + oxipng một lần (xem `scripts/build-icons.mjs`), nên pwa-512 từ ~111 KB còn ~7 KB, maskable ~87 KB còn ~12 KB, ảnh khởi động ~45 KB còn ~5-14 KB; chạy lại `build-icons.mjs` thì phải nén lại. `e2e/journey.spec.ts` là bài e2e cả hành trình (app trống → bộ mẫu N5 → học → màn xong → Lật thẻ tự do → nhập 猫/犬 → nhập lại ra "Trùng"); các bài còn lại giữ nguyên chiều sâu từng phần.

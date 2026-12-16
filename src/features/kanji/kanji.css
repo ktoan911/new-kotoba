@@ -36,25 +36,82 @@
   height: 1.25rem;
 }
 
-/* ---------- Sheet: one block per kanji ---------- */
+/* ---------- Sheet ---------- */
 
-.kanji-list {
+.dialog:has(.kanji-results),
+.dialog-body:has(> .kanji-results),
+.kanji-results {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  list-style: none;
+  min-height: 0;
 }
 
-.kanji-item {
+.dialog:has(.kanji-results) {
+  overflow: hidden;
+}
+
+.dialog:has(.kanji-results) > .dialog-header,
+.dialog:has(.kanji-results)::before {
+  flex-shrink: 0;
+}
+
+.dialog-body:has(> .kanji-results) {
+  padding-inline: var(--space-4);
+}
+
+.kanji-switcher {
+  flex-shrink: 0;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+}
+
+.kanji-switcher button {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-family: var(--font-ja);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.kanji-switcher button:hover {
+  border-color: var(--color-border-strong);
+}
+
+.kanji-switcher button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.kanji-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-card);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kanji-content:focus-visible,
+.kanji-details summary:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.kanji-overview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .kanji-char {
@@ -62,14 +119,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 5rem;
-  height: 5rem;
+  width: 3.5rem;
+  height: 3.5rem;
   margin: 0;
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
   color: var(--color-on-primary-soft);
   font-family: var(--font-ja);
-  font-size: 3.25rem;
+  font-size: var(--fs-2xl);
   font-weight: 500;
   line-height: 1;
 }
@@ -81,23 +138,33 @@
 
 .kanji-hanviet {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0.03em;
+  line-height: 1.3;
+}
+
+.kanji-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
 }
 
 .kanji-readings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+}
+
+.kanji-overview + .kanji-readings {
+  margin-top: var(--space-2);
 }
 
 .kanji-readings-label {
-  min-width: 2.5rem;
-  padding: 0.0625rem var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-primary-soft);
   color: var(--color-on-primary-soft);
@@ -106,30 +173,85 @@
   text-align: center;
 }
 
-.kanji-reading {
-  padding: 0.0625rem var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-  font-family: var(--font-ja);
-  font-size: var(--fs-sm);
+/* Keep each reading together, including okurigana after a dot and affixes marked with a hyphen. */
+.kanji-reading > span {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .kanji-meanings {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-2) 0;
+}
+
+.kanji-missing {
+  margin: 0;
+  color: var(--color-text-muted);
   font-size: var(--fs-sm);
 }
 
-.kanji-strokes,
-.kanji-missing {
-  margin: var(--space-1) 0 0;
+.kanji-details {
+  border-top: 1px solid var(--color-border);
+}
+
+.kanji-details:first-of-type {
+  margin-top: var(--space-2);
+}
+
+.kanji-details summary {
+  min-height: var(--touch-min);
+  padding-block: var(--space-3);
+  color: var(--color-on-primary-soft);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kanji-detail-count {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+.kanji-components,
+.kanji-detail-list {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.kanji-components,
+.kanji-components li,
+.kanji-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.kanji-components li {
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+}
+
+.kanji-components [lang='ja'],
+.kanji-detail-meta [lang='ja'] {
+  font-family: var(--font-ja);
+}
+
+.kanji-detail-list li + li {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.kanji-detail-meta span {
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
 }
 
-.kanji-missing {
-  margin-top: var(--space-4);
-  font-size: var(--fs-sm);
+.kanji-detail-list p {
+  margin: var(--space-1) 0 0;
 }
 
 .kanji-error {
@@ -142,17 +264,4 @@
 
 .kanji-error p {
   margin: 0;
-}
-
-@media (max-width: 359px) {
-  .kanji-item {
-    gap: var(--space-3);
-    padding: var(--space-3);
-  }
-
-  .kanji-char {
-    width: 4rem;
-    height: 4rem;
-    font-size: 2.5rem;
-  }
 }

@@ -32,6 +32,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,json,txt}'],
+        // Keep the full Mazii dictionary (4.5 MiB of JSON) available on the very first offline lookup.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // dict/: phase 2 dictionary shards, fetched on demand. splash/: iOS fetches its one launch image at install.
         globIgnores: ['**/node_modules/**/*', 'dict/**', 'splash/**'],
         navigateFallback: 'index.html',
