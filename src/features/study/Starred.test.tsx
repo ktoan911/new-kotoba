@@ -59,6 +59,8 @@ describe('☆ Gắn sao', () => {
     renderAt('/')
     await screen.findByText('潰す')
     const star = within(card()).getByRole('button', { name: 'Gắn sao' })
+    // StarButton is disabled until its own IndexedDB query resolves, even when the card is visible.
+    await waitFor(() => expect(star).toBeEnabled())
     expect(star).toHaveAttribute('aria-pressed', 'false')
     await user.click(star)
     await waitFor(() => expect(star).toHaveAttribute('aria-pressed', 'true'))
@@ -74,7 +76,9 @@ describe('☆ Gắn sao', () => {
     renderAt('/flashcards/n2')
     expect(await screen.findByText('1 / 2')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Tiếp/ }))
-    await user.click(within(card()).getByRole('button', { name: 'Gắn sao' }))
+    const star = within(card()).getByRole('button', { name: 'Gắn sao' })
+    await waitFor(() => expect(star).toBeEnabled())
+    await user.click(star)
     await waitFor(async () => expect(await starred()).toEqual(['粗末']))
     await user.click(screen.getByRole('button', { name: 'Chỉ thẻ gắn sao' }))
     expect(await screen.findByText('1 / 1')).toBeInTheDocument()
@@ -85,7 +89,9 @@ describe('☆ Gắn sao', () => {
     Element.prototype.scrollIntoView ??= () => {}
     const user = userEvent.setup()
     const view = renderAt('/decks/n2/edit')
-    await user.click(await screen.findByRole('button', { name: 'Gắn sao thẻ 2' }))
+    const star = await screen.findByRole('button', { name: 'Gắn sao thẻ 2' })
+    await waitFor(() => expect(star).toBeEnabled())
+    await user.click(star)
     await waitFor(async () => expect(await starred()).toEqual(['粗末']))
     view.unmount()
 
