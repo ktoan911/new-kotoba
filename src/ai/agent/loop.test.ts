@@ -163,6 +163,13 @@ describe('Trợ lý loop', () => {
     expect(requests[0].messages[0].content).toContain('attach pictures')
   })
 
+  it('pictures beyond what the server takes are refused before sending', async () => {
+    script({ content: 'không tới đây' })
+    const pics = ['a', 'b', 'c', 'd', 'e'].map((c) => `data:image/jpeg;base64,${c.repeat(999_000)}`)
+    await expect(send(session, 'đọc', {}, pics)).rejects.toMatchObject({ kind: 'too_long' })
+    expect(requests).toHaveLength(0)
+  })
+
   it('a message of only pictures asks the model to look at them', async () => {
     script({ content: 'Đây là biển 駅.' })
     await send(session, '', {}, ['data:image/jpeg;base64,AAAA'])
