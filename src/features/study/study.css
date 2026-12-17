@@ -48,6 +48,84 @@
   margin-right: calc(-1 * var(--space-2));
 }
 
+.study-bell {
+  position: relative;
+}
+
+.study-bell-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 374px) {
+  .study-tools {
+    gap: 0;
+  }
+}
+
+@media (max-width: 339px) {
+  .study-title {
+    font-size: var(--fs-md);
+  }
+}
+
+/* ---------- Notifications sheet ---------- */
+
+.study-notice {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.study-notice + .study-notice {
+  border-top: 1px solid var(--color-border);
+}
+
+.study-notice .section-icon {
+  align-self: start;
+}
+
+.study-notice-detail,
+.study-notices-empty {
+  display: block;
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.study-notice > .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text-muted);
+}
+
+.study-notice:hover strong {
+  color: var(--color-primary);
+}
+
+.study-notices-empty {
+  padding-block: var(--space-4) var(--space-5);
+  text-align: center;
+}
+
+/* ---------- Today's progress ---------- */
+
 .study-progress {
   height: 0.5rem;
   overflow: hidden;

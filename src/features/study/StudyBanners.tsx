@@ -1,21 +1,17 @@
 import { getDb } from '../../db/db'
-import { needsBackupReminder } from '../../db/backup'
 import { getSettings, setMeta } from '../../db/settings'
 import { setStarredOnly } from '../../db/starred'
 import type { Deck } from '../../db/types'
 import { useLiveQuery, useNow } from '../../hooks/useLiveQuery'
-import { forecast, overloadWarning } from '../../lib/stats'
 import { formatDate } from '../../lib/format'
 import { dayKey, reminderAt } from '../../lib/srs/day'
 import Banner from '../../ui/Banner'
-import Button, { LinkButton } from '../../ui/Button'
+import Button from '../../ui/Button'
 import { toast } from '../../ui/toast-store'
 
 const REMINDER_DISMISSED = 'reminderDismissed'
 
 interface BannerState {
-  overload: boolean
-  backup: boolean
   dayStartsAt: number
   reminderTime: string
   /** Study day (`dayKey`) on which the reminder was dismissed. */
@@ -29,17 +25,12 @@ async function bannerState(): Promise<BannerState> {
   const now = Date.now()
   // Every read starts before the first await: Dexie's live query does not observe `meta` reads made
   // after awaiting `getSettings`, so dismissing the reminder would not hide it.
-  const [s, reviewCards, noteCount, lastBackup, dismissed, decks] = await Promise.all([
+  const [s, dismissed, decks] = await Promise.all([
     getSettings(d),
-    d.cards.where('fsrs.state').equals(2).toArray(),
-    d.notes.count(),
-    d.meta.get('lastBackupAt'),
     d.meta.get(REMINDER_DISMISSED),
     d.decks.toArray(),
   ])
   return {
-    overload: overloadWarning(forecast(reviewCards, now, 7, s.dayStartsAt)),
-    backup: needsBackupReminder(lastBackup?.value as number | undefined, noteCount > 0, now),
     dayStartsAt: s.dayStartsAt,
     reminderTime: s.reminderTime,
     dismissedDay: dismissed?.value,
@@ -49,8 +40,10 @@ async function bannerState(): Promise<BannerState> {
   }
 }
 
-/** Overload warning, study reminder (dismissable for the day) and backup reminder (TK §7.6, §10). */
-/** `onScopeChange`: a deck left "Chỉ học từ gắn sao", so the queue must be built again. */
+/**
+ * Only the current study scope and the dismissible reminder stay above the card.
+ * `onScopeChange` rebuilds the queue when a deck leaves "Chỉ học từ gắn sao".
+ */
 export default function StudyBanners({ cardsLeft, onScopeChange }: { cardsLeft: number; onScopeChange?: () => void }) {
   const state = useLiveQuery(bannerState, [])
   // The reminder appears when its time passes while the app sits open, not only on the next DB change.
@@ -94,22 +87,6 @@ export default function StudyBanners({ cardsLeft, onScopeChange }: { cardsLeft: 
       ))}
       {reminderDay !== undefined && (
         <Banner onDismiss={dismissReminder}>Đến giờ học rồi! Hôm nay còn {cardsLeft} thẻ.</Banner>
-      )}
-      {state.overload && (
-        <Banner tone="warning">
-          Sắp có ngày dồn nhiều thẻ ôn. Nên giảm số từ mới mỗi ngày trong vài hôm tới.
-        </Banner>
-      )}
-      {state.backup && (
-        <Banner
-          actions={
-            <LinkButton to="/settings" variant="ghost">
-              Sao lưu
-            </LinkButton>
-          }
-        >
-          Đã lâu chưa sao lưu dữ liệu. Sao lưu để không mất tiến độ học.
-        </Banner>
       )}
     </>
   )

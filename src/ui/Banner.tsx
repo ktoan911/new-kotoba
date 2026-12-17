@@ -9,7 +9,7 @@ interface BannerProps {
   onDismiss?: () => void
 }
 
-/** Strip at the top of a page for reminders and warnings (study reminder, backup, overload). */
+/** Strip at the top of a page for reminders and warnings. */
 export default function Banner({ tone = 'info', children, actions, onDismiss }: BannerProps) {
   return (
     <div className={`banner banner-${tone}`}>

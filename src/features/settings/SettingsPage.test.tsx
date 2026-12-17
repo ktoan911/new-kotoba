@@ -31,9 +31,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderPage() {
+function renderPage(path = '/settings') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <SettingsPage />
       <Toaster />
     </MemoryRouter>,
@@ -41,6 +41,15 @@ function renderPage() {
 }
 
 describe('SettingsPage', () => {
+  it.each([
+    ['review', 'Lịch ôn'],
+    ['backup', 'Sao lưu và khôi phục'],
+  ])('focuses the section linked from the study notifications (#%s) after loading', async (anchor, title) => {
+    renderPage(`/settings#${anchor}`)
+    const heading = await screen.findByRole('heading', { name: title })
+    await waitFor(() => expect(heading).toHaveFocus())
+  })
+
   it('saves "Từ mới mỗi ngày" when it changes', async () => {
     const user = userEvent.setup()
     renderPage()

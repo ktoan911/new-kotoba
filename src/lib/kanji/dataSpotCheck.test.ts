@@ -1,53 +1,54 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { loadKanjiDict } from './dict'
 
-// The committed data file (scripts/build-kanji.mjs), read from disk as the app would fetch it.
-const data = JSON.parse(readFileSync(`${process.cwd()}/public/data/kanji.json`, 'utf8')) as Record<
-  string,
-  [hanViet: string[], on: string[], kun: string[], meanings: string[], strokes: number]
->
+// Exercise the same loader and relative path used for offline lookups, with the shipped JSON.
+const dict = await loadKanjiDict(async (url) => {
+  const path = new URL(String(url)).pathname
+  return new Response(readFileSync(`${process.cwd()}/public${path}`, 'utf8'))
+})
+const entries = [...dict.values()]
 
-/** Spec §5.5: the first Hán Việt reading of common kanji. */
-const FIRST_READING: [char: string, hanViet: string][] = [
-  ['学', 'học'], ['生', 'sinh'], ['本', 'bản'], ['読', 'độc'], ['日', 'nhật'], ['人', 'nhân'], ['大', 'đại'],
-  ['年', 'niên'], ['国', 'quốc'], ['食', 'thực'], ['北', 'bắc'], ['何', 'hà'], ['春', 'xuân'], ['肉', 'nhục'],
-  ['電', 'điện'], ['行', 'hành'], ['水', 'thủy'], ['火', 'hỏa'], ['山', 'sơn'], ['川', 'xuyên'], ['月', 'nguyệt'],
-  ['木', 'mộc'], ['金', 'kim'], ['土', 'thổ'], ['先', 'tiên'], ['語', 'ngữ'], ['話', 'thoại'], ['書', 'thư'],
-  ['見', 'kiến'], ['会', 'hội'],
-  // A kokuji KANJIDIC2 reads "đèn"; the override sets it right.
-  ['畑', 'điền'],
-]
-
-/** Old and new tone placement compare equal: thuỷ = thủy, hoả = hỏa, hoà = hòa. */
-function normalizeTone(reading: string): string {
-  // Decompose, then move the tone mark (grave, acute, tilde, hook, dot below) to the end, so its vowel does not matter.
-  const decomposed = reading.normalize('NFD')
-  const tones = decomposed.match(/[̣̀́̃̉]/gu) ?? []
-  return decomposed.replace(/[̣̀́̃̉]/gu, '') + tones.join('')
-}
-
-describe('public/data/kanji.json', () => {
-  it.each(FIRST_READING)('%s reads %s first', (char, hanViet) => {
-    const entry = data[char]
-    expect(entry, char).toBeDefined()
-    expect(normalizeTone(entry[0][0] ?? '')).toBe(normalizeTone(hanViet))
+describe('offline kanji data', () => {
+  it('covers the full dictionary and preserves the five Mazii JLPT levels', () => {
+    expect(dict.size).toBe(6359)
+    expect(entries.filter((e) => e.source === 'mazii')).toHaveLength(2229)
+    expect(entries.every((e) => /^\p{Unified_Ideograph}$/u.test(e.kanji))).toBe(true)
+    expect(['5', '4', '3', '2', '1'].map((level) => entries.filter((e) => e.level === level).length))
+      .toEqual([79, 167, 367, 373, 1243])
+    expect(entries.every((e) => Number(e.stroke_count) > 0 && e.meaning.trim())).toBe(true)
   })
 
-  it('holds every JIS X 0208 kanji, including 嘘 and 噂', () => {
-    expect(Object.keys(data).length).toBeGreaterThanOrEqual(6000)
-    expect(data['嘘']).toBeDefined()
-    expect(data['噂']).toBeDefined()
+  it('fills the missing kanji without inventing JLPT levels, readings or examples', () => {
+    const extra = entries.filter((e) => e.source === 'kanjidic2')
+    expect(extra).toHaveLength(4130)
+    expect(extra.every((e) => e.level === null && !e.examples.length && !e.composition.length && !e.top_comments.length)).toBe(true)
+    expect(dict.get('嘘')).toMatchObject({ han_viet: 'HƯ', onyomi: 'キョ コ', kunyomi: 'うそ ふ.く', meaning: 'lie\nfalsehood' })
+    expect(dict.get('𠮟')).toMatchObject({ han_viet: 'SẤT', stroke_count: '5', kunyomi: 'しか.る' })
+    expect(dict.get('剝')?.han_viet).toBe('BÁC, PHỐC, BÓC')
+    expect(dict.get('碵')).toMatchObject({ han_viet: '', onyomi: null, kunyomi: null, stroke_count: '14' })
+    expect(dict.has('龘')).toBe(false)
   })
 
-  it('has the jōyō kanji outside JIS X 0208, with readings from the overrides', () => {
-    expect(data['𠮟'][0]).toEqual(['sất'])
-    expect(data['剝'][0][0]).toBe('bác')
+  it('keeps Vietnamese senses, multiple readings and components without a reading', () => {
+    const learn = dict.get('学')!
+    expect(learn).toMatchObject({ level: '5', stroke_count: '8', han_viet: 'HỌC', onyomi: 'ガク', kunyomi: 'まな.ぶ' })
+    expect(learn.meaning).toContain('\n3. tri thức được hệ thống hóa')
+    expect(learn.composition).toEqual([{ kanji: '子', han_viet: 'TỬ' }, { kanji: '龸', han_viet: null }])
+    expect(dict.get('生')?.han_viet).toBe('SANH, SINH')
+    expect(dict.get('込')).toMatchObject({ han_viet: '', onyomi: null })
+    expect(dict.get('電')?.kunyomi).toBeNull()
   })
 
-  it('normalizeTone treats old and new tone placement as equal', () => {
-    expect(normalizeTone('thuỷ')).toBe(normalizeTone('thủy'))
-    expect(normalizeTone('hoả')).toBe(normalizeTone('hỏa'))
-    expect(normalizeTone('học')).not.toBe(normalizeTone('hóc'))
+  it('keeps the different readings of the same example and the community feedback', () => {
+    expect(entries.reduce((sum, e) => sum + e.examples.length, 0)).toBe(20638)
+    expect(entries.reduce((sum, e) => sum + e.top_comments.length, 0)).toBe(10802)
+    const day = dict.get('日')!
+    const readings = day.examples.filter((e) => e.word === '一日').map((e) => e.reading)
+    expect(readings).toEqual(['いちにち', 'いちじつ', 'ついたち'])
+    expect(day.top_comments[0]).toMatchObject({
+      username: expect.any(String), content: expect.stringContaining('Mặt trời'), like: 68, dislike: 6,
+    })
   })
 })

@@ -24,6 +24,7 @@ import IosInstallHint from './IosInstallHint'
 import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
 import StudyFilters from './StudyFilters'
+import StudyNotifications from './StudyNotifications'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
@@ -223,6 +224,9 @@ export default function StudyPage() {
         <div className="study-head-top">
           <h1 className="study-title">Học hôm nay</h1>
           <div className="study-tools">
+            {settings && noteCount !== undefined && (
+              <StudyNotifications dayStartsAt={settings.dayStartsAt} hasData={noteCount > 0} />
+            )}
             {practice && (
               <Link className="icon-btn" to="/luyen" aria-label="Luyện giao tiếp" title="Luyện giao tiếp">
                 <Icon name="chat" />

@@ -12,10 +12,10 @@ interface Source {
 /** Requirements §8.1, in its order. */
 const DICTIONARY_SOURCES: Source[] = [
   {
-    name: 'jmdict-simplified (JMdict, KANJIDIC2, RADKFILE/KRADFILE)',
+    name: 'jmdict-simplified (JMdict, RADKFILE/KRADFILE)',
     url: 'https://github.com/scriptin/jmdict-simplified',
     author: 'scriptin; dữ liệu gốc của EDRDG',
-    usedFor: 'Từ vựng, âm On/Kun, số nét, bộ thành phần, tra theo bộ thủ',
+    usedFor: 'Từ vựng, bộ thành phần, tra theo bộ thủ',
     license: 'EDRDG, CC BY-SA 4.0 (phải ghi công)',
   },
   {
@@ -115,8 +115,8 @@ export default function AboutPage() {
         <div>
           <p className="about-name">Kotoba mỗi ngày</p>
           <p>
-            Kotoba mỗi ngày giúp người Việt học từ vựng tiếng Nhật theo lặp lại ngắt quãng (FSRS). Ứng dụng chạy hoàn
-            toàn trong trình duyệt: không dùng AI, không có máy chủ, dữ liệu học nằm trên máy của bạn.
+            Kotoba mỗi ngày giúp người Việt học từ vựng tiếng Nhật theo lặp lại ngắt quãng (FSRS).
+            Bạn có thể ôn thẻ và tra Hán tự ngay cả khi không có mạng.
           </p>
         </div>
       </section>
@@ -124,30 +124,30 @@ export default function AboutPage() {
       <Heading id="about-kanji" icon="kanji">
         Dữ liệu Hán tự
       </Heading>
-      <p>
-        Dữ liệu Hán tự:{' '}
-        <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project" target="_blank" rel="noreferrer">
-          KANJIDIC2
-        </a>{' '}
-        © EDRDG, giấy phép{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        . Ứng dụng dùng âm Hán Việt, âm On/Kun, nghĩa tiếng Anh và số nét của các chữ JIS X 0208 và chữ thường dụng,
-        có sửa thứ tự âm Hán Việt của vài chữ; tệp <code>data/kanji.json</code> đã biến đổi vẫn theo giấy phép CC BY-SA
-        4.0 (
-        <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
-          giấy phép của EDRDG
-        </a>
-        ).
-      </p>
+      <div>
+        <p>
+          Bấm nút 漢 trên thẻ để tra 6.359 chữ ngay cả khi không có mạng. Trong đó,{' '}
+          <a href="https://mazii.net/" target="_blank" rel="noreferrer">Mazii</a> cung cấp 2.229 chữ từ N5 đến N1
+          với nghĩa tiếng Việt, cách đọc, cấu tạo, ví dụ và bình luận của cộng đồng.
+        </p>
+        <p>
+          4.130 chữ còn lại có nghĩa tiếng Anh, số nét và các âm đọc có sẵn trong{' '}
+          <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project" target="_blank" rel="noreferrer">
+            KANJIDIC2
+          </a>{' '}
+          © EDRDG. Phần dữ liệu bổ sung này được trích lọc theo giấy phép{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
+            CC BY-SA 4.0
+          </a>{' '}
+          (<a href="./kanji_dict/LICENSE-kanjidic2.txt" target="_blank" rel="noreferrer">chi tiết</a>).
+        </p>
+      </div>
 
       <Heading id="about-sources" icon="decks">
         Nguồn dữ liệu từ điển
       </Heading>
       <p>
-        Các bộ dữ liệu mở dưới đây sẽ dùng từ giai đoạn 2 (từ điển offline, thứ tự nét, câu ví dụ). Bản hiện tại chỉ có
-        dữ liệu Hán tự KANJIDIC2 ở trên. Dữ liệu CC BY-SA khi đã biến đổi vẫn giữ giấy phép CC BY-SA.
+        Các bộ dữ liệu dưới đây dự kiến dùng từ giai đoạn 2 để tra từ, xem thứ tự nét và tìm câu ví dụ.
       </p>
       <div className="table-wrap">
         <table className="table" aria-labelledby="about-sources">

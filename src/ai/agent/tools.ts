@@ -251,12 +251,27 @@ const getStats: ToolDef = {
 }
 
 const lookupKanjiTool: ToolDef = {
-  spec: tool('lookup_kanji', 'Kanji dictionary for each kanji in text: Sino-Vietnamese reading, on, kun, meanings, strokes.', { text: S }, ['text']),
+  spec: tool('lookup_kanji', 'Look up kanji: Sino-Vietnamese reading, on, kun, Vietnamese or English meanings, strokes, JLPT level and components when available.', { text: S }, ['text']),
   kind: () => 'read',
   async run(args) {
     const text = str(args, 'text', { required: true, max: 200 })!
     const dict = await loadKanjiDict()
-    return { data: lookupKanji(text, dict).map(({ char, entry }) => (entry ? { char, hanViet: entry.hanViet, on: entry.on, kun: entry.kun, meanings: entry.meanings, strokes: entry.strokes } : { char, found: false })) }
+    // Keep the full example lists and community comments local to the lookup sheet.
+    const data = lookupKanji(text, dict).map(({ char, entry }) => {
+      if (!entry) return { char, found: false }
+      return {
+        char,
+        hanViet: entry.han_viet.toLowerCase().split(/,\s*/).filter(Boolean),
+        on: entry.onyomi?.split(/\s+/).filter(Boolean) ?? [],
+        kun: entry.kunyomi?.split(/\s+/).filter(Boolean) ?? [],
+        meanings: entry.meaning.replace(/<\/?i>/g, '').split('\n'),
+        meaningLanguage: entry.source === 'kanjidic2' ? 'en' : 'vi',
+        strokes: Number(entry.stroke_count),
+        jlpt: entry.level ? `N${entry.level}` : null,
+        composition: entry.composition,
+      }
+    })
+    return { data }
   },
 }
 

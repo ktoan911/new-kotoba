@@ -1,0 +1,19 @@
+kanjidic2_extra.json — Kotoba mỗi ngày supplementary kanji data
+
+KANJIDIC2 © Electronic Dictionary Research and Development Group (EDRDG),
+Monash University.
+  https://www.edrdg.org/wiki/index.php/KANJIDIC_Project
+  EDRDG licence statement: https://www.edrdg.org/edrdg/licence.html
+
+KANJIDIC2 and this adaptation are distributed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0).
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+This supplement was extracted from Kotoba's previous kanji.json. The original
+adaptation selected JIS X 0208 and jōyō kanji, retained up to three lowercase,
+NFC-normalized Hán Việt readings, on and kun readings, English meanings and
+the first stroke count, and corrected some Hán Việt readings (including 𠮟
+and 剝). This version retains only the 4,130 characters absent from the
+Mazii export. The tuples for these characters are unchanged.
+
+Giấy phép này áp dụng cho phần bổ sung kanjidic2_extra.json.

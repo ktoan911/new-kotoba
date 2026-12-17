@@ -5,6 +5,7 @@ import { createDeck } from '../../db/decks'
 import { addNote } from '../../db/notes'
 import { getSettings } from '../../db/settings'
 import { newId } from '../../lib/ids'
+import type { KanjiEntry } from '../../lib/kanji/dict'
 import { fakeAccountServer } from '../../sync/fakeAccountServer'
 import { resetSyncForTest } from '../../sync/sync'
 import { TOOL_BY_NAME, ToolInputError, type Args } from './tools'
@@ -12,7 +13,19 @@ import { TOOL_BY_NAME, ToolInputError, type Args } from './tools'
 vi.mock('../../lib/download', () => ({ downloadText: vi.fn() }))
 vi.mock('../../lib/kanji/dict', async (orig) => ({
   ...(await orig<typeof import('../../lib/kanji/dict')>()),
-  loadKanjiDict: async () => new Map([['猫', { char: '猫', hanViet: ['miêu'], on: ['ビョウ'], kun: ['ねこ'], meanings: ['cat'], strokes: 11 }]]),
+  loadKanjiDict: async () => new Map<string, KanjiEntry>([
+    ['校', {
+      source: 'mazii',
+      kanji: '校', level: '5', han_viet: 'GIÁO, HIỆU, HÀO', onyomi: 'コウ キョウ', kunyomi: null,
+      meaning: 'trường học\nVD: 校倉 (<i>azekura</i>)', stroke_count: '10', composition: [{ kanji: '木', han_viet: 'MỘC' }],
+      examples: [{ word: '学校', reading: 'がっこう', han_viet: 'HỌC HIỆU', meaning: 'trường học' }],
+      top_comments: [{ username: 'An', content: 'Mẹo nhớ', like: 2, dislike: 0 }],
+    }],
+    ['嘘', {
+      source: 'kanjidic2', kanji: '嘘', level: null, han_viet: 'HƯ', onyomi: 'キョ コ', kunyomi: 'うそ ふ.く',
+      meaning: 'lie\nfalsehood', stroke_count: '14', composition: [], examples: [], top_comments: [],
+    }],
+  ]),
 }))
 
 let d: KotobaDB
@@ -188,14 +201,27 @@ describe('Trợ lý tools', () => {
     }
   })
 
-  it('open_screen gives the route; lookup_kanji reads the dictionary; get_overview lists decks', async () => {
+  it('lookup_kanji distinguishes both languages without passing community comments to the model', async () => {
+    expect((await run('lookup_kanji', { text: '学校嘘' })).data).toEqual([
+      { char: '学', found: false },
+      {
+        char: '校', hanViet: ['giáo', 'hiệu', 'hào'], on: ['コウ', 'キョウ'], kun: [], meanings: ['trường học', 'VD: 校倉 (azekura)'],
+        meaningLanguage: 'vi', strokes: 10, jlpt: 'N5', composition: [{ kanji: '木', han_viet: 'MỘC' }],
+      },
+      {
+        char: '嘘', hanViet: ['hư'], on: ['キョ', 'コ'], kun: ['うそ', 'ふ.く'], meanings: ['lie', 'falsehood'],
+        meaningLanguage: 'en', strokes: 14, jlpt: null, composition: [],
+      },
+    ])
+  })
+
+  it('open_screen gives the route; get_overview lists decks', async () => {
     const { deck, cat } = await n5()
     expect((await run('open_screen', { screen: 'deck', deckId: deck.id })).navigate).toBe(`/decks/${deck.id}`)
     expect((await run('open_screen', { screen: 'card', id: cat.id })).navigate).toBe(`/notes/${cat.id}`)
     expect((await run('open_screen', { screen: 'practice_sentence', ids: [cat.id] })).navigate).toBe(`/luyen?words=${cat.id}`)
     expect((await run('open_screen', { screen: 'settings' })).navigate).toBe('/settings')
     await expect(run('open_screen', { screen: 'deck' })).rejects.toThrow('Cần deckId')
-    expect((await run('lookup_kanji', { text: '猫' })).data).toEqual([{ char: '猫', hanViet: ['miêu'], on: ['ビョウ'], kun: ['ねこ'], meanings: ['cat'], strokes: 11 }])
     const overview = (await run('get_overview', {})).data as { decks: { id: string; path: string; cards: number }[] }
     expect(overview.decks).toEqual([expect.objectContaining({ id: deck.id, path: 'N5', cards: 2 })])
   })

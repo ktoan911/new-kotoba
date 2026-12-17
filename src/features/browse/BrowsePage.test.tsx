@@ -14,7 +14,19 @@ vi.mock('../../lib/kanji/dict', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/kanji/dict')>()),
   loadKanjiDict: async () =>
     new Map<string, KanjiEntry>([
-      ['水', { char: '水', hanViet: ['thủy'], on: ['スイ'], kun: ['みず'], meanings: ['water'], strokes: 4 }],
+      ['水', {
+        source: 'mazii',
+        kanji: '水',
+        level: '5',
+        han_viet: 'THỦY',
+        onyomi: 'スイ',
+        kunyomi: 'みず みず-',
+        meaning: 'vùng nước; biển, sông',
+        stroke_count: '4',
+        composition: [],
+        examples: [],
+        top_comments: [],
+      }],
     ]),
 }))
 
@@ -156,7 +168,8 @@ describe('BrowsePage', () => {
     await screen.findByText('1 / 2')
     await user.click(within(card()).getByRole('button', { name: 'Tra các chữ Hán trên thẻ' }))
     const sheet = screen.getByRole('dialog', { name: 'Tra Hán tự' })
-    expect(await within(sheet).findByText('THỦY')).toBeInTheDocument()
+    expect(await within(sheet).findByText('THỦY')).toBeVisible()
+    expect(within(sheet).getByText('vùng nước; biển, sông')).toBeVisible()
     await user.keyboard('{ArrowRight} {ArrowLeft}')
     expect(counter()).toHaveTextContent('1 / 2')
     expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
