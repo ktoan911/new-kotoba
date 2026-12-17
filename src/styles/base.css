@@ -161,6 +161,47 @@ textarea {
   padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-5));
 }
 
+/* ---------- App shell of the installed app (features/layout/shell.ts) ----------
+   The page never scrolls; <main> does, and the tab bar is the next item in the column (nav.css). */
+
+[data-shell],
+[data-shell] body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+[data-shell] body {
+  min-height: 0;
+}
+
+[data-shell] #root {
+  height: 100%;
+}
+
+[data-shell] .app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+[data-shell] .main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-bottom: var(--space-5);
+}
+
+/* Sign-in and first sync sit outside .app: they scroll themselves. */
+[data-shell] .login {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .page {
   max-width: var(--content-max);
   margin: 0 auto;

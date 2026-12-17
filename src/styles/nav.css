@@ -124,8 +124,22 @@
   white-space: nowrap;
 }
 
+/* App shell (installed app): the bar is the last item of the .app column, under the scrolling <main>, so
+   nothing can move it. The bottom safe area stays as its padding. */
+[data-shell] .nav {
+  position: relative;
+  flex: none;
+  order: 1;
+}
+
 /* Top bar: logo on the left, the four tabs as pills. */
 @media (min-width: 768px) {
+  [data-shell] .nav {
+    position: relative;
+    top: auto;
+    order: 0;
+  }
+
   .nav {
     position: sticky;
     top: env(safe-area-inset-top);

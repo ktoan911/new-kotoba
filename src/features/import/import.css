@@ -300,3 +300,22 @@
     padding: var(--space-5);
   }
 }
+
+/* ---------- App shell (installed app): <main> scrolls and ends above the tab bar ---------- */
+
+[data-shell] .import-submit {
+  bottom: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  [data-shell] .import-side {
+    top: var(--space-4);
+  }
+}
+
+/* On touch screens a swipe that reaches the end of the preview carries on with the page. */
+@media (pointer: coarse) {
+  .import-scroll {
+    overscroll-behavior: auto;
+  }
+}

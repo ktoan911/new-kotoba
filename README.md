@@ -367,6 +367,8 @@ Kotoba là PWA: cài xong có biểu tượng trên màn hình chính, mở toà
 3. Kéo xuống, chọn **Thêm vào Màn hình chính**, để tên "Kotoba" rồi bấm **Thêm**.
 4. Mở Kotoba từ biểu tượng mới. Muốn nhận thông báo nhắc học: vào **Cài đặt → Nhắc học → Cho phép thông báo** (cần iOS 16.4 trở lên và phải mở từ biểu tượng trên màn hình chính).
 
+Trong app mở từ biểu tượng, trang không cuộn mà chỉ phần nội dung cuộn, và thanh tab nằm dưới phần đó thay vì `position: fixed` (`src/features/layout/shell.ts`, thuộc tính `data-shell` trên `<html>`). Lý do: iOS 26 làm thanh cố định ở đáy trôi khi cuộn và lệch sau khi đóng bàn phím. Mở trong tab Safari thì trang vẫn cuộn như thường.
+
 Lưu ý: app cài trên màn hình chính có kho dữ liệu riêng, không dùng chung với tab Safari. Nếu đã học trong Safari trước khi cài, hãy **Sao lưu** trong Safari rồi **Khôi phục** trong app đã cài.
 
 **Android (Chrome)**

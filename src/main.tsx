@@ -8,6 +8,7 @@ import LoginScreen from './account/LoginScreen'
 import { setDb } from './db/db'
 import { installReloadOnVersionChange } from './db/versionChange'
 import RecoveryScreen from './features/backup/RecoveryScreen'
+import { enableShell } from './features/layout/shell'
 import ErrorBoundary from './ui/ErrorBoundary'
 import { notifyIfDue } from './pwa/notify'
 import { registerServiceWorker } from './pwa/registerSW'
@@ -23,6 +24,8 @@ import './styles/toast.css'
 import './styles/forms.css'
 
 enableWebFonts()
+// The installed app: only the content scrolls, the tab bar stays put (features/layout/shell.ts).
+enableShell()
 
 const root = createRoot(document.getElementById('root')!)
 // Signing in or out reloads the page, so the account is read once, here.
