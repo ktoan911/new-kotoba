@@ -4,6 +4,7 @@ import { useDueCount, useSettings } from '../../hooks/useLiveQuery'
 import ErrorBoundary from '../../ui/ErrorBoundary'
 import Toaster from '../../ui/Toast'
 import NavBar from './NavBar'
+import { scrollRoot } from './shell'
 
 /** `theme: 'auto'` leaves `data-theme` unset, so tokens.css follows `prefers-color-scheme`. */
 function useThemeAttribute(): void {
@@ -19,6 +20,10 @@ export default function AppLayout() {
   const dueCount = useDueCount()
   const { pathname } = useLocation()
   useThemeAttribute()
+  // In the app shell `#main` stays mounted between screens: each screen starts at its top.
+  useEffect(() => {
+    scrollRoot()?.scrollTo?.(0, 0)
+  }, [pathname])
 
   return (
     <div className="app">

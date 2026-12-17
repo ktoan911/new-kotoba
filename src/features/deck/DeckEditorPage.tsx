@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
-import { defaultRangeExtractor, useWindowVirtualizer, type Range } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, useWindowVirtualizer, type Range } from '@tanstack/react-virtual'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { addNote, deleteNotes, restoreSnapshot, updateNote } from '../../db/notes'
@@ -11,6 +11,7 @@ import EmptyState from '../../ui/EmptyState'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import StarButton from '../study/StarButton'
+import { scrollRoot } from '../layout/shell'
 import './deck.css'
 
 /**
@@ -177,8 +178,13 @@ const CardRow = memo(function CardRow({ deckId, index, note, onSaved, onFocusInd
 /** Rows are measured once rendered; this is only the first guess for rows not yet seen. */
 const ROW_ESTIMATE = 168
 
-/** Only the rows near the viewport are rendered (TanStack Virtual on the window), so 2,000-card decks stay quick. */
+/**
+ * Only the rows near the viewport are rendered (TanStack Virtual on the window, or on `#main` in the
+ * installed app's shell), so 2,000-card decks stay quick.
+ */
 function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Note[]; startAtNew: boolean; onStarted: () => void }) {
+  // Fixed for the life of the page: the shell is chosen once, before the first render.
+  const [root] = useState(scrollRoot)
   const list = useRef<HTMLOListElement>(null)
   const focused = useRef(-1)
   const [margin, setMargin] = useState(0)
@@ -186,8 +192,10 @@ function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Not
   const count = notes.length + 1
 
   useLayoutEffect(() => {
-    if (list.current) setMargin(list.current.getBoundingClientRect().top + window.scrollY)
-  }, [])
+    if (!list.current) return
+    const top = list.current.getBoundingClientRect().top
+    setMargin(root ? top - root.getBoundingClientRect().top + root.scrollTop : top + window.scrollY)
+  }, [root])
 
   const keep = useCallback((range: Range) => {
     const shown = defaultRangeExtractor(range)
@@ -196,14 +204,18 @@ function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Not
     return shown
   }, [])
 
-  const virtualizer = useWindowVirtualizer({
+  const options = {
     count,
     estimateSize: () => ROW_ESTIMATE,
     overscan: 4,
     scrollMargin: margin,
-    getItemKey: (i) => notes[i]?.id ?? 'new',
+    getItemKey: (i: number) => notes[i]?.id ?? 'new',
     rangeExtractor: keep,
-  })
+  }
+  // Both hooks always run (hooks may not be conditional); the one for the other scroller does nothing.
+  const onWindow = useWindowVirtualizer({ ...options, enabled: !root })
+  const onMain = useVirtualizer({ ...options, getScrollElement: () => root, enabled: !!root })
+  const virtualizer = root ? onMain : onWindow
 
   const onSaved = useCallback(() => setSaves((n) => n + 1), [])
   const onFocusIndex = useCallback((i: number) => {
@@ -233,15 +245,19 @@ function Editor({ deck, notes, startAtNew, onStarted }: { deck: Deck; notes: Not
       done = true
       focusRow(notes.length)
     }
-    window.addEventListener('scrollend', arrive, { once: true })
+    const scroller: EventTarget = root ?? window
+    scroller.addEventListener('scrollend', arrive, { once: true })
     // Browsers without scrollend, or a page already at the end (no scroll, so no scrollend).
     setTimeout(arrive, smooth ? 900 : 0)
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+    const to: ScrollToOptions = { top: (root ?? document.documentElement).scrollHeight, behavior: smooth ? 'smooth' : 'auto' }
+    if (root) root.scrollTo(to)
+    else window.scrollTo(to)
   }
 
   // Shown until the empty row is in view.
   const scrolled = virtualizer.scrollOffset ?? 0
-  const nearEnd = scrolled + window.innerHeight >= margin + virtualizer.getTotalSize() - ROW_ESTIMATE
+  const viewport = root ? root.clientHeight : window.innerHeight
+  const nearEnd = scrolled + viewport >= margin + virtualizer.getTotalSize() - ROW_ESTIMATE
 
   // "Thêm thẻ" from Kho từ opens the page at the empty row.
   const jumped = useRef(false)

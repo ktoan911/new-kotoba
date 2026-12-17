@@ -1134,3 +1134,23 @@
   fill: var(--color-accent);
   stroke: var(--color-accent-strong);
 }
+
+/* ---------- App shell (installed app): <main> scrolls and ends above the tab bar ---------- */
+
+[data-shell] .form-actions {
+  bottom: 0;
+}
+
+@media (min-width: 768px) {
+  [data-shell] .decks-side,
+  [data-shell] .note-preview {
+    top: var(--space-4);
+  }
+}
+
+/* On touch screens a swipe that reaches the end of the word list carries on with the page. */
+@media (pointer: coarse) {
+  .note-scroll {
+    overscroll-behavior: auto;
+  }
+}

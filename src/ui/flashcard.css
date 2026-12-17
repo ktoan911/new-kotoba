@@ -245,3 +245,11 @@
     transition: opacity 110ms ease !important;
   }
 }
+
+/* On touch screens a vertical swipe on the card scrolls its long face and then the page, instead of
+   stopping at the card (iOS treats "contain" on a face with nothing to scroll as a dead end). */
+@media (pointer: coarse) {
+  .fc-face {
+    overscroll-behavior: auto;
+  }
+}
