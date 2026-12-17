@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getDb } from '../../db/db'
 import { getSettings } from '../../db/settings'
-import { grade, loadQueue, undo as undoGrade, undoDepth } from '../../db/study'
+import { grade, loadQueue, undo as undoGrade, undoDepth, undoTarget } from '../../db/study'
 import type { Card, Note, Settings } from '../../db/types'
 import { setSessionDueCount } from '../../hooks/sessionDueCount'
 import { useSettings } from '../../hooks/useLiveQuery'
@@ -146,21 +146,23 @@ export function useStudySession(): StudySession {
 
   /**
    * Rebuilds the queue from the DB, after the pending writes. `reconcile` keeps the card on screen (and
-   * its flipped state) when it is still in the queue; otherwise the queue head is shown.
+   * its flipped state) when it is still in the queue; otherwise the queue head is shown, or `focus` when it
+   * is in the queue (the card "Quay lại thẻ trước" put back: the rebuilt queue may order it elsewhere).
    */
   const load = useCallback(
-    async (mode: 'replace' | 'reconcile') => {
+    async (mode: 'replace' | 'reconcile', focus?: string) => {
       const seq = ++loadSeq.current
       await writes.current
       const d = getDb()
       const s = await getSettings(d)
       const now = Date.now()
-      const { queue, nextLearningDue, notes, newIds, unseenNew } = await loadQueue(d, {
+      const { queue: built, nextLearningDue, notes, newIds, unseenNew } = await loadQueue(d, {
         deckIds: s.selectedDeckIds,
         now,
         settings: s,
       })
       if (seq !== loadSeq.current) return // a newer load or grade started meanwhile
+      const queue = focus ? withFirst(built, focus) : built
       const extra = { canUndo: undoDepth() > 0, nextLearningDue, unseenNew }
       const current = loadedRef.current
       const shown = current?.card
@@ -179,7 +181,7 @@ export function useStudySession(): StudySession {
     [setLoaded, show],
   )
 
-  const reload = useCallback(() => load('replace'), [load])
+  const reload = useCallback((focus?: string) => load('replace', focus), [load])
 
   const backgroundReload = useCallback(() => {
     reload().catch(() => toast.show({ message: 'Không tải được thẻ cần học. Hãy tải lại trang.' }))
@@ -206,19 +208,21 @@ export function useStudySession(): StudySession {
   // Undo, and a grade at the end of the known queue, run alone and end with a reload; presses meanwhile
   // are dropped. Both pass the `turn` they were rendered with (the done screen has one too) and are also
   // dropped when it is no longer the current one, so a second press before the reload commits does nothing.
+  // `work` may name the card to show first after the reload (undo: the card it put back).
   const exclusive = useCallback(
-    async (work: () => Promise<void>, failure: string, turn: number | undefined) => {
+    async (work: () => Promise<string | undefined | void>, failure: string, turn: number | undefined) => {
       if (busy.current || turn !== currentTurn.current) return
       busy.current = true
       currentTurn.current = 0
       loadSeq.current++ // drop the rebuild of an earlier grade still in flight
+      let focus: string | undefined
       try {
-        await enqueue(work)
+        focus = (await enqueue(work)) ?? undefined
       } catch {
         toast.show({ message: failure })
       }
       try {
-        await reload() // also after a failure, so the card gets a fresh turn and can be graded again
+        await reload(focus) // also after a failure, so the card gets a fresh turn and can be graded again
       } catch {
         toast.show({ message: 'Không tải được thẻ cần học. Hãy tải lại trang.' })
       } finally {
@@ -274,11 +278,14 @@ export function useStudySession(): StudySession {
     [exclusive, enqueue, load, reload, show, turn],
   )
 
+  // "Quay lại thẻ trước": the last grade is undone and that card comes back, front up, to be graded again.
   const undo = useCallback(
     () =>
       exclusive(async () => {
-        await undoGrade(getDb())
-      }, 'Không hoàn tác được. Hãy thử lại.', turn),
+        const d = getDb()
+        const back = undoTarget(d)
+        return (await undoGrade(d)) ? back : undefined
+      }, 'Không quay lại được thẻ trước. Hãy thử lại.', turn),
     [exclusive, turn],
   )
 
@@ -300,4 +307,10 @@ export function useStudySession(): StudySession {
     reload,
     loading: loaded === undefined,
   }
+}
+
+/** `queue` with the card `id` moved to the front, when it is there. */
+function withFirst(queue: Card[], id: string): Card[] {
+  const i = queue.findIndex((c) => c.id === id)
+  return i <= 0 ? queue : [queue[i], ...queue.slice(0, i), ...queue.slice(i + 1)]
 }
