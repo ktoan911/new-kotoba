@@ -136,6 +136,12 @@ export async function undo(d: KotobaDB): Promise<boolean> {
   return true
 }
 
+/** The card the next `undo` on `d` puts back, if any. */
+export function undoTarget(d: KotobaDB): string | undefined {
+  const entry = undoStack.at(-1)
+  return entry && entry.db === d ? entry.cardBefore.id : undefined
+}
+
 export function undoDepth(): number {
   return undoStack.length
 }

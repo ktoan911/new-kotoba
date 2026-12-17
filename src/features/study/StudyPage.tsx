@@ -242,11 +242,11 @@ export default function StudyPage() {
               className="icon-btn"
               onClick={undo}
               disabled={!session.canUndo}
-              aria-label="Hoàn tác"
-              title="Hoàn tác (U)"
+              aria-label="Quay lại thẻ trước"
+              title="Quay lại thẻ trước (U): huỷ lượt chấm vừa rồi để chấm lại"
               aria-keyshortcuts="U Z"
             >
-              <Icon name="undo" />
+              <Icon name="prev" />
             </button>
           </div>
         </div>

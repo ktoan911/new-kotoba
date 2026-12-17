@@ -245,7 +245,7 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
     expect(await logs()).toHaveLength(0)
   })
 
-  it('z cũng hoàn tác, nút Hoàn tác cũng vậy', async () => {
+  it('z cũng hoàn tác, nút Quay lại thẻ trước cũng vậy', async () => {
     const user = userEvent.setup()
     const first = frontWord()
     await user.keyboard('2')
@@ -254,7 +254,7 @@ describe('StudyPage — lật, chấm, hoàn tác', () => {
     await waitFor(() => expect(frontWord()).toBe(first))
     await user.keyboard('2')
     await waitFor(() => expect(count('Mới')).toBe('9'))
-    await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
+    await user.click(screen.getByRole('button', { name: 'Quay lại thẻ trước' }))
     await waitFor(() => expect(frontWord()).toBe(first))
     expect(await logs()).toHaveLength(0)
   })
@@ -763,5 +763,43 @@ describe('StudyPage — bộ lọc và dải nhắc', () => {
     expect(bell).toHaveTextContent(/^$/)
     await user.click(dialog.getByRole('button', { name: 'Đóng' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('StudyPage — quay lại thẻ trước', () => {
+  it('quay lại thẻ trước đưa đúng thẻ vừa chấm về mặt trước, lùi được nhiều thẻ, dù hàng đợi xếp lại khác', async () => {
+    // 3 reviews then a new card (REVIEWS_PER_NEW = 3): after the new card is graded, a rebuilt queue starts
+    // with the next reviews again, so only the focus brings that new card back.
+    await addDeck()
+    const user = userEvent.setup()
+    const day = 86_400_000
+    const words = ['一', '二', '三', '四', '五', '六', '七']
+    for (const [i, w] of words.entries()) {
+      const note = await addNote(d, 'a', word(w, w, `số ${i + 1}`))
+      await d.notes.update(note.id, { createdAt: i })
+      if (i === 3 || i === 6) continue // 四 and 七 stay new
+      const [c] = await d.cards.where('noteId').equals(note.id).toArray()
+      await d.cards.update(c.id, {
+        fsrs: { ...c.fsrs, state: 2, reps: 3, stability: 5, difficulty: 5, scheduled_days: 5, last_review: Date.now() - 5 * day, due: Date.now() - (10 - i) * 1000 },
+      })
+    }
+    renderPage()
+    await waitFor(() => expect(frontWord()).toBe('一'))
+    const seen: string[] = []
+    for (let i = 0; i < 5; i++) {
+      seen.push(frontWord())
+      const before = frontWord()
+      await user.keyboard('2')
+      await waitFor(() => expect(frontWord()).not.toBe(before))
+    }
+    expect(seen).toEqual(['一', '二', '三', '四', '五'])
+
+    const back = screen.getByRole('button', { name: 'Quay lại thẻ trước' })
+    for (const w of ['五', '四', '三']) {
+      await user.click(back)
+      await waitFor(() => expect(frontWord()).toBe(w))
+      expect(card()).toHaveAccessibleName('Thẻ: mặt trước')
+    }
+    expect(await logs()).toHaveLength(2)
   })
 })
