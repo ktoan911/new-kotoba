@@ -1,3 +1,4 @@
+import { BODY_MAX } from '../account/protocol'
 import { readAiConfig } from './config'
 import type { TaskSpec } from './tasks'
 import { AiError, type AiConfig, type AiProvider, type ChatReply, type ChatRequest, type GenerateOptions } from './types'
@@ -5,6 +6,8 @@ import { AiError, type AiConfig, type AiProvider, type ChatReply, type ChatReque
 /** Sends one task: one request at a time per caller, 30 s limit, Dừng, size budget, validated output. */
 
 export const TIMEOUT_MS = 30_000
+/** The limit for a Trợ lý step carrying pictures: uploading them and reading them take longer. */
+export const PICTURE_TIMEOUT_MS = 60_000
 
 let fetchFn: typeof fetch = (...a) => fetch(...a)
 
@@ -29,7 +32,7 @@ const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 async function call<T>(
   maxBodyBytes: number,
   body: unknown,
-  opts: { signal?: AbortSignal },
+  opts: { signal?: AbortSignal; timeoutMs?: number },
   run: (provider: AiProvider, o: GenerateOptions) => Promise<T>,
 ): Promise<T> {
   const cfg = readAiConfig()
@@ -42,7 +45,7 @@ async function call<T>(
   const timer = setTimeout(() => {
     timedOut = true
     ctrl.abort()
-  }, TIMEOUT_MS)
+  }, opts.timeoutMs ?? TIMEOUT_MS)
   const onAbort = () => ctrl.abort()
   opts.signal?.addEventListener('abort', onAbort)
   try {
@@ -72,7 +75,22 @@ export async function runTask<T>(
 /** Requests of the Trợ lý (system prompt, tools, trimmed history) stay under this. */
 export const CHAT_MAX_BYTES = 48 * 1024
 
-/** One step of the Trợ lý's tool-calling loop. */
+/** Characters of the pictures' `data:` URLs in a request (ASCII, so also their bytes). */
+export function pictureBytes(req: ChatRequest): number {
+  let n = 0
+  for (const m of req.messages) {
+    if (m.role !== 'user' || !Array.isArray(m.content)) continue
+    for (const part of m.content) if (part.type === 'image_url') n += part.image_url.url.length
+  }
+  return n
+}
+
+/**
+ * One step of the Trợ lý's tool-calling loop. Pictures come on top of `CHAT_MAX_BYTES`, up to the server's
+ * BODY_MAX.ai in all, and get a longer time limit.
+ */
 export function runChat(req: ChatRequest, opts: { signal?: AbortSignal } = {}): Promise<ChatReply> {
-  return call(CHAT_MAX_BYTES, req, opts, (p, o) => p.chat(req, o))
+  const pictures = pictureBytes(req)
+  const max = Math.min(CHAT_MAX_BYTES + pictures, BODY_MAX.ai)
+  return call(max, req, { ...opts, timeoutMs: pictures ? PICTURE_TIMEOUT_MS : TIMEOUT_MS }, (p, o) => p.chat(req, o))
 }

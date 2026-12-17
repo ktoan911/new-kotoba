@@ -32,9 +32,13 @@ export interface GenerateOptions {
   fetchFn: typeof fetch
 }
 
+/** A piece of a learner message: text, or a picture as a `data:image/jpeg;base64,…` URL. */
+export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
+
 /** A chat message in the OpenAI shape DeepInfra takes (the Trợ lý's tool-calling loop). */
 export type ChatMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string | ContentPart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string }
 
