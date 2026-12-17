@@ -48,6 +48,21 @@ test.describe('ứng dụng mở từ icon trên màn hình chính', () => {
     expect(await navBottom()).toBe(844)
     expect((await scroll()).windowY).toBe(0)
 
+    // iOS keeps the viewport short after the keyboard closes: the column keeps the tallest height, so the
+    // bar stays at the foot of the screen instead of jumping up.
+    const appHeight = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-height').trim())
+    expect(await appHeight()).toBe('844px')
+    await page.setViewportSize({ width: 390, height: 780 })
+    await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(780)
+    expect(await appHeight()).toBe('844px')
+    expect(await navBottom()).toBe(844)
+    // A rotation starts over with the new orientation.
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect.poll(appHeight).toBe('390px')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(appHeight).toBe('844px')
+    expect(await navBottom()).toBe(844)
+
     // Another screen starts at its top.
     await page.evaluate(() => document.getElementById('main')!.scrollTo(0, 400))
     await nav.getByRole('link', { name: /Thống kê/ }).click()

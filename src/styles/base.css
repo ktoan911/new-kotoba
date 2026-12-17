@@ -164,9 +164,10 @@ textarea {
 /* ---------- App shell of the installed app (features/layout/shell.ts) ----------
    The page never scrolls; <main> does, and the tab bar is the next item in the column (nav.css). */
 
+/* --app-height: the tallest the window has been (shell.ts); iOS keeps 100% short after the keyboard. */
 [data-shell],
 [data-shell] body {
-  height: 100%;
+  height: var(--app-height, 100%);
   overflow: hidden;
   overscroll-behavior: none;
 }
