@@ -24,12 +24,48 @@ export function enableShell(): void {
   if (!isStandalone()) return
   const root = document.documentElement
   root.setAttribute('data-shell', '')
-  // iOS scrolls the page itself to show a field above the keyboard, even with overflow: hidden, and may
-  // leave it scrolled once the keyboard is gone: put it back when no text field has the focus any more.
-  const reset = () => {
+
+  // The shell's height is the tallest the window has been in this orientation, not `100%`: in an installed
+  // app iOS shrinks the viewport (innerHeight, 100%, 100dvh alike) the first time the keyboard opens and
+  // keeps it short after it closes, which lifted the tab bar off the bottom. `--app-height` (base.css)
+  // keeps the column, and the bar at its foot, at the full screen.
+  // Only on iOS (navigator.standalone is iOS's own): an installed app elsewhere may really be made shorter.
+  const ios = (navigator as Navigator & { standalone?: boolean }).standalone === true
+  let tallest = 0
+  let width = 0
+  const measure = () => {
+    if (!ios) return
+    if (window.innerWidth !== width) {
+      // A rotation: start over with the new orientation.
+      width = window.innerWidth
+      tallest = 0
+    }
+    if (window.innerHeight > tallest) {
+      tallest = window.innerHeight
+      root.style.setProperty('--app-height', `${tallest}px`)
+    }
+  }
+  measure()
+  window.addEventListener('resize', measure)
+
+  // Once no text field has the focus (the keyboard is gone):
+  // - iOS may have scrolled the page itself to show the field, even with overflow: hidden: scroll it back;
+  // - if the viewport stayed short, hiding the full-height column for one reflow makes WebKit measure it
+  //   again and give the full height back. #main keeps its scroll position.
+  const recover = () => {
     if (document.activeElement?.matches(TEXT_FIELD)) return
     if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0)
+    if (!ios || window.innerHeight >= tallest - 4) return
+    const app = document.querySelector<HTMLElement>('.app')
+    if (!app) return
+    const main = document.getElementById('main')
+    const top = main?.scrollTop ?? 0
+    app.style.display = 'none'
+    void app.offsetHeight
+    app.style.display = ''
+    if (main) main.scrollTop = top
+    measure()
   }
-  document.addEventListener('focusout', () => setTimeout(reset, 100))
-  window.visualViewport?.addEventListener('resize', reset)
+  document.addEventListener('focusout', () => setTimeout(recover, 140))
+  window.visualViewport?.addEventListener('resize', () => setTimeout(recover, 140))
 }
