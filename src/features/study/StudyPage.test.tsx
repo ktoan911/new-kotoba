@@ -789,7 +789,8 @@ describe('StudyPage — quay lại thẻ trước', () => {
     for (let i = 0; i < 5; i++) {
       seen.push(frontWord())
       const before = frontWord()
-      await user.keyboard('2')
+      // Đã thuộc and Chưa thuộc in turn: the same grade twice within 350 ms counts as a double press.
+      await user.keyboard(i % 2 === 0 ? '2' : '1')
       await waitFor(() => expect(frontWord()).not.toBe(before))
     }
     expect(seen).toEqual(['一', '二', '三', '四', '五'])
