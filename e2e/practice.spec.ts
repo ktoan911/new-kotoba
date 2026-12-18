@@ -68,39 +68,69 @@ test('đã đăng nhập: Đặt câu từ màn Học qua /api/ai; không gửi 
 
 const TURN = {
   checkVi: 'Sai trợ từ.',
-  feedbackStatus: 'can_sua',
-  feedbackCorrectedJa: 'コーヒーをください。',
-  feedbackNoteVi: 'Dùng 「を」 trước 「ください」.',
-  replyJa: 'ホットとアイス、どちらにしますか？',
-  meaningVi: 'Nóng hay đá ạ?',
+  replyJa: '修理のご依頼ですね。お部屋番号をお願いできますか。',
+  replyVi: 'Anh/chị muốn nhờ sửa nhỉ. Cho tôi xin số phòng.',
+  replyKana: 'しゅうりのごいらいですね。おへやばんごうをおねがいできますか。',
+  coachStatus: 'nen_sua',
+  coachBetterJa: 'エアコンの修理をお願いしたいんですが。',
+  coachNoteVi: 'Dùng 「を」 trước 「お願いします」.',
+  stepsDone: [2],
+  finished: false,
+  suggestions: [{ ja: '203号室です。', vi: 'Phòng 203.' }],
 }
-const OPENING = { ...TURN, feedbackStatus: 'none', feedbackCorrectedJa: null, feedbackNoteVi: null, replyJa: 'いらっしゃいませ。ご注文は？', meaningVi: 'Xin mời. Quý khách gọi gì ạ?' }
+const OPENING = { ...TURN, checkVi: '', replyJa: 'はい、さくら管理でございます。', replyVi: 'Vâng, công ty quản lý Sakura xin nghe.', replyKana: 'はい、さくらかんりでございます。', coachStatus: 'none', coachBetterJa: null, coachNoteVi: null, stepsDone: [] }
+const DEBRIEF = {
+  outcome: 'mot_phan',
+  outcomeVi: 'Bạn đã nói được điều hoà hỏng.',
+  strengthsVi: ['Nói rõ 「冷たい風が出ない」.'],
+  fixes: [{ turn: 1, hintVi: 'Xem lại trợ từ đi với 「お願いします」.', betterJa: 'エアコンの修理をお願いしたいんですが。', whyVi: '「を」 đánh dấu việc mình nhờ.' }],
+  phrases: [{ ja: '修理に来ていただけますか', kana: 'しゅうりにきていただけますか', vi: 'Nhờ thợ đến sửa (lịch sự)' }],
+  nextVi: 'Hẹn giờ thợ đến mà bạn có mặt được.',
+}
 
-test('nhập vai ở quán cà phê: mở đầu, gửi câu, nhận góp ý và lời đáp, kết thúc có tổng kết', async ({ page }) => {
+/** The kind of request: its schema name, and whether a turn carries a learner line. */
+function kind(route: Route): 'debrief' | 'turn' | 'opening' {
+  const body = JSON.parse(route.request().postData()!)
+  if (body.response_format?.json_schema?.name === 'kaiwa_debrief') return 'debrief'
+  return 'line' in JSON.parse(body.messages[1].content) ? 'turn' : 'opening'
+}
+
+test('nhập vai báo điều hoà hỏng: thẻ vai, mở đầu, gửi câu, góp ý gập lại, tổng kết có tự sửa và lưu cụm thành thẻ', async ({ page }) => {
   const asked = await mockAi(page, (_n, route) => {
-    return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? TURN : OPENING)
+    const k = kind(route)
+    return content(route, k === 'debrief' ? DEBRIEF : k === 'turn' ? TURN : OPENING)
   })
   await loadSampleN5(page)
   await page.goto('/#/')
   await page.getByRole('link', { name: 'Luyện giao tiếp' }).click()
   await expect(page.getByRole('radio', { name: 'Nhập vai' })).toBeChecked()
+  await page.getByRole('radio', { name: /Điều hoà trong phòng bị hỏng/ }).check()
+  await page.getByRole('button', { name: 'Xem thẻ vai' }).click()
+  await expect(page.getByRole('heading', { name: /Thẻ vai: Điều hoà trong phòng bị hỏng/ })).toBeVisible()
+  expect(asked).toHaveLength(0)
   await page.getByRole('button', { name: 'Bắt đầu' }).click()
 
   const chat = page.getByRole('list', { name: 'Hội thoại' })
-  await expect(chat).toContainText('いらっしゃいませ。ご注文は？')
-  const box = page.getByRole('textbox', { name: /^Câu tiếng Nhật của bạn/ })
-  await box.fill('コーヒーがください。')
+  await expect(chat).toContainText('はい、さくら管理でございます。')
+  const box = page.getByRole('textbox', { name: /^Câu của bạn/ })
+  await box.fill('エアコンの修理がお願いします。')
   await box.press('Control+Enter')
-  await expect(chat).toContainText('ホットとアイス、どちらにしますか？')
+  await expect(chat).toContainText('修理のご依頼ですね。')
   await expect(chat).toContainText('Nên sửa')
-  await expect(chat.getByText('コーヒーをください。')).toBeVisible()
+  await expect(chat.getByText('エアコンの修理をお願いしたいんですが。')).toBeHidden()
+  await expect(page.getByRole('list', { name: 'Các bước' }).locator('li.is-done')).toHaveCount(1)
   expect(asked).toHaveLength(2)
 
   await page.getByRole('button', { name: 'Kết thúc' }).click()
-  const summary = page.getByRole('region', { name: 'Tổng kết' })
-  await expect(summary).toContainText('Bạn đã nói 1 câu.')
-  await expect(summary).toContainText('コーヒーをください。')
-  expect(asked).toHaveLength(2)
+  const summary = page.getByRole('region', { name: /Tổng kết/ })
+  await expect(summary).toContainText('Xong một phần')
+  await expect(summary).toContainText('Xem lại trợ từ')
+  await expect(summary.getByText('エアコンの修理をお願いしたいんですが。')).toHaveCount(0)
+  await summary.getByRole('button', { name: 'Xem cách nói hay hơn' }).click()
+  await expect(summary.getByText('エアコンの修理をお願いしたいんですが。')).toBeVisible()
+  await summary.getByRole('button', { name: 'Lưu 1 cụm thành thẻ' }).click()
+  await expect(summary).toContainText('Đã lưu 1 thẻ vào tập “Hội thoại”')
+  expect(asked).toHaveLength(3)
 })
 
 test('AI từ chối vì gửi quá nhanh: báo rõ, giữ câu đang gõ', async ({ page }) => {
@@ -139,16 +169,18 @@ test.describe('360×740', () => {
 
   test('nhập vai với câu dài không làm trang tràn ngang', async ({ page }) => {
     await mockAi(page, (_n, route) => {
-      const long = { ...TURN, replyJa: '長'.repeat(80), feedbackNoteVi: 'a'.repeat(200), feedbackCorrectedJa: '長'.repeat(70) }
-      return content(route, 'sentence' in JSON.parse(JSON.parse(route.request().postData()!).messages[1].content) ? long : OPENING)
+      const long = { ...TURN, replyJa: '長'.repeat(80), coachNoteVi: 'a'.repeat(200), coachBetterJa: '長'.repeat(70) }
+      return content(route, kind(route) === 'turn' ? long : OPENING)
     })
     await loadSampleN5(page)
-      await page.goto('/#/luyen')
+    await page.goto('/#/luyen')
+    await page.getByRole('button', { name: 'Xem thẻ vai' }).click()
     await page.getByRole('button', { name: 'Bắt đầu' }).click()
-    const box = page.getByRole('textbox', { name: /^Câu tiếng Nhật của bạn/ })
+    const box = page.getByRole('textbox', { name: /^Câu của bạn/ })
     await box.fill('長'.repeat(90))
     await page.getByRole('button', { name: 'Gửi' }).click()
     await expect(page.getByRole('list', { name: 'Hội thoại' })).toContainText('a'.repeat(50))
+    await page.getByRole('list', { name: 'Hội thoại' }).getByText(/Góp ý/).click()
     const width = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(width).toBeLessThanOrEqual(360)
   })

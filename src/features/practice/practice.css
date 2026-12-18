@@ -235,3 +235,251 @@
   margin: 0;
   padding-left: 1.25rem;
 }
+
+/* ---------- Nhập vai (kaiwa/) ---------- */
+
+.kaiwa-intro {
+  margin: 0;
+}
+
+.kaiwa-scenario > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.kaiwa-scenario-title {
+  font-weight: 600;
+}
+
+.kaiwa-attempt {
+  margin-left: var(--space-2);
+  font-size: var(--fs-xs);
+  vertical-align: middle;
+}
+
+.kaiwa-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.kaiwa-card dt {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.kaiwa-card dd {
+  margin: 0;
+}
+
+.kaiwa-card-fold > summary,
+.kaiwa-phrases > summary {
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kaiwa-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.kaiwa-progress {
+  padding: 0;
+  list-style: none;
+}
+
+.kaiwa-progress li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.kaiwa-progress li.is-done {
+  color: var(--color-known);
+  font-weight: 600;
+}
+
+.kaiwa-step-dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: 0 0.1875rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.kaiwa-phrases ul,
+.kaiwa-phrase-list,
+.kaiwa-focus ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kaiwa-phrases li,
+.kaiwa-phrase-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.kaiwa-phrase-ja {
+  font-weight: 600;
+}
+
+.kaiwa-phrase-kana,
+.kaiwa-phrase-vi {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.kaiwa-focus {
+  padding: var(--space-3);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+}
+
+.kaiwa-focus .field-label {
+  margin: 0 0 var(--space-1);
+}
+
+/* "Cách nói": the help bubble of a line written in Vietnamese. */
+.bubble-help {
+  align-self: stretch;
+  max-width: none;
+  border: 1px dashed var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+.kaiwa-help-asked {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.kaiwa-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kaiwa-suggestions > li {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.kaiwa-suggestion-ja {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.kaiwa-suggestion-vi {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.kaiwa-over {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.kaiwa-over p {
+  margin: 0 0 var(--space-2);
+}
+
+/* Tổng kết: lines to fix themselves, hint first. */
+.kaiwa-fix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kaiwa-fix-hint {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.kaiwa-fix-try {
+  min-height: 2.75rem;
+}
+
+.kaiwa-fix-answer p {
+  margin: 0;
+}
+
+.kaiwa-next {
+  margin: 0;
+}
+
+.kaiwa-saver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.kaiwa-saver-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kaiwa-saved {
+  margin: var(--space-3) 0 0;
+  color: var(--color-known);
+  font-weight: 600;
+}
+
+/* Đặt câu › Đặt vào tình huống */
+.kaiwa-situation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+}
+
+.kaiwa-situation p {
+  margin: 0;
+}
+
+.kaiwa-situation-partner {
+  align-self: stretch;
+}

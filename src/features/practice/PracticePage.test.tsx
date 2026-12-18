@@ -99,6 +99,54 @@ describe('Luyện giao tiếp › Đặt câu', () => {
     expect(box()).toHaveFocus()
   })
 
+  it('Đặt vào tình huống: a situation per word; the sentence is judged in it with that word only; other ways show; then the next one', async () => {
+    const note = await withKey()
+    const tea = await addNote(d, 'x', { front: 'お茶', back: 'trà' })
+    let n = 0
+    network(() => {
+      n++
+      if (n === 1) {
+        return aiReply({
+          items: [
+            { index: 1, situationVi: 'Ở quán cà phê, nhân viên hỏi bạn dùng gì.', partnerJa: 'ご注文はお決まりですか？', partnerVi: 'Quý khách chọn món chưa ạ?', tipVi: 'Gọi món: 「〜をください」.' },
+            { index: 2, situationVi: 'Đồng nghiệp hỏi bạn muốn uống gì.', partnerJa: null, partnerVi: null, tipVi: 'Chọn: 「〜にします」.' },
+            { index: 7, situationVi: 'không có từ này', partnerJa: null, partnerVi: null, tipVi: '' },
+          ],
+        })
+      }
+      return aiReply({ ...FEEDBACK, altJa: ['コーヒーをお願いします。'] })
+    })
+    renderAt(`/luyen?words=${note.id},${tea.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Đặt vào tình huống' }))
+    const situation = await screen.findByRole('region', { name: 'Tình huống' })
+    expect(bodies[0]).toMatchObject({ words: [{ index: 1, front: 'コーヒー' }, { index: 2, front: 'お茶' }], level: 'N3' })
+    expect(within(situation).getByText(/Tình huống 1\/2/)).toBeInTheDocument()
+    expect(within(situation).getByText('ご注文はお決まりですか？')).toHaveAttribute('lang', 'ja')
+    expect(within(situation).getByText('Gọi món: 「〜をください」.')).not.toBeVisible()
+
+    await userEvent.type(screen.getByLabelText('Bạn sẽ nói'), 'コーヒーがください。')
+    await userEvent.click(send())
+    const result = await screen.findByRole('region', { name: 'Góp ý' })
+    expect(bodies[1]).toEqual({
+      sentence: 'コーヒーがください。',
+      targets: [{ index: 1, front: 'コーヒー', back: 'cà phê' }],
+      situation: { situationVi: 'Ở quán cà phê, nhân viên hỏi bạn dùng gì.', partnerJa: 'ご注文はお決まりですか？' },
+    })
+    expect(within(within(result).getByRole('list', { name: 'Cách nói khác' })).getByText('コーヒーをお願いします。')).toBeInTheDocument()
+
+    await userEvent.click(within(result).getByRole('button', { name: 'Tình huống tiếp' }))
+    expect(within(screen.getByRole('region', { name: 'Tình huống' })).getByText(/Tình huống 2\/2/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Góp ý' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Bạn sẽ nói'), 'お茶にします。')
+    await userEvent.click(send())
+    await screen.findByRole('region', { name: 'Góp ý' })
+    expect(bodies[2]).toMatchObject({ targets: [{ index: 1, front: 'お茶' }], situation: { partnerJa: null } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thôi, đặt câu tự do' }))
+    expect(screen.queryByRole('region', { name: 'Tình huống' })).not.toBeInTheDocument()
+    expect(box()).toBeInTheDocument()
+  })
+
   it('a removed target word is not sent', async () => {
     const note = await withKey()
     network(() => aiReply({ ...FEEDBACK, targets: [] }))

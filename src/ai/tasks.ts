@@ -74,16 +74,25 @@ export interface Correction {
   notesVi: string[]
   /** for each target sent (1-based index), whether the sentence used it */
   targets: { index: number; used: boolean }[]
+  /** other natural ways to say it in the situation (e.g. casual and polite), when a situation was sent */
+  altJa: string[]
+}
+
+/** "Dùng từ trong tình huống": the situation the sentence answers. */
+export interface CorrectionSituation {
+  situationVi: string
+  partnerJa: string | null
 }
 
 const CORRECTION_SCHEMA: JsonSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['status', 'correctedJa', 'notesVi', 'targets'],
+  required: ['status', 'correctedJa', 'notesVi', 'targets', 'altJa'],
   properties: {
     status: { type: 'string', enum: [...CORRECTION_STATUSES] },
     correctedJa: { type: ['string', 'null'] },
     notesVi: { type: 'array', items: { type: 'string' } },
+    altJa: { type: 'array', items: { type: 'string' } },
     targets: {
       type: 'array',
       items: {
@@ -107,6 +116,9 @@ const CORRECTION_SYSTEM = [
   '- notesVi: tối đa 2 ghi chú ngắn bằng tiếng Việt, lỗi làm sai ý trước, rồi đến cách nói tự nhiên hơn.',
   '  Với "chua_ro_y", hỏi lại người học muốn nói gì. Trích tiếng Nhật trong 「」.',
   '- targets: mỗi thẻ đã gửi đúng một mục, used = true nếu câu đã dùng từ đó (kể cả dạng chia).',
+  '- Nếu có `situation` (tình huống `situationVi`, có thể kèm câu người kia nói `partnerJa`): xét cả câu có hợp tình huống không',
+  '  (đúng ý, đúng mức lịch sự với người đó, có trả lời đúng câu người kia không); câu đúng ngữ pháp mà lạc tình huống là "can_tu_nhien_hon".',
+  '  altJa: tối đa 2 cách nói tự nhiên khác cho tình huống đó (ví dụ một cách thân mật, một cách lịch sự), khác correctedJa. Không có `situation` thì altJa rỗng.',
   DATA_RULE,
 ].join('\n')
 
@@ -116,8 +128,8 @@ export interface CorrectionInput {
   clipped: boolean
 }
 
-/** The correction request for `sentence` with up to `TARGETS_MAX` target cards. */
-export function correctionTask(sentence: string, targets: TargetCard[]): CorrectionInput {
+/** The correction request for `sentence` with up to `TARGETS_MAX` target cards, in a situation if given. */
+export function correctionTask(sentence: string, targets: TargetCard[], situation?: CorrectionSituation): CorrectionInput {
   const text = sentence.normalize('NFC').trim()
   if (codePoints(text) > SENTENCE_MAX || targets.length > TARGETS_MAX) throw new AiError('too_long')
   let clipped = false
@@ -133,13 +145,17 @@ export function correctionTask(sentence: string, targets: TargetCard[]): Correct
     task: {
       request: {
         system: CORRECTION_SYSTEM,
-        user: JSON.stringify({ sentence: text, targets: sent }),
+        user: JSON.stringify({
+          sentence: text,
+          targets: sent,
+          ...(situation ? { situation: { situationVi: clip(situation.situationVi, 400).text, partnerJa: situation.partnerJa && clip(situation.partnerJa, 200).text } } : {}),
+        }),
         schemaName: 'correction',
         schema: CORRECTION_SCHEMA,
-        maxOutputTokens: 320,
+        maxOutputTokens: 450,
       },
-      // the most the per-field limits allow (300-char sentence, 3 targets × 2 faces × 120 chars, all CJK) is ~5.2 KiB
-      maxBodyBytes: 6 * 1024,
+      // the most the per-field limits allow (300-char sentence, 3 targets × 2 faces × 120 chars, a situation, all CJK) is ~7.3 KiB
+      maxBodyBytes: 8 * 1024,
       validate: (data) => validateCorrection(data, n),
     },
   }
@@ -147,7 +163,7 @@ export function correctionTask(sentence: string, targets: TargetCard[]): Correct
 
 export function validateCorrection(data: unknown, targetCount: number): Correction {
   if (!isObject(data)) return bad()
-  const { status, correctedJa, notesVi, targets } = data
+  const { status, correctedJa, notesVi, targets, altJa } = data
   if (typeof status !== 'string' || !CORRECTION_STATUSES.includes(status as CorrectionStatus)) return bad()
   if (correctedJa !== null && typeof correctedJa !== 'string') return bad()
   if (!Array.isArray(notesVi) || !notesVi.every((n) => typeof n === 'string')) return bad()
@@ -163,5 +179,11 @@ export function validateCorrection(data: unknown, targetCount: number): Correcti
   }
   const notes = (notesVi as string[]).map((n) => n.trim()).filter(Boolean).slice(0, 2)
   const fixed = typeof correctedJa === 'string' && correctedJa.trim() ? correctedJa.trim() : null
-  return { status: status as CorrectionStatus, correctedJa: fixed, notesVi: notes, targets: outTargets }
+  // Older replies (and tests) may leave altJa out: it is an extra, not a reason to fail.
+  if (altJa !== undefined && (!Array.isArray(altJa) || !altJa.every((a) => typeof a === 'string'))) return bad()
+  const alts = ((altJa as string[] | undefined) ?? [])
+    .map((a) => a.trim())
+    .filter((a) => a && a !== fixed)
+    .slice(0, 2)
+  return { status: status as CorrectionStatus, correctedJa: fixed, notesVi: notes, targets: outTargets, altJa: alts }
 }
