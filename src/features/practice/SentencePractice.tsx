@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { runTask } from '../../ai/client'
-import { correctionTask, SENTENCE_MAX, type Correction } from '../../ai/tasks'
+import { situationsTask, type WordSituation } from '../../ai/kaiwa'
+import { correctionTask, SENTENCE_MAX, type Correction, type CorrectionSituation } from '../../ai/tasks'
 import { errorMessage } from '../../ai/types'
 import type { Note } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
@@ -9,6 +10,7 @@ import { speak } from '../../lib/speech'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { chipWord, STATUS_TEXT, STATUS_TONE } from './feedback'
+import { useKaiwaLevel } from './kaiwa/shared'
 
 interface Feedback {
   sentence: string
@@ -20,13 +22,77 @@ interface Feedback {
 const codePoints = (s: string) => [...s].length
 
 /** What the send button will send, in one line under it (spec §5.3). */
-function sendsLine(targets: number): string {
-  return targets === 0 ? 'Gửi tới DeepInfra: câu của bạn.' : `Gửi tới DeepInfra: câu của bạn và ${targets} thẻ (hai mặt).`
+function sendsLine(targets: number, situation: boolean): string {
+  const base = targets === 0 ? 'Gửi tới DeepInfra: câu của bạn' : `Gửi tới DeepInfra: câu của bạn và ${targets} thẻ (hai mặt)`
+  return `${base}${situation ? ', kèm tình huống' : ''}.`
 }
 
-/** Đặt câu: target-word chips, the sentence box, Nhận góp ý / Dừng, and the correction. */
+/** The situation a sentence answers ("Đặt vào tình huống"). */
+function SituationCard({
+  situation,
+  n,
+  total,
+  word,
+  say,
+  onLeave,
+}: {
+  situation: WordSituation
+  n: number
+  total: number
+  word: string
+  say?: (t: string) => void
+  onLeave: () => void
+}) {
+  return (
+    <section className="kaiwa-situation" aria-label="Tình huống">
+      <p className="field-label">
+        Tình huống {n}/{total} · dùng từ <span lang="ja">{word}</span>
+      </p>
+      <p>{situation.situationVi}</p>
+      {situation.partnerJa && (
+        <div className="bubble bubble-character kaiwa-situation-partner">
+          <p className="bubble-text" lang="ja">
+            {situation.partnerJa}
+          </p>
+          <div className="bubble-tools">
+            {say && (
+              <Button variant="ghost" className="bubble-btn" onClick={() => say(situation.partnerJa!)}>
+                <Icon name="speaker" />
+                Nghe
+              </Button>
+            )}
+            {situation.partnerVi && (
+              <details className="bubble-more">
+                <summary>Xem nghĩa</summary>
+                <p>{situation.partnerVi}</p>
+              </details>
+            )}
+          </div>
+        </div>
+      )}
+      {situation.tipVi && (
+        <details className="bubble-more">
+          <summary>Mẹo dùng từ</summary>
+          <p>{situation.tipVi}</p>
+        </details>
+      )}
+      <Button variant="ghost" onClick={onLeave}>
+        Thôi, đặt câu tự do
+      </Button>
+    </section>
+  )
+}
+
+/**
+ * Đặt câu: target-word chips, the sentence box, Nhận góp ý / Dừng, and the correction. With target words,
+ * "Đặt vào tình huống" gives each word a small real-life situation (who, where, what to get across) so the
+ * sentence answers something, and the correction then judges it in that situation and shows other ways to say it.
+ */
 export default function SentencePractice({ initialTargets, online }: { initialTargets: Note[]; online: boolean }) {
   const ids = useId()
+  const [level] = useKaiwaLevel()
+  const [situations, setSituations] = useState<WordSituation[]>()
+  const [current, setCurrent] = useState(0)
   const settings = useSettings()
   const hasVoice = useHasVoice('ja-JP')
   const [targets, setTargets] = useState(initialTargets)
@@ -47,12 +113,15 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
   const send = async () => {
     if (!canSend) return
     const sentence = draft.trim()
-    const sentTargets = targets
+    const sit = situations?.[current]
+    const sentTargets = sit ? targets.filter((_, i) => i === sit.index - 1) : targets
+    const context: CorrectionSituation | undefined = sit ? { situationVi: sit.situationVi, partnerJa: sit.partnerJa } : undefined
     let built
     try {
       built = correctionTask(
         sentence,
         sentTargets.map((n) => ({ front: n.front, back: n.back })),
+        context,
       )
     } catch (e) {
       setError(errorMessage(e))
@@ -77,6 +146,54 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
         box.current?.focus()
       }
     }
+  }
+
+  /** "Đặt vào tình huống": one request for a situation per target word. */
+  const makeSituations = async () => {
+    if (busy || !online || targets.length === 0) return
+    let spec
+    try {
+      spec = situationsTask(
+        targets.map((n) => ({ front: n.front, back: n.back })),
+        level,
+      )
+    } catch (e) {
+      setError(errorMessage(e))
+      return
+    }
+    const c = new AbortController()
+    ctrl.current = c
+    setBusy(true)
+    setError(undefined)
+    try {
+      const found = await runTask(spec, { signal: c.signal })
+      if (c.signal.aborted) return
+      setSituations(found)
+      setCurrent(0)
+      setFeedback(undefined)
+      setDraft('')
+    } catch (e) {
+      if (!c.signal.aborted) setError(errorMessage(e))
+    } finally {
+      if (ctrl.current === c) {
+        ctrl.current = undefined
+        setBusy(false)
+        box.current?.focus()
+      }
+    }
+  }
+
+  const nextSituation = () => {
+    setCurrent((i) => i + 1)
+    setFeedback(undefined)
+    setDraft('')
+    box.current?.focus()
+  }
+
+  const leaveSituations = () => {
+    setSituations(undefined)
+    setFeedback(undefined)
+    box.current?.focus()
   }
 
   const stop = () => {
@@ -146,9 +263,30 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
         </div>
       )}
 
+      {targets.length > 0 && !situations && (
+        <div className="practice-actions">
+          <Button onClick={() => void makeSituations()} disabled={!online || busy}>
+            <Icon name="assistant" />
+            Đặt vào tình huống
+          </Button>
+          <span className="field-hint">Mỗi từ một tình huống thật để bạn nói, thay vì đặt câu suông.</span>
+        </div>
+      )}
+
+      {situations && situations[current] && (
+        <SituationCard
+          situation={situations[current]}
+          n={current + 1}
+          total={situations.length}
+          word={chipWord(targets[situations[current].index - 1]?.front ?? '')}
+          say={hasVoice ? say : undefined}
+          onLeave={leaveSituations}
+        />
+      )}
+
       <div className="field">
         <label className="field-label" htmlFor={`${ids}-box`}>
-          Câu của bạn
+          {situations ? 'Bạn sẽ nói' : 'Câu của bạn'}
         </label>
         <textarea
           ref={box}
@@ -194,7 +332,7 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
         )}
       </div>
       <p className="field-hint" id={`${ids}-sends`}>
-        {sendsLine(targets.length)} Ctrl+Enter để gửi.
+        {sendsLine(situations ? 1 : targets.length, !!situations)} Ctrl+Enter để gửi.
       </p>
 
       {feedback && (
@@ -240,8 +378,33 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
               })}
             </ul>
           )}
+          {feedback.correction.altJa.length > 0 && (
+            <div>
+              <p className="field-label">Cách nói khác</p>
+              <ul className="practice-notes" aria-label="Cách nói khác">
+                {feedback.correction.altJa.map((a, i) => (
+                  <li key={i}>
+                    <span lang="ja">{a}</span>
+                    {hasVoice && (
+                      <Button variant="ghost" className="bubble-btn" onClick={() => say(a)}>
+                        <Icon name="speaker" />
+                        Nghe
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {feedback.clipped && <p className="field-hint">Đã rút gọn mặt thẻ dài trước khi gửi.</p>}
-          <Button onClick={retry}>Sửa và thử lại</Button>
+          <div className="practice-actions">
+            <Button onClick={retry}>Sửa và thử lại</Button>
+            {situations && current + 1 < situations.length && (
+              <Button variant="primary" onClick={nextSituation}>
+                Tình huống tiếp
+              </Button>
+            )}
+          </div>
         </section>
       )}
     </section>

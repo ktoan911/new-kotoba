@@ -1,8 +1,8 @@
-import type { TurnStatus } from '../../ai/roleplay'
+import type { CorrectionStatus } from '../../ai/tasks'
 
-type Status = Exclude<TurnStatus, 'none'>
+type Status = CorrectionStatus
 
-/** Vietnamese verdicts of a checked sentence (Đặt câu and Nhập vai). */
+/** Vietnamese verdicts of a checked sentence (Đặt câu). */
 export const STATUS_TEXT: Record<Status, string> = {
   dung: 'Câu đúng và tự nhiên',
   can_tu_nhien_hon: 'Cách nói tự nhiên hơn',

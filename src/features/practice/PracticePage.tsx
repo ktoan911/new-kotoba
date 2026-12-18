@@ -39,9 +39,9 @@ const MODES: { value: Mode; label: string }[] = [
 ]
 
 /**
- * Luyện giao tiếp (spec 2026-12-14 §5.2), a sub-screen of Học: Nhập vai chats with a character in a
- * situation; Đặt câu checks one sentence, with today's new words as optional targets. Both stay mounted, so
- * switching keeps what was typed. Without an AI key it only offers to set one up.
+ * Luyện giao tiếp, a sub-screen of Học: Nhập vai gets a real task done with a character (role card, talk,
+ * debrief, another round); Đặt câu checks one sentence, optionally in a situation made for each of today's new
+ * words. Both stay mounted, so switching keeps what was typed. Without an AI key it only offers to set one up.
  */
 export default function PracticePage() {
   const ready = useAiReady()
@@ -61,7 +61,7 @@ export default function PracticePage() {
       <header className="page-head">
         <div className="page-head-text">
           <h1 className="page-title">Luyện giao tiếp</h1>
-          <p className="page-sub">Tự viết câu tiếng Nhật, trợ lý sửa và giải thích bằng tiếng Việt.</p>
+          <p className="page-sub">Làm việc thật bằng tiếng Nhật: nhập vai theo tình huống, dùng từ mới trong ngữ cảnh.</p>
         </div>
       </header>
       {!ready ? (
