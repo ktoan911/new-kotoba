@@ -12,7 +12,7 @@ const cardOf = async (noteId: string) => (await d.cards.where('noteId').equals(n
 async function graded(noteId: string, at: number, mode: 'srs' | 'practice' = 'srs') {
   const card = await cardOf(noteId)
   await d.reviewLogs.add({
-    id: newId(), cardId: card.id, rating: 3, reviewedAt: at, durationMs: 1000, mode,
+    id: newId(), cardId: card.id, rating: 3, reviewedAt: at, durationMs: 1000, mode, deckId: 'n5',
     fsrsLog: { rating: 3, state: 0, due: 0, stability: 0, difficulty: 0, scheduled_days: 0, learning_steps: 0, review: at },
   })
   if (mode === 'srs') await d.cards.update(card.id, { fsrs: { ...card.fsrs, state: 2, reps: card.fsrs.reps + 1, last_review: at } })
