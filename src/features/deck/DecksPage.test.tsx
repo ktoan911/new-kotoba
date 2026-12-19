@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -9,6 +9,12 @@ import { newId } from '../../lib/ids'
 import Toaster from '../../ui/Toast'
 import { toast } from '../../ui/toast-store'
 import DecksPage from './DecksPage'
+
+// Downloads are caught: jsdom cannot save files.
+const downloads = vi.hoisted(() => [] as { name: string; text: string; type: string }[])
+vi.mock('../../lib/download', () => ({
+  downloadText: (name: string, text: string, type: string) => downloads.push({ name, text, type }),
+}))
 
 let d: KotobaDB
 
@@ -104,6 +110,26 @@ describe('DecksPage', () => {
     await user.click(menuButton)
     await user.click(screen.getByRole('menuitem', { name: 'Nhập vào tập này' }))
     expect(await screen.findByText('Trang /import?deck=a')).toBeInTheDocument()
+  })
+
+  it('"Xuất từ đã học (.txt)" downloads the words met with their meaning, or says there are none yet', async () => {
+    const user = userEvent.setup()
+    downloads.length = 0
+    renderAt('/decks')
+    await user.click(await screen.findByRole('button', { name: 'Thao tác với tập N3' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Xuất từ đã học (.txt)' }))
+    expect(await screen.findByText('Tập "N3" chưa có từ nào đã học.')).toBeInTheDocument()
+    expect(downloads).toHaveLength(0)
+
+    const note = (await d.notes.toArray())[0]
+    const card = (await d.cards.where('noteId').equals(note.id).first())!
+    await d.cards.update(card.id, { fsrs: { ...card.fsrs, state: 2, reps: 1, last_review: 1 } })
+    await user.click(screen.getByRole('button', { name: 'Thao tác với tập N3' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Xuất từ đã học (.txt)' }))
+    expect(await screen.findByText('Đã xuất 1 từ đã học của tập "N3".')).toBeInTheDocument()
+    expect(downloads).toEqual([
+      { name: 'N3-tu-da-hoc.txt', text: expect.stringMatching(/^N3\nTừ đã học: 1\/1 · xuất ngày .*\n\n1\. 水 — nước\n$/), type: 'text/plain;charset=utf-8' },
+    ])
   })
 
   it('"Tạo tập mới" creates a deck and opens it', async () => {

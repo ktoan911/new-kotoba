@@ -1,6 +1,6 @@
 import Menu, { type MenuItem } from '../../ui/Menu'
 
-export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'import' | 'delete'
+export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'exportSeen' | 'import' | 'delete'
 
 interface DeckMenuProps {
   /** Deck path, for the button's accessible name. */
@@ -16,6 +16,7 @@ function items(archived: boolean): MenuItem<DeckAction>[] {
     { key: 'merge', label: 'Gộp vào…', icon: 'decks' },
     { key: 'archive', label: archived ? 'Bỏ lưu trữ' : 'Lưu trữ', icon: 'storage' },
     { key: 'exportTsv', label: 'Xuất (.tsv)', icon: 'download' },
+    { key: 'exportSeen', label: 'Xuất từ đã học (.txt)', icon: 'download' },
     { key: 'import', label: 'Nhập vào tập này', icon: 'upload' },
     { key: 'delete', label: 'Xóa tập', icon: 'trash', danger: true },
   ]

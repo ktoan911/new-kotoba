@@ -1,5 +1,6 @@
 import type { KotobaDB } from '../../db/db'
 import { exportDeckTsv } from '../../db/importService'
+import { seenWords, seenWordsText } from '../../db/seenWords'
 import type { Deck } from '../../db/types'
 import { deckPath } from '../../lib/decks'
 import { downloadText } from '../../lib/download'
@@ -29,6 +30,19 @@ export function fileSlug(path: string): string {
     .trim()
     .replace(/\s+/g, '-')
   return slug === '' ? 'tap' : slug
+}
+
+/**
+ * "Xuất từ đã học (.txt)": downloads the words of the deck (its tree) already met, with their meaning, in
+ * the order they were first studied. Returns how many words it wrote; with none it downloads nothing.
+ */
+export async function exportSeenWords(d: KotobaDB, deckId: string, now = new Date()): Promise<number> {
+  const decks = await d.decks.toArray()
+  const path = deckPath(decks, deckId)
+  const { words, total } = await seenWords(d, deckId)
+  if (words.length === 0) return 0
+  downloadText(`${fileSlug(path)}-tu-da-hoc.txt`, seenWordsText(path, words, total, now), 'text/plain;charset=utf-8')
+  return words.length
 }
 
 /** Downloads the cards Kho từ shows for the deck (its tree), oldest first, as a `.tsv` file. */

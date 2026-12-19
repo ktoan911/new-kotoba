@@ -9,7 +9,7 @@ import { clearStars, setStarred, setStarredOnly } from '../../db/starred'
 import { loadStats } from '../../db/statsService'
 import { addExtraNew, grade, undo } from '../../db/study'
 import type { Deck, Note, Settings } from '../../db/types'
-import { exportDeck } from '../../features/deck/deckActions'
+import { exportDeck, exportSeenWords } from '../../features/deck/deckActions'
 import { deckPath, findDeckByPath, subtreeIds } from '../../lib/decks'
 import { downloadText } from '../../lib/download'
 import { planImport } from '../../lib/flashImport/plan'
@@ -408,7 +408,7 @@ const cardAction: ToolDef = {
 
 const DECK_ACTIONS = [
   'create', 'rename', 'describe', 'set_parent', 'set_new_per_day', 'archive', 'unarchive', 'starred_only', 'starred_only_off',
-  'clear_stars', 'export_tsv', 'merge', 'delete',
+  'clear_stars', 'export_tsv', 'export_seen_txt', 'merge', 'delete',
 ] as const
 
 const deckAction: ToolDef = {
@@ -416,7 +416,8 @@ const deckAction: ToolDef = {
     'deck_action',
     'Deck (deckId): create (name, optional parentId), rename (name), describe (description), set_parent (parentId; none = root), ' +
       'set_new_per_day (newPerDay; none = global), archive, unarchive, starred_only (study only starred words for days 1-30), starred_only_off, ' +
-      'clear_stars, export_tsv (download), merge (into targetDeckId), delete. The app asks to confirm merge and delete.',
+      'clear_stars, export_tsv (download), export_seen_txt (download a .txt of the words already studied, with meanings), merge (into targetDeckId), delete. ' +
+      'The app asks to confirm merge and delete.',
     {
       action: { type: 'string', enum: [...DECK_ACTIONS] },
       deckId: S,
@@ -488,6 +489,11 @@ const deckAction: ToolDef = {
       case 'export_tsv':
         await exportDeck(d, deck.id)
         return { data: { ok: true }, done: `Tải ${path}.tsv` }
+      case 'export_seen_txt': {
+        const n = await exportSeenWords(d, deck.id)
+        if (n === 0) fail(`${path} chưa có từ nào đã học.`)
+        return { data: { ok: true, words: n }, done: `Tải ${n} từ đã học của ${path} (.txt)` }
+      }
       case 'merge': {
         const target = await deckById(d, str(args, 'targetDeckId', { required: true })!)
         if (target.id === deck.id) fail('Không gộp một tập vào chính nó.')
