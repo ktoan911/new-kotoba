@@ -13,6 +13,6 @@ describe('decodeText', () => {
     expect(decodeText(new Uint8Array([0x89, 0x77, 0x09, 0x82, 0xa6, 0x82, 0xab]))).toBe('駅\tえき')
   })
   it('reads UTF-16 by its BOM', () => {
-    expect(decodeText(new Uint8Array([0xff, 0xfe, 0x45, 0x99]))).toBe('駅')
+    expect(decodeText(new Uint8Array([0xff, 0xfe, 0xc5, 0x99]))).toBe('駅')
   })
 })
