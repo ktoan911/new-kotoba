@@ -252,10 +252,10 @@ describe('POST /api/sync', () => {
     expect(turso.db.prepare('SELECT n FROM kotoba_account_rows').all()).toEqual([{ n: 3 }])
   })
 
-  it('reads SYNC_ACCOUNT_MAX_ROWS, else 200000', () => {
-    expect(accountMaxRows({})).toBe(200_000)
+  it('reads SYNC_ACCOUNT_MAX_ROWS, else 1000000', () => {
+    expect(accountMaxRows({})).toBe(1_000_000)
     expect(accountMaxRows({ SYNC_ACCOUNT_MAX_ROWS: '5000' })).toBe(5000)
-    expect(accountMaxRows({ SYNC_ACCOUNT_MAX_ROWS: 'all' })).toBe(200_000)
+    expect(accountMaxRows({ SYNC_ACCOUNT_MAX_ROWS: 'all' })).toBe(1_000_000)
   })
 
   it(`allows ${SYNC_PER_MINUTE} requests a minute from one address (IPv6 by /64), then 429 with the wait`, async () => {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAccount } from '../../account/account'
 import { wipeAll } from '../../db/backup'
 import { getDb } from '../../db/db'
 import Button from '../../ui/Button'
@@ -11,6 +12,8 @@ const CONFIRM_WORD = 'XÓA'
 
 /** Vùng nguy hiểm: wipe every table after typing "XÓA" in a dialog (requirements §6.6). */
 export default function DangerZone() {
+  // Signed in, the wipe is synced like any other delete: the account's other devices and the server lose it too.
+  const synced = useAccount() !== null
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,7 +45,10 @@ export default function DangerZone() {
   return (
     <>
       <p>
-        Xóa mọi tập, từ, tiến độ học và cài đặt trên máy này. <strong>Không hoàn tác được</strong>, hãy sao lưu trước.
+        {synced
+          ? 'Xóa mọi tập, từ và tiến độ học của tài khoản: trên máy này, trên máy chủ và trên mọi máy đăng nhập cùng tài khoản (cài đặt chỉ bị xóa trên máy này). '
+          : 'Xóa mọi tập, từ, tiến độ học và cài đặt trên máy này. '}
+        <strong>Không hoàn tác được</strong>, hãy sao lưu trước.
       </p>
       <div className="settings-actions">
         <Button variant="danger" onClick={() => setOpen(true)}>
@@ -65,7 +71,11 @@ export default function DangerZone() {
           </>
         }
       >
-        <p>Mọi dữ liệu của Kotoba trên máy này sẽ mất hẳn.</p>
+        <p>
+          {synced
+            ? 'Mọi tập, từ và tiến độ học sẽ mất hẳn trên máy này, trên máy chủ và trên các máy khác của tài khoản khi chúng đồng bộ.'
+            : 'Mọi dữ liệu của Kotoba trên máy này sẽ mất hẳn.'}
+        </p>
         <div className="field">
           <label className="field-label" htmlFor="danger-confirm">
             Gõ XÓA để xác nhận

@@ -41,6 +41,10 @@ describe('planImport', () => {
     const r = planImport([row('ăn'.normalize('NFD') + '\nx', 'b')], ex, 'd1');
     expect(r[0]?.status).toBe('duplicate');
   });
+  it('ignores zero-width characters copied from the web', () => {
+    const r = planImport([row('駅\u200B', 'え\uFEFFき')], [note('n1', '駅', 'えき')], 'd1');
+    expect(r[0]?.status).toBe('duplicate');
+  });
   it('keeps RawCard fields', () => {
     expect(planImport([row('a', 'b', 7)], [], 'd1')[0]).toEqual({ line: 7, source: 'a\tb', front: 'a', back: 'b', status: 'new' });
   });

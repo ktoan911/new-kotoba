@@ -78,17 +78,23 @@ export async function loadQueue(
   })
 }
 
+/**
+ * Grades a card. `expectReps` is the card's `fsrs.reps` as it was shown: when the stored card has moved on since
+ * (graded meanwhile in another tab, or synced from another device), nothing is written and the result is false,
+ * so one showing of a card is never graded twice.
+ */
 export async function grade(
   d: KotobaDB,
   cardId: string,
   rating: Rating,
-  opts: { now?: number; durationMs: number },
-): Promise<void> {
+  opts: { now?: number; durationMs: number; expectReps?: number },
+): Promise<boolean> {
   const now = opts.now ?? Date.now()
   const entry = await d.transaction('rw', d.cards, d.notes, d.reviewLogs, d.meta, async () => {
     const settings = await getSettings(d)
     const card = await d.cards.get(cardId)
     if (!card) throw new Error('Không tìm thấy thẻ cần chấm.')
+    if (opts.expectReps !== undefined && card.fsrs.reps !== opts.expectReps) return undefined
     const note = await d.notes.get(card.noteId)
     if (!note) throw new Error('Không tìm thấy từ của thẻ này.')
     // Same rule as buildQueue's new group: the card is still New (logs are ignored).
@@ -114,8 +120,10 @@ export async function grade(
     await d.reviewLogs.add(log)
     return { db: d, cardBefore: card, logId: log.id }
   })
+  if (!entry) return false
   if (undoStack.some((e) => e.db !== d)) undoStack = []
   undoStack.push(entry)
+  return true
 }
 
 /** Reverts the latest grading on `d`; false when there is nothing to undo for this db. */

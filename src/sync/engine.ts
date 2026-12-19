@@ -106,6 +106,12 @@ export class SyncEngine {
   private readonly own = new WeakSet<Transaction>()
   private readonly pending = new WeakMap<Transaction, Map<string, Op>>()
   private readonly unhook: (() => void)[] = []
+  /**
+   * Committed local changes, by key, with a number that grows with each commit. A pull compares it with the
+   * number it saw before it decided what to keep, so a change committed in between is never overwritten.
+   */
+  private commits = 0
+  private readonly committed = new Map<string, number>()
   private running: Promise<SyncResult> | undefined
   /** called after a local change is noted (to schedule a sync) */
   onChange: () => void = () => {}
@@ -167,16 +173,28 @@ export class SyncEngine {
       ops = fresh
       this.pending.set(root, fresh)
       // Written once the change is committed; a rolled-back transaction changed nothing.
-      root.on('complete', () => void this.record([...fresh.values()]))
+      root.on('complete', () => {
+        const ops = [...fresh.values()]
+        const n = ++this.commits
+        for (const o of ops) this.committed.set(key(o.tbl, o.id), n)
+        void this.record(ops)
+      })
     }
     ops.set(key(tbl, id), { tbl, id, deleted })
   }
 
-  private async record(ops: Op[]): Promise<void> {
+  private async record(ops: Op[], attempt = 1): Promise<void> {
     const mod = this.nextMod()
-    await this.state.state.bulkPut(
-      ops.map((o) => ({ k: key(o.tbl, o.id), tbl: o.tbl, id: o.id, mod, dirty: 1, deleted: o.deleted ? 1 : 0 })),
-    )
+    try {
+      await this.state.state.bulkPut(
+        ops.map((o) => ({ k: key(o.tbl, o.id), tbl: o.tbl, id: o.id, mod, dirty: 1, deleted: o.deleted ? 1 : 0 })),
+      )
+    } catch (e) {
+      // Not noted, the change would never be sent: try again shortly, then say so.
+      if (attempt < 3) setTimeout(() => void this.record(ops, attempt + 1), 500 * attempt)
+      else console.warn('Kotoba: không ghi nhận được thay đổi để đồng bộ', e)
+      return
+    }
     this.onChange()
   }
 
@@ -215,10 +233,21 @@ export class SyncEngine {
     return run
   }
 
+  /**
+   * Push, then pull. A push the server refuses (the account's row cap, a server error) does not stop the pull:
+   * this device still gets the other devices' changes, and the push error is reported after it.
+   */
   private async syncOnce(remote: Remote): Promise<SyncResult> {
     await remote.init()
-    const { pushed, tooLarge } = await this.push(remote)
+    let sent: { pushed: number; tooLarge: number }
+    try {
+      sent = await this.push(remote)
+    } catch (pushError) {
+      await this.pull(remote).catch(() => {})
+      throw pushError
+    }
     const pulled = await this.pull(remote)
+    const { pushed, tooLarge } = sent
     return tooLarge > 0 ? { pushed, pulled, tooLarge } : { pushed, pulled }
   }
 
@@ -278,6 +307,7 @@ export class SyncEngine {
 
   /** Keeps a pulled record only when it is newer than the copy here and has the shape the app reads. */
   private async apply(rows: RemoteRow[]): Promise<number> {
+    const seen = this.commits
     const known = await this.state.state.bulkGet(rows.map((r) => key(r.tbl, r.id)))
     const latest = new Map<string, RemoteRow>()
     rows.forEach((r, i) => {
@@ -287,10 +317,12 @@ export class SyncEngine {
       if (!r.deleted && !(isValidRow(r.tbl, r.data) && (r.data as { id: unknown }).id === r.id)) return
       latest.set(key(r.tbl, r.id), r)
     })
-    const take = [...latest.values()]
+    let take = [...latest.values()]
     if (take.length === 0) return 0
     await this.db.transaction('rw', [...SYNCED], async (tx) => {
       this.own.add(tx)
+      // Changed here since `known` was read (the learner graded meanwhile): the local copy is newer and goes up next.
+      take = take.filter((r) => (this.committed.get(key(r.tbl, r.id)) ?? 0) <= seen)
       for (const tbl of SYNCED) {
         const mine = take.filter((r) => r.tbl === tbl)
         const gone = mine.filter((r) => r.deleted).map((r) => r.id)

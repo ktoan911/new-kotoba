@@ -11,9 +11,15 @@ export interface RawCard {
 
 const DASH = ' - ';
 
-/** Trim, NFC, CRLF/CR to LF. */
+/**
+ * Invisible characters that come with text copied from web pages and PDFs: zero-width space, word joiner and
+ * a stray BOM. They would make two equal faces differ. (The zero-width joiner stays: emoji are built with it.)
+ */
+const INVISIBLE = /[\u200B\u2060\uFEFF]/g;
+
+/** Trim, NFC, CRLF/CR to LF, invisible characters dropped. */
 export function normalizeFace(s: string): string {
-  return s.replace(/\r\n?/g, '\n').normalize('NFC').trim();
+  return s.replace(INVISIBLE, '').replace(/\r\n?/g, '\n').normalize('NFC').trim();
 }
 
 function prepare(text: string): string {

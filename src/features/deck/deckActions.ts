@@ -48,6 +48,8 @@ export async function exportSeenWords(d: KotobaDB, deckId: string, now = new Dat
 /** Downloads the cards Kho từ shows for the deck (its tree), oldest first, as a `.tsv` file. */
 export async function exportDeck(d: KotobaDB, deckId: string): Promise<void> {
   const decks = await d.decks.toArray()
-  const text = await exportDeckTsv(d, deckId)
+  // A BOM, so Excel (which otherwise guesses the local code page) opens Japanese and Vietnamese correctly;
+  // the import skips it.
+  const text = `\uFEFF${await exportDeckTsv(d, deckId)}`
   downloadText(`${fileSlug(deckPath(decks, deckId))}.tsv`, text, 'text/tab-separated-values;charset=utf-8')
 }

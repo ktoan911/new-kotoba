@@ -109,6 +109,60 @@ describe('SyncEngine with a Turso database', () => {
     expect(await fronts(phone)).toEqual(['見つめる'])
   })
 
+  it('a refused push (the account is full) still pulls the other devices\' changes, then reports the error', async () => {
+    const server = fakeTurso()
+    const pc = await device(server)
+    const deck = await createDeck(pc.db, { name: 'N2' })
+    await addNote(pc.db, deck.id, { front: '眺める', back: 'ngắm nhìn' })
+    await settle()
+    await sync(pc)
+    const phone = await device(server)
+    await createDeck(phone.db, { name: 'Trên điện thoại' })
+    await settle()
+    const full: Remote = { ...phone.remote, push: () => Promise.reject(new Error('Tài khoản đã đầy dung lượng')) }
+    await expect(phone.engine.sync(full)).rejects.toThrow('đầy dung lượng')
+    expect(await fronts(phone)).toEqual(['眺める'])
+    // The change made here stays to send.
+    expect(await phone.engine.state.state.where('dirty').equals(1).count()).toBeGreaterThan(0)
+  })
+
+  it('a change made here while a pull is deciding is not overwritten by the pulled copy', async () => {
+    const server = fakeTurso()
+    const pc = await device(server)
+    const deck = await createDeck(pc.db, { name: 'N2' })
+    const note = await addNote(pc.db, deck.id, { front: '扱う', back: 'xử lý' })
+    await settle()
+    await sync(pc)
+    const phone = await device(server)
+    await sync(phone)
+    time = 5_000
+    await updateNote(pc.db, note.id, { back: 'đối xử (pc)' })
+    await settle()
+    await sync(pc)
+
+    // The phone's pull reads what it knows, then the learner edits the same word before the pull writes.
+    time = 6_000
+    const states = phone.engine.state.state
+    const bulkGet = states.bulkGet.bind(states)
+    let edited = false
+    states.bulkGet = (async (keys: string[]) => {
+      const out = await bulkGet(keys)
+      if (!edited) {
+        edited = true
+        await updateNote(phone.db, note.id, { back: 'đối xử (phone)' })
+      }
+      return out
+    }) as unknown as typeof states.bulkGet
+    await sync(phone)
+    states.bulkGet = bulkGet
+    expect((await phone.db.notes.get(note.id))?.back).toBe('đối xử (phone)')
+    // The newer local edit goes up next and reaches the pc.
+    await settle()
+    await sync(phone)
+    await sync(pc)
+    expect((await pc.db.notes.get(note.id))?.back).toBe('đối xử (phone)')
+  })
+
   it('on connecting, merges both devices: records only one side has go to the other', async () => {
     const server = fakeTurso()
     const pc = await device(server)

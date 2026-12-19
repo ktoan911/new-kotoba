@@ -105,7 +105,7 @@ docs/                yêu cầu gốc, thiết kế giai đoạn 1 và 1.5 (docs
 
 ## Định dạng nhập
 
-Vào **Kho từ → Nhập thẻ** (hoặc `#/import`): dán văn bản, hoặc chọn/kéo thả tệp `.txt`, `.csv`, `.tsv` (UTF-8), hoặc bấm **Dùng bộ mẫu N5** (15 thẻ, vào tập "Mẫu N5"). Mỗi thẻ có hai mặt, app **không** tách kanji, cách đọc hay Hán Việt: mặt trước và mặt sau là chữ tự do.
+Vào **Kho từ → Nhập thẻ** (hoặc `#/import`): dán văn bản, hoặc chọn/kéo thả tệp `.txt`, `.csv`, `.tsv` (UTF-8, UTF-16, hoặc Shift_JIS do Excel tiếng Nhật lưu), hoặc bấm **Dùng bộ mẫu N5** (15 thẻ, vào tập "Mẫu N5"). Mỗi thẻ có hai mặt, app **không** tách kanji, cách đọc hay Hán Việt: mặt trước và mặt sau là chữ tự do.
 
 - **Giữa mặt trước và mặt sau**: Tab, dấu phẩy, gạch ngang ` - ` (có dấu cách hai bên) hoặc dấu tùy chỉnh. App tự đoán (Tab khi có trong ít nhất một nửa số dòng; rồi ` - ` khi có trong ít nhất 80% dòng; rồi `,` khi có trong ít nhất một nửa số dòng) cho tới khi bạn chọn; không đoán được thì dùng Tab.
 - **Giữa các thẻ**: xuống dòng, chấm phẩy hoặc dấu tùy chỉnh.
@@ -143,7 +143,7 @@ Giữa các thẻ có thể là chấm phẩy thay cho xuống dòng, ví dụ v
 
 Xem trước ghi rõ từng thẻ: **Mới**, **Cập nhật** (cùng mặt trước, mặt sau khác, và trong tập chỉ có đúng một thẻ như vậy: thay mặt sau, giữ tiến độ học), **Trùng** (giống hệt, bỏ qua) và **Thiếu mặt** (bỏ qua, có số dòng). So sánh sau khi chuẩn hóa (NFC, bỏ khoảng trắng hai đầu, CRLF thành LF). Từ đồng tự khác nghĩa (như 辛い) cùng mặt trước mà khác mặt sau, khi tập đã có nhiều thẻ như thế, được tính là **Mới**. Nhập vào tập có sẵn (`?deck=<id>` chọn sẵn tập đó) hoặc tập mới; mọi thẻ ghi trong một giao dịch, lỗi giữa chừng thì không ghi gì.
 
-Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trước, Tab, mặt sau, ngoặc kép khi cần; nhập lại được y nguyên. **Xuất từ đã học (.txt)** (cùng menu) tải danh sách các từ của tập (cả tập con) đã gặp trong Học hoặc Thẻ ghi nhớ, kèm nghĩa, mỗi từ một dòng theo thứ tự học lần đầu. Tệp sao lưu (`.json`) khôi phục ở Cài đặt → Khôi phục, không ở trang nhập.
+Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trước, Tab, mặt sau, ngoặc kép khi cần, có BOM để Excel mở đúng tiếng Nhật/Việt; nhập lại được y nguyên. **Xuất từ đã học (.txt)** (cùng menu) tải danh sách các từ của tập (cả tập con) đã gặp trong Học hoặc Thẻ ghi nhớ, kèm nghĩa, mỗi từ một dòng theo thứ tự học lần đầu. Tệp sao lưu (`.json`) khôi phục ở Cài đặt → Khôi phục, không ở trang nhập.
 
 
 ## Dữ liệu và sao lưu
@@ -246,7 +246,16 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 5. **Deployments → Redeploy** bản mới nhất (biến môi trường chỉ có hiệu lực sau khi deploy lại).
 6. Trên từng máy đang có dữ liệu: mở app, đăng nhập bằng mật khẩu chủ app, đợi "Đồng bộ lần cuối" hiện ra.
 
-**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì tạo tài khoản mới rồi dùng Trợ lý/xuất .tsv để chuyển thẻ. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP, 30 lượt AI mỗi tài khoản và 90 lượt AI cả app mỗi ngày, và dung lượng đồng bộ của mỗi tài khoản. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
+**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì làm theo **Đổi mật khẩu** dưới đây. Không bao giờ ghi mật khẩu thật vào repo (repo công khai): test dùng mật khẩu giả. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP (`ACCOUNT_CREATE_DAILY_LIMIT`; đặt `0` để không ai tạo thêm tài khoản), 30 lượt AI mỗi tài khoản và 90 lượt AI cả app mỗi ngày (`AI_DAILY_LIMIT`, `AI_GLOBAL_DAILY_LIMIT`), và 1.000.000 bản ghi đồng bộ mỗi tài khoản, kể cả bản ghi đã xóa (`SYNC_ACCOUNT_MAX_ROWS`). Khi tài khoản đầy, máy vẫn nhận thay đổi từ các máy khác, chỉ không gửi được thay đổi mới. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
+
+**Đổi mật khẩu** (mật khẩu là tài khoản, nên mật khẩu mới là tài khoản mới):
+
+1. Cài đặt → **Sao lưu** để tải tệp `.json` (giữ kỹ).
+2. Cài đặt → Tài khoản → **Đăng xuất**, rồi **Tạo tài khoản mới** với mật khẩu mạnh (dài, không dùng ở nơi khác).
+3. Cài đặt → **Khôi phục từ file** với tệp vừa tải: dữ liệu lên tài khoản mới. Trên các máy khác, đăng xuất và đăng nhập bằng mật khẩu mới.
+4. Nếu là tài khoản chủ: đổi `LEGACY_PASSWORD` trên Vercel sang mật khẩu mới.
+5. Xóa tài khoản cũ trên Turso (Turso → database → SQL), thay `<KEY>` bằng `id` của tài khoản cũ trong `kotoba_accounts` (dòng có `created_at` cũ nhất là tài khoản chủ):
+   `DELETE FROM kotoba_account_records WHERE account = '<KEY>'; DELETE FROM kotoba_account_rows WHERE account = '<KEY>'; DELETE FROM kotoba_accounts WHERE id = '<KEY>';`
 
 Chạy thử trên máy: tạo `.env.local` (không commit) với 5 biến trên rồi `npm run dev`; Vite phục vụ `/api/*` bằng chính các hàm đó. `vite preview` và e2e không có máy chủ (e2e giả lập `/api/*`).
 
@@ -406,7 +415,7 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Mô tả công cụ và prompt hệ thống viết bằng **tiếng Anh** (người dùng không thấy) vì tiếng Việt có dấu tốn token gấp mấy lần; Trợ lý vẫn trả lời tiếng Việt. Một lượt ~2.500 token vào.
 - Thử thật bị 429 ở lượt thứ 3 (8.000 token/phút), nên vòng gọi tự chờ khi Groq báo chờ ≤ 20 giây (tối đa 2 lần); giới hạn theo ngày thì báo luôn.
 - Công cụ gọi hàm của app (không bấm giao diện): kết quả giống hệt khi người dùng tự làm, kiểm thử được với DB thật. Tham số được kiểm và id phải có thật; lỗi trả về model dạng `{error}` để nó tự sửa.
-- "Chấm Đã thuộc/Chưa thuộc" được làm như khi học (ghi lịch ôn), vì người dùng làm được việc đó trong app. Bật thông báo cần trình duyệt xin quyền bằng một cú chạm của người dùng nên Trợ lý mở Cài đặt.
+- "Chấm Đã thuộc/Chưa thuộc" được làm như khi học (ghi lịch ôn, tính vào chuỗi ngày), vì người dùng làm được việc đó trong app; app hỏi xác nhận trước, như xóa. Bật thông báo cần trình duyệt xin quyền bằng một cú chạm của người dùng nên Trợ lý mở Cài đặt.
 - Khôi phục từ file cần chọn file nên Trợ lý mở Cài đặt; tải sao lưu, file nhắc học, .tsv thì Trợ lý tự tải.
 - Tab Trợ lý đứng giữa Thống kê và Cài đặt; chỉ hiện khi có khóa (không có màn giữ chỗ). Bỏ bảng hỏi riêng trong Thống kê: các nút ở đó chỉ mở Trợ lý với câu điền sẵn.
 
@@ -505,7 +514,10 @@ Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo c
 - Sao lưu/khôi phục: `validateBackup` kiểm tra đầy đủ **trước** khi đụng DB (chấp nhận đối tượng hoặc chuỗi JSON; `schemaVersion` cũ hơn được nhận, mới hơn bị từ chối; mỗi bảng phải là mảng, mỗi dòng phải có khóa). File định dạng 2 được kiểm hình dạng từng dòng: note có `front`/`back` là chuỗi, `tags` là mảng; thẻ có `fsrs` với các trường số và `state` trong 0..3; log có `fsrsLog` hợp lệ; lỗi báo "File sao lưu thiếu dữ liệu: bảng (mục N)". File định dạng 1 (giai đoạn 1) được kiểm bằng luật cũ rồi chuyển sang thẻ hai mặt bằng `legacyToFlash`. `restoreBackup` kiểm lại, rồi xóa và ghi trong một transaction `rw` trên mọi bảng (lỗi giữa chừng thì hoàn lại, dữ liệu cũ còn nguyên) rồi xóa ngăn xếp hoàn tác; `wipeAll` cũng xóa ngăn xếp hoàn tác. Bản sao lưu gồm cả bảng `meta` (cài đặt, `extraNew:*`, `lastBackupAt`); `lastBackupAt` ghi sau khi chụp nên file chứa dấu thời gian của lần sao lưu **trước** đó (hoặc không có). Khi khôi phục, `lastBackupAt` được đặt thành max(giá trị trong file, `exportedAt` của file), nên dải nhắc sao lưu không hiện ngay sau khi khôi phục; `exportedAt` phải là số hữu hạn.
 - Cài đặt tự lưu: ô chọn, nút chọn và danh sách lưu ngay; ô gõ và thanh trượt lưu sau 400 ms ngừng gõ (hoặc khi rời ô, rời trang). Giá trị sai hiện lỗi tiếng Việt và không lưu: bước học là các token `^\d+[mhd]$` lớn hơn 0, cách nhau bằng dấu cách (cần ít nhất một bước, "Bước học không hợp lệ"); từ mới/ngày 0–200, lượt ôn tối đa 0–9999, khoảng ôn tối đa 1–36500 ngày, mục tiêu tối thiểu 1–1000 thẻ (0 sẽ làm hỏng chuỗi ngày); giờ sang ngày mới chọn 0:00–23:00; tốc độ giọng 0,5–1,5. Khôi phục/xóa dữ liệu làm các ô đang hiện nhảy theo giá trị mới.
 - Nhắc học: file `kotoba-nhac-hoc.ics`, `UID` tạo một lần (`meta.reminderUid`, trong transaction để hai lần bấm liền nhau vẫn cùng một UID; xóa toàn bộ dữ liệu thì tạo UID mới), sự kiện bắt đầu hôm nay nếu chưa tới giờ nhắc, không thì ngày mai (dựng bằng ngày giờ địa phương, `reminderStartDate`). "Cho phép thông báo" lưu `notificationsEnabled = (quyền == 'granted')`; trang ghi rõ trình duyệt chỉ báo khi app đang mở, file .ics mới là cách nhắc chắc chắn.
-- Vùng nguy hiểm: nút "Xóa" chỉ bật khi ô gõ, sau khi chuẩn hóa NFC, đúng bằng `XÓA` (không bỏ khoảng trắng, không đổi hoa thường); xong hiện toast "Đã xóa toàn bộ dữ liệu".
+- Vùng nguy hiểm: nút "Xóa" chỉ bật khi ô gõ, sau khi chuẩn hóa NFC, đúng bằng `XÓA` (không bỏ khoảng trắng, không đổi hoa thường); xong hiện toast "Đã xóa toàn bộ dữ liệu". Khi đang đăng nhập, xóa và khôi phục được đồng bộ như mọi thay đổi khác (máy chủ và mọi máy cùng tài khoản cũng bị xóa/thay), và lời nhắc nói rõ điều đó.
+- "Lượt ôn tối đa mỗi ngày" chỉ đếm lượt chấm thẻ đang ở trạng thái Ôn (Review), như Anki: các bước học của từ mới và bước học lại của từ vừa quên không dùng hết giới hạn này.
+- Trạng thái thẻ có khoảng ôn từ 21 ngày tên là **Nhớ lâu** (không phải "Đã thuộc", vì "Đã thuộc" là nút chấm).
+- Chấm một thẻ kèm số lần ôn (`reps`) của thẻ lúc hiện: thẻ đã được chấm ở tab khác thì lượt chấm thứ hai bị bỏ, không ghi đôi.
 - Thống kê: chuỗi ngày đếm log `srs` mỗi ngày học (theo `dayStartsAt`); tỉ lệ nhớ chỉ tính log `srs` có trạng thái trước khi chấm là Review, trong 30 ngày trượt (đến `now`); dự báo bỏ thẻ tạm ẩn và thẻ chưa ở trạng thái Review; trạng thái thẻ: thẻ tạm ẩn là "Tạm ẩn", thẻ chưa có là "Mới"; "số từ mới theo tuần" chia theo cửa sổ trượt 7×24 giờ lùi từ `now`; lịch nhiệt gồm mọi log (kể cả log luyện tập cũ từ giai đoạn 1), đủ 365 ngày kể cả ngày 0.
 - Thống kê: một lần đọc `loadStats` trong truy vấn sống (mọi lần đọc bắt đầu trước `await`), số liệu dẫn xuất ghi nhớ bằng `useMemo`. Ô số: chuỗi hiện tại/dài nhất, tỉ lệ nhớ 30 ngày so với mục tiêu ("—" khi chưa có lượt ôn Review), thời gian học hôm nay, tổng số từ, số từ đã thuộc (đúng sáu ô của TK §9/§6.5; không có ô "cần ôn hôm nay", vì số đó đã ở huy hiệu "Học hôm nay" với đúng phạm vi tập và giới hạn). Kho trống (không có thẻ và không có lượt ôn trong năm) hiện trạng thái trống với "Học hôm nay" và "Nhập thẻ". Lịch nhiệt: cột là tuần (thứ Hai trên cùng), 5 mức theo phần tư của ngày nhiều nhất; trên điện thoại cuộn ngang trong khung riêng và mở ở các tuần gần nhất. Màu biểu đồ là token `--chart-bar`, `--heat-0…4` (theme tối đảo độ sáng: ít = tối, nhiều = sáng). "20 từ hay quên nhất" xếp theo `lapses` của thẻ, bấm mở form sửa.
 - `.ics`: giờ thả nổi, CRLF, gấp dòng 75 octet UTF-8 (không cắt giữa ký tự), thoát `\`, `;`, `,` và xuống dòng trong giá trị TEXT.

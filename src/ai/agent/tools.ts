@@ -346,22 +346,26 @@ const CARD_ACTIONS = [
   'star', 'unstar', 'suspend', 'unsuspend', 'move', 'add_tags', 'remove_tags', 'mark_known', 'mark_unknown', 'reset_progress', 'delete',
 ] as const
 type CardAction = (typeof CARD_ACTIONS)[number]
-const CARD_DANGER: readonly CardAction[] = ['reset_progress', 'delete']
+// Grading writes the schedule, a review log, the streak and the undo of Học: the user confirms it like a delete.
+const CARD_DANGER: readonly CardAction[] = ['mark_known', 'mark_unknown', 'reset_progress', 'delete']
 
 const cardAction: ToolDef = {
   spec: tool(
     'card_action',
     'Act on cards (ids): star/unstar, suspend/unsuspend, move (to deckId), add_tags/remove_tags (tags), mark_known/mark_unknown ' +
-      '(grade as in study), reset_progress, delete. The app asks the user to confirm reset_progress and delete.',
+      '(grade as in study), reset_progress, delete. The app asks the user to confirm mark_known, mark_unknown, reset_progress and delete.',
     { action: { type: 'string', enum: [...CARD_ACTIONS] }, ids: IDS, deckId: S, tags: { type: 'array', items: S } },
     ['action', 'ids'],
   ),
   kind: (args) => (CARD_DANGER.includes(args.action as CardAction) ? 'danger' : 'write'),
   async confirm(args, d) {
     const notes = await notesOf(d, strings(args, 'ids', { required: true, max: 500 }))
-    return args.action === 'delete'
-      ? `Xóa ${notes.length} thẻ (cả tiến độ học): ${words(notes, 5)}`
-      : `Học lại từ đầu ${notes.length} thẻ (xóa tiến độ): ${words(notes, 5)}`
+    if (args.action === 'delete') return `Xóa ${notes.length} thẻ (cả tiến độ học): ${words(notes, 5)}`
+    if (args.action === 'mark_known' || args.action === 'mark_unknown') {
+      const label = args.action === 'mark_known' ? 'Đã thuộc' : 'Chưa thuộc'
+      return `Chấm ${label} ${notes.length} thẻ (ghi vào lịch ôn như khi học): ${words(notes, 5)}`
+    }
+    return `Học lại từ đầu ${notes.length} thẻ (xóa tiến độ): ${words(notes, 5)}`
   },
   async run(args, d) {
     const action = oneOf(args, 'action', CARD_ACTIONS)

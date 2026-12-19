@@ -4,6 +4,7 @@ import { getDb } from '../../db/db'
 import { applyImport, importIntoNewDeck, loadDeckNotes, loadSampleN5Text } from '../../db/importService'
 import { saveSettings } from '../../db/settings'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
+import { decodeText } from '../../lib/flashImport/decode'
 import { planImport, type ExistingNote, type PlanRow } from '../../lib/flashImport/plan'
 import { detectFaceSep, splitCards, unclosedQuoteLine, type CardSep, type FaceSep } from '../../lib/flashImport/split'
 import Button, { LinkButton } from '../../ui/Button'
@@ -117,7 +118,7 @@ export default function ImportPage() {
 
   const readFile = async (file: File) => {
     try {
-      setText(await file.text())
+      setText(decodeText(new Uint8Array(await file.arrayBuffer())))
     } catch {
       toast.show({ message: 'Không đọc được tệp này. Hãy thử tệp khác.' })
     }

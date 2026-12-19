@@ -80,7 +80,7 @@ describe('StatsPage', () => {
       'Tỉ lệ nhớ 30 ngày',
       'Học hôm nay',
       'Tổng số từ',
-      'Đã thuộc',
+      'Nhớ lâu',
     ])
 
     const heat = screen.getByRole('img', { name: /^Lịch học 365 ngày/ })

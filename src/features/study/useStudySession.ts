@@ -243,9 +243,12 @@ export function useStudySession(): StudySession {
       const graded = current.card
       const now = Date.now()
       const gradeIt = async () => {
+        // Graded elsewhere since it was shown (another tab): nothing is written, and the rebuild that follows
+        // every grade brings the queue up to date.
         await grade(getDb(), graded.id, r, {
           now,
           durationMs: Math.min(Math.max(0, now - current.shownAt), MAX_DURATION_MS),
+          expectReps: graded.fsrs.reps,
         })
       }
       const failure = 'Không lưu được lượt chấm. Hãy thử lại.'
