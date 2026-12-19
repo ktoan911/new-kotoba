@@ -10,7 +10,7 @@ import Button, { LinkButton } from '../../ui/Button'
 import EmptyState from '../../ui/EmptyState'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
-import { deckOptions, deckTreeIds, exportDeck } from './deckActions'
+import { deckOptions, deckTreeIds, exportDeck, exportSeenWords } from './deckActions'
 import {
   DeckFormDialog,
   DeleteDeckDialog,
@@ -88,6 +88,14 @@ export default function DecksPage() {
           await exportDeck(getDb(), deck.id)
         } catch {
           toast.show({ message: 'Không xuất được tập. Hãy thử lại.' })
+        }
+        return
+      case 'exportSeen':
+        try {
+          const n = await exportSeenWords(getDb(), deck.id)
+          toast.show({ message: n === 0 ? `Tập "${deck.name}" chưa có từ nào đã học.` : `Đã xuất ${n} từ đã học của tập "${deck.name}".` })
+        } catch {
+          toast.show({ message: 'Không xuất được danh sách từ. Hãy thử lại.' })
         }
         return
     }

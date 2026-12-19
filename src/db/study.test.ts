@@ -114,6 +114,21 @@ describe('loadQueue + grade', () => {
     d.close()
   })
 
+  it('a grade for a showing the card has moved on from (another tab graded it) writes nothing', async () => {
+    const d = fresh()
+    await d.decks.add(deck('d1', 'Bài 1'))
+    const [a] = await addWords(d, 'd1', ['あ'])
+    const card = await cardOf(d, a.id)
+    const shown = card.fsrs.reps
+    expect(await grade(d, card.id, 3, { now: NOW, durationMs: 1000, expectReps: shown })).toBe(true)
+    const after = await cardOf(d, a.id)
+    // The other tab, still showing the card as it was, grades it too.
+    expect(await grade(d, card.id, 1, { now: NOW + SEC, durationMs: 1000, expectReps: shown })).toBe(false)
+    expect(await d.reviewLogs.count()).toBe(1)
+    expect(await cardOf(d, a.id)).toEqual(after)
+    d.close()
+  })
+
   it('marks newNote again for a word whose progress was reset', async () => {
     const d = fresh()
     await d.decks.add(deck('d1', 'Bài 1'))

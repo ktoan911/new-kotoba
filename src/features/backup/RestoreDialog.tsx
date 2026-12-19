@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useAccount } from '../../account/account'
 import { restoreBackup, validateBackup, type BackupFile } from '../../db/backup'
 import { getDb } from '../../db/db'
 import { formatDateTime } from '../../lib/format'
@@ -29,6 +30,8 @@ function check(text: string): { file: BackupFile } | { error: string } {
  * user confirms. An invalid file shows the reason and changes nothing. Used by Nhập and Cài đặt.
  */
 export default function RestoreDialog({ text, onClose, onRestored }: RestoreDialogProps) {
+  // Signed in, the restore is synced: the file's data replaces the account's on the server and its other devices.
+  const synced = useAccount() !== null
   const checked = useMemo(() => check(text), [text])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -94,7 +97,10 @@ export default function RestoreDialog({ text, onClose, onRestored }: RestoreDial
       </ul>
       <p className="restore-warning">
         <strong>Khôi phục sẽ thay toàn bộ dữ liệu hiện tại</strong> (tập, từ, tiến độ học và cài đặt) bằng nội dung
-        file này. Không hoàn tác được.
+        file này.{' '}
+        {synced &&
+          'Bạn đang đăng nhập, nên dữ liệu trên máy chủ và trên mọi máy cùng tài khoản cũng bị thay khi đồng bộ, kể cả tiến độ mới hơn file. '}
+        Không hoàn tác được.
       </p>
       {error && (
         <p className="form-error" role="alert">

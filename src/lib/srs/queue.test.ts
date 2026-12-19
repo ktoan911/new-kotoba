@@ -306,9 +306,14 @@ describe('buildQueue — review group', () => {
     expect(noteIdsOf(buildQueue(input({ notes, cards })).queue)).toEqual(['a'])
   })
 
-  it('review cap subtracts today’s non-new reviews', () => {
+  it('review cap subtracts today’s answers to Review cards only', () => {
     const rv = reviewNotes('r', 6)
-    const logs = [makeLog('l1', 'x', 'd', false), makeLog('l2', 'y', 'd', false), makeLog('l3', 'z', 'd', true)]
+    const review = (id: string, cardId: string) =>
+      makeLog(id, cardId, 'd', false, { fsrsLog: { rating: 3, state: 2, due: NOW, stability: 5, difficulty: 5, scheduled_days: 5, learning_steps: 0, review: NOW } })
+    const step = (id: string, cardId: string, state: 1 | 3) =>
+      makeLog(id, cardId, 'd', false, { fsrsLog: { rating: 3, state, due: NOW, stability: 1, difficulty: 5, scheduled_days: 0, learning_steps: 1, review: NOW } })
+    // Two reviews, a new word introduced, then its learning step and a relapsed card's relearning step.
+    const logs = [review('l1', 'x'), review('l2', 'y'), makeLog('l3', 'z', 'd', true), step('l4', 'z', 1), step('l5', 'y', 3)]
     const r = buildQueue(input({ notes: rv.notes, cards: rv.cards, logsToday: logs, settings: { maxReviewsPerDay: 5 } }))
     expect(noteIdsOf(r.queue)).toEqual(['r0', 'r1', 'r2'])
     const over = buildQueue(

@@ -87,7 +87,7 @@ export const SYNC_PER_MINUTE = 120
  * Rows (records, deleted ones included) one account may keep unless the server's SYNC_ACCOUNT_MAX_ROWS says
  * otherwise. A push that would add rows past it is refused whole: 413 `too_large`.
  */
-export const SYNC_ACCOUNT_MAX_ROWS_DEFAULT = 200_000
+export const SYNC_ACCOUNT_MAX_ROWS_DEFAULT = 1_000_000
 
 // ---- POST /api/ai (bearer) ----
 

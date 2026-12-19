@@ -97,7 +97,7 @@ describe('Trợ lý tools', () => {
     await expect(run('edit_cards', { edits: [{ id: 'missing', front: 'x' }] })).rejects.toThrow('Không có thẻ')
   })
 
-  it('card_action stars, suspends, moves, tags and grades; delete and reset are danger with a summary', async () => {
+  it('card_action stars, suspends, moves, tags and grades; grading, delete and reset are danger with a summary', async () => {
     const { cat, dog } = await n5()
     const ids = [cat.id, dog.id]
     expect((await run('card_action', { action: 'star', ids })).done).toBe('Gắn sao 2 thẻ: 猫, 犬')
@@ -114,6 +114,8 @@ describe('Trợ lý tools', () => {
 
     expect(kind('card_action', { action: 'delete' })).toBe('danger')
     expect(kind('card_action', { action: 'reset_progress' })).toBe('danger')
+    expect(kind('card_action', { action: 'mark_known' })).toBe('danger')
+    expect(await confirm('card_action', { action: 'mark_known', ids })).toBe('Chấm Đã thuộc 2 thẻ (ghi vào lịch ôn như khi học): 猫, 犬')
     expect(kind('card_action', { action: 'star' })).toBe('write')
     expect(await confirm('card_action', { action: 'delete', ids })).toBe('Xóa 2 thẻ (cả tiến độ học): 猫, 犬')
     await run('card_action', { action: 'delete', ids })

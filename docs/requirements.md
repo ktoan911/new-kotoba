@@ -269,7 +269,7 @@ Thanh điều hướng có sáu mục, là thanh tab ở đáy màn hình trên 
 
 ### 6.4 Kho từ
 
-- Danh sách tập thẻ nằm ở cột trái (trên điện thoại là màn hình đầu), mỗi tập có tên, số từ, số thẻ đến hạn, nút Học và menu quản lý tập. Có nút "Tạo tập mới" và "Nhập vào tập này". Chọn một tập thì hiện bảng các từ: từ, cách đọc, nghĩa, trạng thái (Mới, Đang học, Đang nhớ, Đã thuộc khi khoảng ôn từ 21 ngày, Tạm ẩn), lần ôn tới, số lần quên.
+- Danh sách tập thẻ nằm ở cột trái (trên điện thoại là màn hình đầu), mỗi tập có tên, số từ, số thẻ đến hạn, nút Học và menu quản lý tập. Có nút "Tạo tập mới" và "Nhập vào tập này". Chọn một tập thì hiện bảng các từ: từ, cách đọc, nghĩa, trạng thái (Mới, Đang học, Đang nhớ, Nhớ lâu khi khoảng ôn từ 21 ngày, Tạm ẩn), lần ôn tới, số lần quên.
 - Tìm kiếm, lọc theo trạng thái, tag và JLPT, sắp xếp. Cuộn ảo (virtual list) để mượt với 10.000 từ.
 - Thao tác hàng loạt: gắn hoặc bỏ tag, tạm ẩn, học lại từ đầu, xóa. Xóa xong hiện thông báo nhỏ có nút "Hoàn tác", không dùng hộp thoại xác nhận của trình duyệt.
 - Form thêm hoặc sửa từ có đủ mọi trường, xem trước thẻ, dán ảnh minh họa. Trong form có danh sách các thẻ của từ kèm lịch của từng thẻ và lịch sử chấm điểm.

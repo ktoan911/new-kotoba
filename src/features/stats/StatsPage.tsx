@@ -186,7 +186,7 @@ export default function StatsPage() {
         />
         <Tile label="Học hôm nay" value={formatDuration(stats.studyTimeTodayMs)} />
         <Tile label="Tổng số từ" value={num(stats.totalNotes)} />
-        <Tile label="Đã thuộc" value={num(stats.matureNotes)} unit="từ" />
+        <Tile label="Nhớ lâu" value={num(stats.matureNotes)} unit="từ" />
       </dl>
 
       <WeakWordsSection words={stats.weakWords} aiReady={aiReady} />

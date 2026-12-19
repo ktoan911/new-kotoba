@@ -9,7 +9,7 @@ import { clearStars, setStarred, setStarredOnly } from '../../db/starred'
 import { loadStats } from '../../db/statsService'
 import { addExtraNew, grade, undo } from '../../db/study'
 import type { Deck, Note, Settings } from '../../db/types'
-import { exportDeck } from '../../features/deck/deckActions'
+import { exportDeck, exportSeenWords } from '../../features/deck/deckActions'
 import { deckPath, findDeckByPath, subtreeIds } from '../../lib/decks'
 import { downloadText } from '../../lib/download'
 import { planImport } from '../../lib/flashImport/plan'
@@ -346,22 +346,26 @@ const CARD_ACTIONS = [
   'star', 'unstar', 'suspend', 'unsuspend', 'move', 'add_tags', 'remove_tags', 'mark_known', 'mark_unknown', 'reset_progress', 'delete',
 ] as const
 type CardAction = (typeof CARD_ACTIONS)[number]
-const CARD_DANGER: readonly CardAction[] = ['reset_progress', 'delete']
+// Grading writes the schedule, a review log, the streak and the undo of Học: the user confirms it like a delete.
+const CARD_DANGER: readonly CardAction[] = ['mark_known', 'mark_unknown', 'reset_progress', 'delete']
 
 const cardAction: ToolDef = {
   spec: tool(
     'card_action',
     'Act on cards (ids): star/unstar, suspend/unsuspend, move (to deckId), add_tags/remove_tags (tags), mark_known/mark_unknown ' +
-      '(grade as in study), reset_progress, delete. The app asks the user to confirm reset_progress and delete.',
+      '(grade as in study), reset_progress, delete. The app asks the user to confirm mark_known, mark_unknown, reset_progress and delete.',
     { action: { type: 'string', enum: [...CARD_ACTIONS] }, ids: IDS, deckId: S, tags: { type: 'array', items: S } },
     ['action', 'ids'],
   ),
   kind: (args) => (CARD_DANGER.includes(args.action as CardAction) ? 'danger' : 'write'),
   async confirm(args, d) {
     const notes = await notesOf(d, strings(args, 'ids', { required: true, max: 500 }))
-    return args.action === 'delete'
-      ? `Xóa ${notes.length} thẻ (cả tiến độ học): ${words(notes, 5)}`
-      : `Học lại từ đầu ${notes.length} thẻ (xóa tiến độ): ${words(notes, 5)}`
+    if (args.action === 'delete') return `Xóa ${notes.length} thẻ (cả tiến độ học): ${words(notes, 5)}`
+    if (args.action === 'mark_known' || args.action === 'mark_unknown') {
+      const label = args.action === 'mark_known' ? 'Đã thuộc' : 'Chưa thuộc'
+      return `Chấm ${label} ${notes.length} thẻ (ghi vào lịch ôn như khi học): ${words(notes, 5)}`
+    }
+    return `Học lại từ đầu ${notes.length} thẻ (xóa tiến độ): ${words(notes, 5)}`
   },
   async run(args, d) {
     const action = oneOf(args, 'action', CARD_ACTIONS)
@@ -408,7 +412,7 @@ const cardAction: ToolDef = {
 
 const DECK_ACTIONS = [
   'create', 'rename', 'describe', 'set_parent', 'set_new_per_day', 'archive', 'unarchive', 'starred_only', 'starred_only_off',
-  'clear_stars', 'export_tsv', 'merge', 'delete',
+  'clear_stars', 'export_tsv', 'export_seen_txt', 'merge', 'delete',
 ] as const
 
 const deckAction: ToolDef = {
@@ -416,7 +420,8 @@ const deckAction: ToolDef = {
     'deck_action',
     'Deck (deckId): create (name, optional parentId), rename (name), describe (description), set_parent (parentId; none = root), ' +
       'set_new_per_day (newPerDay; none = global), archive, unarchive, starred_only (study only starred words for days 1-30), starred_only_off, ' +
-      'clear_stars, export_tsv (download), merge (into targetDeckId), delete. The app asks to confirm merge and delete.',
+      'clear_stars, export_tsv (download), export_seen_txt (download a .txt of the words already studied, with meanings), merge (into targetDeckId), delete. ' +
+      'The app asks to confirm merge and delete.',
     {
       action: { type: 'string', enum: [...DECK_ACTIONS] },
       deckId: S,
@@ -488,6 +493,11 @@ const deckAction: ToolDef = {
       case 'export_tsv':
         await exportDeck(d, deck.id)
         return { data: { ok: true }, done: `Tải ${path}.tsv` }
+      case 'export_seen_txt': {
+        const n = await exportSeenWords(d, deck.id)
+        if (n === 0) fail(`${path} chưa có từ nào đã học.`)
+        return { data: { ok: true, words: n }, done: `Tải ${n} từ đã học của ${path} (.txt)` }
+      }
       case 'merge': {
         const target = await deckById(d, str(args, 'targetDeckId', { required: true })!)
         if (target.id === deck.id) fail('Không gộp một tập vào chính nó.')

@@ -5,9 +5,13 @@ import { ancestorIds } from '../decks'
 
 export const srsLogs = (logs: ReviewLog[]) => logs.filter((l) => l.mode === 'srs')
 
-/** Reviews still allowed today: `maxReviewsPerDay` minus today's logs that did not introduce a word. */
+/**
+ * Reviews still allowed today: `maxReviewsPerDay` minus today's answers to cards that were in Review. The steps
+ * of a new word (Learning) and of a forgotten one (Relearning) are not reviews and do not use the limit, as in
+ * Anki: otherwise a day of new words leaves due reviews for later.
+ */
 export function reviewLimitRemaining(logsToday: ReviewLog[], settings: Settings): number {
-  const done = srsLogs(logsToday).filter((l) => !l.newNote).length
+  const done = srsLogs(logsToday).filter((l) => l.fsrsLog.state === 2).length
   return Math.max(0, settings.maxReviewsPerDay - done)
 }
 

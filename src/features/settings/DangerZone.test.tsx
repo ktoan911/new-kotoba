@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
 import { saveSettings } from '../../db/settings'
@@ -19,6 +20,8 @@ beforeEach(async () => {
   await addNote(d, 'x', { front: '水', back: 'nước' })
   await saveSettings(d, { newPerDay: 20 })
 })
+
+afterEach(() => clearAccount())
 
 async function openDialog() {
   const user = userEvent.setup()
@@ -68,5 +71,17 @@ describe('DangerZone', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await d.notes.count()).toBe(1)
+  })
+
+  it('signed out, it says the wipe is on this device only', async () => {
+    const { dialog } = await openDialog()
+    expect(dialog).toHaveTextContent('Mọi dữ liệu của Kotoba trên máy này sẽ mất hẳn.')
+  })
+
+  it('signed in, it says the wipe also reaches the server and the account’s other devices', async () => {
+    setAccount({ token: 'a'.repeat(43), legacy: false })
+    const { dialog } = await openDialog()
+    expect(screen.getByText(/trên máy chủ và trên mọi máy đăng nhập cùng tài khoản/)).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('trên máy chủ và trên các máy khác của tài khoản khi chúng đồng bộ')
   })
 })

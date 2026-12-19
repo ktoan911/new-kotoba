@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDb } from './db'
-import { DEFAULT_SETTINGS, getMeta, getSettings, saveSettings, setMeta } from './settings'
+import { DEFAULT_SETTINGS, getMeta, getSettings, sanitizeSettings, saveSettings, setMeta } from './settings'
 import { newId } from '../lib/ids'
 
 const fresh = () => createDb(`t-${newId()}`)
@@ -50,6 +50,18 @@ describe('settings', () => {
     await saveSettings(d, { showBackFirst: true })
     expect(await getMeta(d, 'settings')).toEqual({ ...DEFAULT_SETTINGS, newPerDay: 5, showBackFirst: true })
     d.close()
+  })
+
+  it('keeps only values Cài đặt would accept (a backup or a sync cannot bring in others)', () => {
+    expect(sanitizeSettings({ newPerDay: 2.5, maxReviewsPerDay: -1, desiredRetention: 0.05, maximumInterval: 1e9, minDailyGoal: 0, speechRate: 9 })).toEqual({})
+    expect(sanitizeSettings({ newPerDay: 0, maxReviewsPerDay: 9999, desiredRetention: 0.97, maximumInterval: 36500, minDailyGoal: 1, speechRate: 0.5 })).toEqual({
+      newPerDay: 0,
+      maxReviewsPerDay: 9999,
+      desiredRetention: 0.97,
+      maximumInterval: 36500,
+      minDailyGoal: 1,
+      speechRate: 0.5,
+    })
   })
 
   it('does not share mutable defaults between calls', async () => {

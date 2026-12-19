@@ -11,7 +11,8 @@ export const STATUS_LABELS: Record<NoteStatus, string> = {
   new: 'Mới',
   learning: 'Đang học',
   young: 'Đang nhớ',
-  mature: 'Đã thuộc',
+  // Not "Đã thuộc": that is the grade button (Good), which a word gets long before it is remembered this long.
+  mature: 'Nhớ lâu',
   suspended: 'Tạm ẩn',
 }
 

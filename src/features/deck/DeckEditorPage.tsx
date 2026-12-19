@@ -27,8 +27,11 @@ const SAVE_FAILED = 'Không lưu được thẻ. Hãy thử lại.'
 /** Rows grow with their text: `field-sizing: content` where supported, else one row per line. */
 const lineCount = (s: string) => Math.max(1, s.split('\n').length)
 
-/** Enter outside an IME composition and without Shift. */
-const plainEnter = (e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing
+/**
+ * Enter outside an IME composition and without Shift. Safari ends the composition before the Enter that
+ * confirms it (isComposing is then false), but that Enter keeps keyCode 229, "the IME is processing".
+ */
+const plainEnter = (e: KeyboardEvent) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229
 
 const FRONT = '.card-row-front'
 

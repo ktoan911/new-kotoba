@@ -30,26 +30,33 @@ export async function setMeta(d: KotobaDB, key: string, value: unknown): Promise
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+/** A whole number from `min` to `max`, the range Cài đặt accepts. */
+const wholeIn = (min: number, max: number) => (v: unknown) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
+const numberIn = (min: number, max: number) => (v: unknown) => isNumber(v) && v >= min && v <= max
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 const oneOf =
   <T extends string>(...values: T[]) =>
   (v: unknown): v is T =>
     values.includes(v as T)
 
-/** What a stored value must look like for each field; anything else falls back to the default. */
+/**
+ * What a stored value must look like for each field; anything else falls back to the default. The ranges are
+ * the ones Cài đặt allows, so a backup file, a sync or the Trợ lý cannot store what the screen would refuse
+ * (2.5 new words a day, a 5% retention, a daily goal of 0).
+ */
 const FIELD_CHECKS: { [K in keyof Settings]: (v: unknown) => boolean } = {
-  newPerDay: (v) => isNumber(v) && v >= 0,
-  maxReviewsPerDay: (v) => isNumber(v) && v >= 0,
-  desiredRetention: (v) => isNumber(v) && v > 0 && v < 1,
+  newPerDay: wholeIn(0, 200),
+  maxReviewsPerDay: wholeIn(0, 9999),
+  desiredRetention: numberIn(0.8, 0.97),
   learningSteps: isStringArray,
   relearningSteps: isStringArray,
   dayStartsAt: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23,
   reminderTime: (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v),
-  minDailyGoal: (v) => isNumber(v) && v >= 0,
+  minDailyGoal: wholeIn(1, 1000),
   theme: oneOf('auto', 'light', 'dark'),
-  maximumInterval: (v) => isNumber(v) && v >= 1,
+  maximumInterval: wholeIn(1, 36500),
   enableFuzz: (v) => typeof v === 'boolean',
-  speechRate: (v) => isNumber(v) && v > 0,
+  speechRate: numberIn(0.5, 1.5),
   leechAutoSuspend: (v) => typeof v === 'boolean',
   showBackFirst: (v) => typeof v === 'boolean',
   selectedDeckIds: isStringArray,
