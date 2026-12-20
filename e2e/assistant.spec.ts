@@ -214,3 +214,57 @@ test.describe('360×740', () => {
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
   })
 })
+
+/**
+ * A long chat on a phone: only the messages scroll, the composer stays above the tab bar, and coming back to
+ * Trợ lý opens on the newest message, not the first.
+ */
+async function longChatOnPhone(page: Page) {
+  await mockAi(page, (n) => ({ text: `Trả lời ${n}\n\n${'Một dòng giải thích khá dài để chiếm chỗ. '.repeat(6)}` }))
+  await loadSampleN5(page)
+  await openAssistant(page)
+  for (let i = 1; i <= 6; i++) {
+    await ask(page, `Câu hỏi ${i}`)
+    await expect(chat(page)).toContainText(`Trả lời ${i}`)
+  }
+  const newest = chat(page).getByText('Trả lời 6')
+  await expect(newest).toBeInViewport()
+  await expect(box(page)).toBeInViewport({ ratio: 1 })
+
+  // Away and back: the screen opens at the end of the chat.
+  await nav(page).getByRole('link', { name: /Thống kê/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Thống kê' })).toBeVisible()
+  await openAssistant(page)
+  await expect(newest).toBeInViewport()
+  await expect(chat(page).getByText('Câu hỏi 1', { exact: true })).not.toBeInViewport()
+  await expect(box(page)).toBeInViewport({ ratio: 1 })
+
+  // The window itself does not scroll; reading back up moves only the messages.
+  const pageScroll = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+  expect(await pageScroll()).toBeLessThanOrEqual(0)
+  await page.locator('.assistant-scroll').evaluate((el) => el.scrollTo(0, 0))
+  await expect(chat(page).getByText('Câu hỏi 1', { exact: true })).toBeInViewport()
+  await expect(box(page)).toBeInViewport({ ratio: 1 })
+  await expect(nav(page)).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  // Sending, even while reading back up, brings the chat to the end.
+  await ask(page, 'Câu hỏi 7')
+  await expect(chat(page).getByText('Trả lời 7')).toBeInViewport()
+}
+
+test.describe('điện thoại 390×844: cuộc trò chuyện dài', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('trong trình duyệt: ô gõ đứng yên, vào lại thấy tin mới nhất', async ({ page }) => {
+    await longChatOnPhone(page)
+  })
+
+  test('mở từ icon màn hình chính: như trên', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true })
+    })
+    await longChatOnPhone(page)
+    await expect(page.locator('html')).toHaveAttribute('data-shell', '')
+  })
+})

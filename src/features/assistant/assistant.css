@@ -1,5 +1,75 @@
 /* Trợ lý. Colours, fonts and sizes come only from tokens.css; mobile first (360 px). */
 
+/* ---------- The chat screen: header, the messages (their own scroller), the composer pinned under them ----------
+   The screen is exactly as tall as the window minus the bars, so only the messages scroll and the composer
+   stays put, like a messaging app. In the installed app (`[data-shell]`, shell.ts) it fills <main>. */
+
+.assistant-chat-page {
+  --chat-chrome: calc(env(safe-area-inset-top) + var(--nav-height) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--chat-chrome));
+  padding-top: var(--space-4);
+  padding-bottom: 0;
+}
+
+/* Under the screen there is only the room for the bottom tab bar: the window itself does not scroll. */
+.main:has(> .assistant-chat-page) {
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+}
+
+[data-shell] .main:has(> .assistant-chat-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+[data-shell] .assistant-chat-page {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+.assistant-head {
+  flex: none;
+  margin-bottom: var(--space-3);
+}
+
+/* On a phone the line under the title would take a third of the screen's height from the messages. */
+@media (max-width: 767px) {
+  .assistant-head {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .assistant-head .page-sub {
+    display: none;
+  }
+}
+
+.assistant-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  /* Room so the last message is not glued to the composer. */
+  padding-bottom: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .assistant-chat-page {
+    --chat-chrome: calc(env(safe-area-inset-top) + var(--topbar-height) + 1px);
+  }
+
+  .main:has(> .assistant-chat-page) {
+    padding-bottom: 0;
+  }
+}
+
 .assistant-empty {
   display: flex;
   flex-direction: column;
@@ -24,7 +94,7 @@
 }
 
 .assistant-chat {
-  margin-bottom: var(--space-3);
+  margin-bottom: 0;
 }
 
 .assistant-bubble {
@@ -94,46 +164,66 @@
 }
 
 .assistant-busy {
-  margin-bottom: var(--space-3);
+  margin-top: var(--space-3);
 }
 
+/* The composer: [picture] [message] [Gửi] in one row, pictures waiting above it. */
 .assistant-composer {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
 }
 
-.assistant-box {
-  min-height: 4rem;
-  resize: vertical;
-}
-
-.assistant-composer-row {
+.assistant-input-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.assistant-composer-row .field-hint {
-  margin: 0;
-}
-
-.assistant-composer-row .btn {
-  flex: none;
-}
-
-.assistant-composer-actions {
-  display: flex;
-  flex: none;
+  align-items: flex-end;
   gap: var(--space-2);
 }
 
-.assistant-composer-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.assistant-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--touch-min);
+  max-height: 9rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+  resize: none;
+  /* Grows with its text up to max-height where supported; elsewhere it scrolls inside. */
+  field-sizing: content;
+  /* 16 px or more: iOS does not zoom the page in when the box gets the focus. */
+  font-size: max(16px, var(--fs-md));
+  line-height: 1.4;
+}
+
+.assistant-attach,
+.assistant-send {
+  flex: none;
+  min-height: var(--touch-min);
+}
+
+.assistant-attach {
+  width: var(--touch-min);
+}
+
+/* The long hint is for keyboards (Ctrl+V, Ctrl+Enter): on a phone it stays for screen readers only. */
+.assistant-hint {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .assistant-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* Pictures waiting in the composer, each with a × to drop it. */

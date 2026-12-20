@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { agent, useAgent, type ChatItem } from '../../ai/agent/store'
 import { useAiReady } from '../../ai/config'
@@ -21,6 +21,47 @@ const SUGGESTIONS = [
 
 /** Messages longer than this are refused (a pasted list for import_text fits). */
 const MESSAGE_MAX = 20_000
+
+/** Within this many pixels of the bottom, the chat counts as read to the end and follows new messages. */
+const PINNED_SLACK = 48
+
+/**
+ * The chat's own scroller, kept at the newest message: on entering the screen, on each new message, and while
+ * pictures load or the composer grows, as long as the learner has not scrolled up to read older ones.
+ */
+function useStickToBottom(deps: readonly unknown[]) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const pinned = useRef(true)
+  const toBottom = () => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }
+  const onScroll = () => {
+    const el = scroller.current
+    if (el) pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= PINNED_SLACK
+  }
+  // Before the first paint: the screen opens on the newest message, not the first.
+  useLayoutEffect(() => {
+    if (pinned.current) toBottom()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      if (pinned.current) toBottom()
+    })
+    if (scroller.current) watch.observe(scroller.current)
+    if (content.current) watch.observe(content.current)
+    return () => watch.disconnect()
+  }, [])
+  /** After the learner sends: show their message whatever they were reading. */
+  const follow = () => {
+    pinned.current = true
+    toBottom()
+  }
+  return { scroller, content, onScroll, follow }
+}
 
 function Item({ item, busy }: { item: ChatItem; busy: boolean }) {
   switch (item.kind) {
@@ -103,7 +144,6 @@ export default function AssistantPage() {
   const [draft, setDraft] = useState(() => params.get('q') ?? '')
   const boxId = useId()
   const box = useRef<HTMLTextAreaElement>(null)
-  const end = useRef<HTMLDivElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [images, setImages] = useState<string[]>([])
   const [preparing, setPreparing] = useState(0)
@@ -114,9 +154,7 @@ export default function AssistantPage() {
     if (params.has('q')) setParams({}, { replace: true })
   }, [params, setParams])
 
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' })
-  }, [items.length, busy])
+  const { scroller, content, onScroll, follow } = useStickToBottom([items, busy, ready])
 
   useEffect(() => agent.attach(), [])
 
@@ -133,6 +171,7 @@ export default function AssistantPage() {
   const send = (text = draft, pictures = images) => {
     if (!ready || !online || busy || preparing > 0 || (!text.trim() && pictures.length === 0)) return
     void agent.send(text, pictures)
+    follow()
     setDraft('')
     setImages([])
     setImageError('')
@@ -193,8 +232,8 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="page assistant-page">
-      <header className="page-head">
+    <div className="page assistant-page assistant-chat-page">
+      <header className="page-head assistant-head">
         <div className="page-head-text">
           <h1 className="page-title">Trợ lý</h1>
           <p className="page-sub">Hỏi về tiếng Nhật, hoặc nhờ làm mọi việc trong app: thêm thẻ, quản lý tập, đổi cài đặt…</p>
@@ -206,48 +245,36 @@ export default function AssistantPage() {
         )}
       </header>
 
-      {items.length === 0 ? (
-        <section className="assistant-empty" aria-label="Gợi ý">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" className="assistant-suggestion" onClick={() => send(s)} disabled={!online}>
-              {s}
-            </button>
-          ))}
-        </section>
-      ) : (
-        <ol className="chat assistant-chat" aria-label="Cuộc trò chuyện" aria-live="polite">
-          {items.map((it, i) => (
-            <Item key={i} item={it} busy={busy} />
-          ))}
-        </ol>
-      )}
+      <div className="assistant-scroll" ref={scroller} onScroll={onScroll}>
+        <div ref={content}>
+          {items.length === 0 ? (
+            <section className="assistant-empty" aria-label="Gợi ý">
+              {SUGGESTIONS.map((s) => (
+                <button key={s} type="button" className="assistant-suggestion" onClick={() => send(s)} disabled={!online}>
+                  {s}
+                </button>
+              ))}
+            </section>
+          ) : (
+            <ol className="chat assistant-chat" aria-label="Cuộc trò chuyện" aria-live="polite">
+              {items.map((it, i) => (
+                <Item key={i} item={it} busy={busy} />
+              ))}
+            </ol>
+          )}
 
-      {busy && (
-        <div className="practice-actions assistant-busy">
-          <span className="practice-busy" role="status">
-            {waitMs > 0 ? `Đang chờ hạn mức AI (khoảng ${Math.ceil(waitMs / 1000)} giây)…` : 'Đang làm…'}
-          </span>
-          <Button onClick={agent.stop}>Dừng</Button>
+          {busy && (
+            <div className="practice-actions assistant-busy">
+              <span className="practice-busy" role="status">
+                {waitMs > 0 ? `Đang chờ hạn mức AI (khoảng ${Math.ceil(waitMs / 1000)} giây)…` : 'Đang làm…'}
+              </span>
+              <Button onClick={agent.stop}>Dừng</Button>
+            </div>
+          )}
         </div>
-      )}
-      <div ref={end} />
+      </div>
 
-      <div className="assistant-composer panel">
-        <label className="visually-hidden" htmlFor={boxId}>
-          Nhắn cho trợ lý
-        </label>
-        <textarea
-          ref={box}
-          id={boxId}
-          className="input assistant-box"
-          rows={2}
-          placeholder="Nhắn cho trợ lý…"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          aria-describedby={`${boxId}-hint`}
-        />
+      <div className="assistant-composer">
         {(images.length > 0 || preparing > 0) && (
           <ul className="assistant-attachments" aria-label="Ảnh đính kèm">
             {images.map((src, i) => (
@@ -287,26 +314,40 @@ export default function AssistantPage() {
             e.target.value = ''
           }}
         />
-        <div className="assistant-composer-row">
-          <p className="field-hint" id={`${boxId}-hint`}>
-            {online
-              ? 'Gửi tới DeepInfra kèm danh sách tập và ảnh đính kèm. Dán ảnh bằng Ctrl+V. Ctrl+Enter để gửi.'
-              : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
-          </p>
-          <div className="assistant-composer-actions">
-            <Button
-              onClick={() => picker.current?.click()}
-              disabled={busy || images.length + preparing >= IMAGES_PER_MESSAGE}
-              aria-label="Đính kèm ảnh"
-            >
-              <Icon name="image" size={18} />
-              <span className="assistant-attach-label">Ảnh</span>
-            </Button>
-            <Button variant="primary" onClick={() => send()} disabled={!canSend}>
-              Gửi
-            </Button>
-          </div>
+        <div className="assistant-input-row">
+          <button
+            type="button"
+            className="icon-btn assistant-attach"
+            onClick={() => picker.current?.click()}
+            disabled={busy || images.length + preparing >= IMAGES_PER_MESSAGE}
+            aria-label="Đính kèm ảnh"
+          >
+            <Icon name="image" size={20} />
+          </button>
+          <label className="visually-hidden" htmlFor={boxId}>
+            Nhắn cho trợ lý
+          </label>
+          <textarea
+            ref={box}
+            id={boxId}
+            className="input assistant-box"
+            rows={1}
+            placeholder="Nhắn cho trợ lý…"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            aria-describedby={`${boxId}-hint`}
+          />
+          <Button variant="primary" className="assistant-send" onClick={() => send()} disabled={!canSend}>
+            Gửi
+          </Button>
         </div>
+        <p className="field-hint assistant-hint" id={`${boxId}-hint`}>
+          {online
+            ? 'Gửi tới DeepInfra kèm danh sách tập và ảnh đính kèm. Dán ảnh bằng Ctrl+V. Ctrl+Enter để gửi.'
+            : 'Mất kết nối. Bạn vẫn có thể gõ tiếp.'}
+        </p>
       </div>
     </div>
   )
