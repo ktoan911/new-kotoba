@@ -1,6 +1,6 @@
 import { clip, type TaskSpec } from './tasks'
 import { AiError, type JsonSchema } from './types'
-import { meaningVi, usesWord, usesWordOrReading } from './wordUse'
+import { meaningVi, usesWordOrReading } from './wordUse'
 import { LEVELS, type Area, type JlptLevel, type Register, type RoleCard } from './kaiwaScenarios'
 
 /**
