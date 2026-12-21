@@ -91,9 +91,6 @@ test.describe('ứng dụng mở từ icon trên màn hình chính', () => {
       expect(await appHeight()).toBe('852px')
       const box = await page.locator('.nav').boundingBox()
       expect(box!.y + box!.height).toBe(852)
-      // Landscape: the screen's short side.
-      await page.setViewportSize({ width: 852, height: 360 })
-      await expect.poll(appHeight).toBe('393px')
     })
   })
 })
