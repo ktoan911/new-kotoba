@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { turnTask, type KaiwaTurn } from '../../ai/kaiwa'
+import { KAIWA_TURNS, turnTask, type KaiwaTurn, type KaiwaWord, type Mission } from '../../ai/kaiwa'
 import type { RoleCard } from '../../ai/kaiwaScenarios'
 import { getDb } from '../../db/db'
 import { loadPracticeWords } from '../../db/recentWords'
 import type { Note } from '../../db/types'
-import Conversation, { type Session } from './kaiwa/Conversation'
+import Conversation, { usedWordSet, wordResults, type Session } from './kaiwa/Conversation'
 import DebriefView from './kaiwa/DebriefView'
 import RoleCardView from './kaiwa/RoleCardView'
 import ScenarioPicker from './kaiwa/ScenarioPicker'
@@ -13,7 +13,7 @@ import '../../ui/chat.css'
 
 type Stage =
   | { kind: 'pick' }
-  | { kind: 'card'; card: RoleCard; attempt: number; retry?: Session['retry'] }
+  | { kind: 'card'; card: RoleCard; attempt: number; retry?: Session['retry']; words?: Note[] }
   | { kind: 'talk'; session: Session }
   | { kind: 'debrief'; session: Session }
 
@@ -42,12 +42,17 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
     }
   }, [])
 
-  const wordFaces = (ws: Note[]) => ws.map((n) => ({ front: n.front, back: n.back }))
+  const wordFaces = (ws: Note[]): KaiwaWord[] => ws.map((n) => ({ front: n.front, back: n.back }))
+  /** The session's words with what the turn needs: whether each is used yet, and its mission. */
+  const wordsForTurn = (s: Session): KaiwaWord[] => {
+    const used = usedWordSet(s)
+    return s.words.map((n, i) => ({ front: n.front, back: n.back, used: used.has(i + 1), mission: s.missions[i] as Mission | undefined }))
+  }
 
   /** Opens a session on `card`: the partner's first line. */
   const start = (card: RoleCard, sessionWords: Note[], attempt = 1, retry?: Session['retry']) =>
     ai.run(
-      () => turnTask({ card, level, words: wordFaces(sessionWords), history: [], retry }),
+      () => turnTask({ card, level, words: wordFaces(sessionWords), history: [], retry, turnsLeft: KAIWA_TURNS }),
       (t: KaiwaTurn) =>
         setStage({
           kind: 'talk',
@@ -55,6 +60,9 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
             card,
             level,
             words: sessionWords,
+            missions: t.missions,
+            wordHints: sessionWords.map(() => 0),
+            revealed: [],
             opening: t.replyJa ?? '',
             items: [{ kind: 'partner', ja: t.replyJa ?? '', vi: t.replyVi, kana: t.replyKana }],
             exchanges: [],
@@ -75,10 +83,11 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
         turnTask({
           card: session.card,
           level: session.level,
-          words: wordFaces(session.words),
+          words: wordsForTurn(session),
           opening: session.opening,
           history: session.exchanges,
           retry: session.retry,
+          turnsLeft: KAIWA_TURNS - session.exchanges.length - 1,
           line,
         }),
       (t: KaiwaTurn) => {
@@ -87,7 +96,11 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           // A help turn: ways to say it; the partner waits.
           setStage({
             kind: 'talk',
-            session: { ...session, items: [...session.items, { kind: 'help', asked: line, suggestions: t.suggestions }] },
+            session: {
+              ...session,
+              items: [...session.items, { kind: 'help', asked: line, suggestions: t.suggestions }],
+              revealed: [...new Set([...session.revealed, ...t.revealedWords])],
+            },
           })
           return
         }
@@ -128,13 +141,13 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           attempt={stage.attempt}
           focus={stage.retry?.focus ?? []}
           level={level}
-          words={words}
+          words={stage.words ?? words}
           useWords={useWords}
           onUseWords={setUseWords}
           online={online}
           busy={ai.busy}
           error={ai.error}
-          onStart={() => void start(stage.card, useWords ? (words ?? []) : [], stage.attempt, stage.retry)}
+          onStart={() => void start(stage.card, useWords ? (stage.words ?? words ?? []) : [], stage.attempt, stage.retry)}
           onStop={ai.stop}
           onBack={() => {
             ai.stop()
@@ -152,6 +165,11 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           busy={ai.busy}
           error={ai.error}
           onSend={(line) => send(stage.session, line)}
+          onHint={(i) => {
+            const s = stage.session
+            setStage({ kind: 'talk', session: { ...s, wordHints: s.wordHints.map((h, j) => (j === i ? Math.min(h + 1, 3) : h)) } })
+          }}
+          onContinue={() => setStage({ kind: 'talk', session: { ...stage.session, finished: false } })}
           onStop={ai.stop}
           onEnd={() => end(stage.session)}
           say={say}
@@ -166,7 +184,11 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           say={say}
           onAgain={(retry) => {
             ai.setError(undefined)
-            setStage({ kind: 'card', card: stage.session.card, attempt: stage.session.attempt + 1, retry })
+            // Round 2 asks again for the words not recalled unaided (all of them if every one was).
+            const s = stage.session
+            const results = wordResults(s)
+            const again = s.words.filter((_, i) => results[i] !== 'nho')
+            setStage({ kind: 'card', card: s.card, attempt: s.attempt + 1, retry, words: s.words.length === 0 ? undefined : again.length > 0 ? again : s.words })
           }}
           onPickOther={() => setStage({ kind: 'pick' })}
         />

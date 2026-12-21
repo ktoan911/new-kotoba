@@ -3,7 +3,8 @@ import { debriefTask, type Debrief, type Fix, type Outcome } from '../../../ai/k
 import Button from '../../../ui/Button'
 import Icon from '../../../ui/icons'
 import { chipWord } from '../feedback'
-import type { Session } from './Conversation'
+import { meaningVi } from '../../../ai/wordUse'
+import { WORD_RESULT_TEXT, wordResults, type Session, type WordResult } from './Conversation'
 import PhraseSaver from './PhraseSaver'
 import { BusyLine, ErrorLine, SayButton, useAiRequest } from './shared'
 
@@ -60,6 +61,8 @@ function FixItem({ fix, n, say }: { fix: Fix; n: number; say?: (t: string) => vo
   )
 }
 
+const RESULT_TONE: Record<WordResult, string> = { nho: 'chip-success', goi_y: 'chip-info', chua: 'chip-muted' }
+
 /**
  * Step 4 of Nhập vai (the post-task): did the task get done, what went well, up to three lines to fix
  * (hint first), the phrases of the situation (saved as cards on request), the words, and another round.
@@ -101,9 +104,7 @@ export default function DebriefView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const used = new Set(
-    session.items.flatMap((it) => (it.kind === 'learner' ? it.usedWords : [])),
-  )
+  const results = wordResults(session)
   const focus = debrief ? [...debrief.fixes.map((f) => f.betterJa), ...(debrief.nextVi ? [debrief.nextVi] : [])] : []
 
   return (
@@ -196,14 +197,31 @@ export default function DebriefView({
       )}
 
       {session.words.length > 0 && (
-        <ul className="target-chips" aria-label="Từ đang học trong buổi này">
-          {session.words.map((n, i) => (
-            <li key={n.id} className={used.has(i + 1) ? 'chip chip-success' : 'chip chip-muted'}>
-              {used.has(i + 1) && <Icon name="check" size={14} />}
-              <span lang="ja">{chipWord(n.front)}</span> {used.has(i + 1) ? 'đã dùng' : 'chưa dùng'}
-            </li>
-          ))}
-        </ul>
+        <div>
+          <p className="field-label">
+            Từ đang học: tự nhớ ra {results.filter((r) => r === 'nho').length}/{session.words.length}
+          </p>
+          <ul className="kaiwa-word-results" aria-label="Từ đang học trong buổi này">
+            {session.words.map((n, i) => (
+              <li key={n.id}>
+                <span className={`chip ${RESULT_TONE[results[i]]}`}>
+                  {results[i] !== 'chua' && <Icon name="check" size={14} />}
+                  {WORD_RESULT_TEXT[results[i]]}
+                </span>{' '}
+                <span lang="ja" className="kaiwa-phrase-ja">
+                  {chipWord(n.front)}
+                </span>{' '}
+                <span className="kaiwa-phrase-vi">
+                  {meaningVi(n.front, n.back)}
+                  {session.missions[i] && ` · ý: ${session.missions[i].ideaVi}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {results.some((r) => r !== 'nho') && (
+            <p className="field-hint">Làm lại tình huống này sẽ giao lại các từ bạn chưa tự nhớ ra.</p>
+          )}
+        </div>
       )}
 
       <div className="practice-actions">

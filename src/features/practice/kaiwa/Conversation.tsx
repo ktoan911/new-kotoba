@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { isVietnamese, KAIWA_TURNS, LINE_MAX, type CoachStatus, type Exchange, type Suggestion } from '../../../ai/kaiwa'
+import { isVietnamese, KAIWA_TURNS, LINE_MAX, type CoachStatus, type Exchange, type Mission, type Suggestion } from '../../../ai/kaiwa'
+import { meaningVi } from '../../../ai/wordUse'
 import type { JlptLevel, RoleCard } from '../../../ai/kaiwaScenarios'
 import type { Note } from '../../../db/types'
 import Button from '../../../ui/Button'
@@ -16,7 +17,14 @@ export type ChatItem =
 export interface Session {
   card: RoleCard
   level: JlptLevel
+  /** the words to recall (never shown before they are used, see `missions`) */
   words: Note[]
+  /** per word, in order: the idea to get across, in Vietnamese */
+  missions: Mission[]
+  /** per word: how much of "Gợi ý từ" the learner opened (0 none, 1 meaning, 2 first kana, 3 the word) */
+  wordHints: number[]
+  /** 1-based words a help turn ("cách nói") gave away */
+  revealed: number[]
   opening: string
   items: ChatItem[]
   exchanges: Exchange[]
@@ -27,6 +35,81 @@ export interface Session {
   /** 1 for the first round, 2 for "Làm lại" */
   attempt: number
   retry?: { focus: string[]; twist: boolean }
+}
+
+/** 1-based indexes of the session words the learner has used in their own lines. */
+export function usedWordSet(session: Pick<Session, 'items'>): Set<number> {
+  return new Set(session.items.flatMap((it) => (it.kind === 'learner' ? it.usedWords : [])))
+}
+
+export type WordResult = 'nho' | 'goi_y' | 'chua'
+
+/** How each word went: recalled on their own, used after the word itself was shown, or not used. */
+export function wordResults(session: Pick<Session, 'items' | 'words' | 'wordHints' | 'revealed'>): WordResult[] {
+  const used = usedWordSet(session)
+  return session.words.map((_, i) => {
+    if (!used.has(i + 1)) return 'chua'
+    return (session.wordHints[i] ?? 0) >= 3 || session.revealed.includes(i + 1) ? 'goi_y' : 'nho'
+  })
+}
+
+export const WORD_RESULT_TEXT: Record<WordResult, string> = { nho: 'tự nhớ ra', goi_y: 'dùng nhờ gợi ý', chua: 'chưa dùng' }
+
+/** The reading's first kana and its length: "bắt đầu bằng 「え」, 3 âm". */
+function firstKana(word: string, kana: string | null): string {
+  const reading = [...(kana ?? word)]
+  return `Bắt đầu bằng 「${reading[0] ?? ''}」${kana ? `, ${reading.length} chữ kana` : ''}`
+}
+
+/**
+ * "Ý cần nói": what to get across with each word, without the word. A word shows only once the learner has
+ * used it; "Gợi ý từ" opens, one step at a time, its meaning, its first kana, then the word itself.
+ */
+function Missions({ session, onHint }: { session: Session; onHint: (i: number) => void }) {
+  const results = wordResults(session)
+  const used = usedWordSet(session)
+  return (
+    <div className="kaiwa-missions">
+      <p className="field-label">Ý cần nói bằng từ đang học · đã dùng {used.size}/{session.words.length}</p>
+      <ol aria-label="Ý cần nói">
+        {session.words.map((n, i) => {
+          const m = session.missions[i]
+          const level = session.wordHints[i] ?? 0
+          const done = used.has(i + 1)
+          const word = chipWord(n.front)
+          const meaning = meaningVi(n.front, n.back)
+          return (
+            <li key={n.id} className={done ? 'is-done' : undefined}>
+              {done ? <Icon name="check" size={16} /> : <span className="kaiwa-step-dot" aria-hidden="true" />}
+              <div className="kaiwa-mission-body">
+                <span>{m?.ideaVi ?? 'Dùng một từ bạn đang học.'}</span>
+                {done ? (
+                  <span className="kaiwa-mission-word">
+                    <span lang="ja">{word}</span> · {WORD_RESULT_TEXT[results[i]]}
+                  </span>
+                ) : (
+                  <>
+                    {level >= 1 && meaning && <span className="kaiwa-mission-hint">Nghĩa: {meaning}</span>}
+                    {level >= 2 && <span className="kaiwa-mission-hint">{firstKana(word, m?.kana ?? null)}</span>}
+                    {level >= 3 && (
+                      <span className="kaiwa-mission-hint">
+                        Từ: <span lang="ja">{word}</span>
+                      </span>
+                    )}
+                    {level < 3 && (
+                      <Button variant="ghost" className="bubble-btn" onClick={() => onHint(i)} aria-label={`Gợi ý từ cho ý ${i + 1}`}>
+                        Gợi ý từ
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
 }
 
 export const COACH_TEXT: Record<CoachStatus, string> = {
@@ -140,6 +223,8 @@ export default function Conversation({
   busy,
   error,
   onSend,
+  onHint,
+  onContinue,
   onStop,
   onEnd,
   say,
@@ -149,6 +234,10 @@ export default function Conversation({
   busy: boolean
   error?: string
   onSend: (line: string) => Promise<boolean>
+  /** "Gợi ý từ" on the word at this 0-based index */
+  onHint: (index: number) => void
+  /** the partner wrapped up with words unused: keep talking to use them */
+  onContinue: () => void
   onStop: () => void
   onEnd: () => void
   say?: (t: string) => void
@@ -160,6 +249,7 @@ export default function Conversation({
   const { card } = session
   const turnsLeft = KAIWA_TURNS - session.exchanges.length
   const over = session.finished || turnsLeft <= 0
+  const unused = session.words.length - usedWordSet(session).size
 
   useEffect(() => {
     box.current?.focus()
@@ -218,6 +308,7 @@ export default function Conversation({
           </li>
         ))}
       </ol>
+      {session.words.length > 0 && <Missions session={session} onHint={onHint} />}
 
       <ol className="chat" aria-label="Hội thoại">
         {session.items.map((item, i) =>
@@ -233,9 +324,20 @@ export default function Conversation({
 
       {over ? (
         <div className="kaiwa-over" role="status">
-          <p>{session.finished ? 'Đã xong việc! Xem lại buổi luyện và các câu nên sửa.' : 'Đã hết lượt của buổi này.'}</p>
+          <p>
+            {session.finished
+              ? unused > 0 && turnsLeft > 0
+                ? `Xong việc, nhưng còn ${unused} ý chưa nói bằng từ đang học. Nói tiếp để dùng nốt, hoặc xem tổng kết.`
+                : 'Đã xong việc! Xem lại buổi luyện và các câu nên sửa.'
+              : 'Đã hết lượt của buổi này.'}
+          </p>
           <div className="practice-actions">
-            <Button variant="primary" onClick={onEnd}>
+            {session.finished && unused > 0 && turnsLeft > 0 && (
+              <Button variant="primary" onClick={onContinue}>
+                Nói tiếp để dùng nốt
+              </Button>
+            )}
+            <Button variant={session.finished && unused > 0 && turnsLeft > 0 ? 'secondary' : 'primary'} onClick={onEnd}>
               Xem tổng kết
             </Button>
           </div>

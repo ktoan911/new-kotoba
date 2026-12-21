@@ -96,6 +96,52 @@ describe('turnTask', () => {
     expect(() => validateTurn({ ...TURN, coachStatus: 'great' }, { steps: 3, words: [], line: 'x', help: false })).toThrow(AiError)
   })
 
+  it('sends each word with whether it is used and its idea, and the lines left', () => {
+    const mission = { ideaVi: 'Nhờ sửa máy', kana: 'しゅうり' }
+    const user = JSON.parse(
+      turnTask({ card, level: 'N3', words: [{ front: '修理', back: 'sửa chữa', used: true, mission }, { front: '部屋', back: 'phòng' }], history: [], line: 'はい', turnsLeft: 7 }).request.user,
+    )
+    expect(user.words).toEqual([
+      { index: 1, front: '修理', back: 'sửa chữa', used: true, ideaVi: 'Nhờ sửa máy' },
+      { index: 2, front: '部屋', back: 'phòng', used: false },
+    ])
+    expect(user.turnsLeft).toBe(7)
+  })
+
+  it('the opening gives one mission per word: the model’s when it hides the word, else one from the card’s meaning', () => {
+    const words = [{ front: '修理', back: 'しゅうり · sửa chữa' }, { front: '部屋', back: 'へや\ncăn phòng' }, { front: '予約', back: 'đặt trước' }]
+    const t = validateTurn(
+      {
+        ...TURN,
+        missions: [
+          { index: 1, ideaVi: 'Nhờ người ta đến sửa điều hoà', kana: 'しゅうり' },
+          { index: 2, ideaVi: 'Nói số 部屋 của bạn', kana: 'heya' },
+        ],
+      },
+      { steps: 3, words, help: false },
+    )
+    expect(t.missions).toEqual([
+      { ideaVi: 'Nhờ người ta đến sửa điều hoà', kana: 'しゅうり' },
+      // Japanese in the idea would give the word away; a reading must be kana.
+      { ideaVi: 'Dùng từ có nghĩa “căn phòng” vào câu của bạn.', kana: null },
+      { ideaVi: 'Dùng từ có nghĩa “đặt trước” vào câu của bạn.', kana: null },
+    ])
+    // A hint that says a word still to recall is dropped.
+    expect(validateTurn({ ...TURN, suggestions: [{ ja: '修理をお願いします', vi: '' }, { ja: 'はい', vi: '' }] }, { steps: 3, words, help: false }).suggestions).toEqual([{ ja: 'はい', vi: '' }])
+  })
+
+  it('a word written in kana counts; a used word may appear in hints; a help turn reports the words it gave away', () => {
+    const words = [
+      { front: '修理', back: 'sửa chữa', mission: { ideaVi: 'x', kana: 'しゅうり' } },
+      { front: '部屋', back: 'phòng', used: true, mission: { ideaVi: 'y', kana: 'へや' } },
+    ]
+    const t = validateTurn({ ...TURN, suggestions: [{ ja: '部屋は203です', vi: '' }] }, { steps: 3, words, line: 'シュウリをおねがいします', help: false })
+    expect(t.usedWords).toEqual([1])
+    expect(t.suggestions).toEqual([{ ja: '部屋は203です', vi: '' }])
+    const help = validateTurn({ ...TURN, replyJa: null, suggestions: [{ ja: '修理をお願いしたいです', vi: '' }] }, { steps: 3, words, help: true })
+    expect(help.revealedWords).toEqual([1])
+  })
+
   it('a help turn needs ways to say it and has no reply', () => {
     const help = validateTurn({ ...TURN, replyJa: null, replyVi: null, replyKana: null, coachStatus: 'none' }, { steps: 3, words: [], help: true })
     expect(help).toMatchObject({ replyJa: null, coach: null, finished: false, suggestions: [{ ja: '203号室です。' }] })
