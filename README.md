@@ -192,6 +192,8 @@ AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra 
 
 **Trợ lý** (tab thứ năm `#/tro-ly`): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
 
+**Hỏi AI về thẻ này** (nút ✦ ở góc thẻ trong Học và Thẻ ghi nhớ): mở Trợ lý kèm thẻ đang xem; câu hỏi tiếp theo (gõ, hoặc bấm "Giải thích từ này", "Cho thêm ví dụ", "Phân biệt với từ gần nghĩa", "Mẹo nhớ từ này") được gửi kèm id, tập, hai mặt của thẻ, nên "từ này" là thẻ đó và Trợ lý sửa được chính thẻ đó khi bạn nhờ. Chat chỉ hiện "Về thẻ: …"; bấm ✕ để bỏ thẻ trước khi gửi.
+
 - Trợ lý dùng **công cụ** gọi đúng các hàm mà các màn hình dùng (`src/ai/agent/tools.ts`): tìm/thêm/sửa thẻ, gắn sao, tạm ẩn, chuyển tập, nhãn, chấm Đã thuộc/Chưa thuộc, học lại từ đầu, xóa; tạo/đổi tên/mô tả/tập cha/từ mới mỗi ngày/lưu trữ/chỉ học từ gắn sao/bỏ sao/xuất .tsv/gộp/xóa tập; nhập văn bản dán vào chat (cùng bộ tách với trang Nhập); đổi cài đặt; học thêm 10 từ, hoàn tác lượt chấm, bộ mẫu N5; tải sao lưu, tải file nhắc học, đồng bộ ngay, đăng xuất, xóa toàn bộ dữ liệu; tra Hán tự; xem số liệu; mở mọi màn.
 - Mỗi việc đã làm hiện thành dòng ✓ ("Thêm 2 thẻ vào N5: 猫, 犬") ngay trên câu trả lời.
 - **Việc không hoàn tác được phải bấm Xác nhận**: xóa thẻ/tập, gộp tập, học lại từ đầu, đăng xuất, xóa toàn bộ dữ liệu. Chat hiện thẻ "Xóa tập "Bài 3" và 42 thẻ…? [Xác nhận] [Hủy]"; gõ tin khác thay vì bấm là hủy.

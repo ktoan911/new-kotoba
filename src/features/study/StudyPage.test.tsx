@@ -433,6 +433,7 @@ describe('StudyPage — thời gian', () => {
     // No AI key: no way into Luyện giao tiếp.
     expect(within(done).queryByRole('link', { name: 'Đặt câu với từ vừa học' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Luyện giao tiếp' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Hỏi AI về thẻ này' })).not.toBeInTheDocument()
   })
 
   it('với khóa AI: nút Luyện giao tiếp ở đầu Học, và màn xong bài mở Đặt câu với từ vừa học', async () => {
@@ -445,6 +446,8 @@ describe('StudyPage — thời gian', () => {
       renderPage()
       await waitFor(() => expect(count('Mới')).toBe('1'))
       expect(screen.getByRole('link', { name: 'Luyện giao tiếp' })).toHaveAttribute('href', '/luyen')
+      // The card on screen goes with the question to Trợ lý.
+      expect(screen.getByRole('link', { name: 'Hỏi AI về thẻ này' })).toHaveAttribute('href', `/tro-ly?the=${note.id}`)
       await user.keyboard('2')
       const done = await screen.findByRole('region', { name: 'Xong bài hôm nay' })
       const link = await within(done).findByRole('link', { name: 'Đặt câu với từ vừa học' })
