@@ -7,6 +7,7 @@ import { setAiFetch } from '../../ai/client'
 import { clearAccount, setAccount } from '../../account/account'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { createDeck } from '../../db/decks'
+import { addNote } from '../../db/notes'
 import { newId } from '../../lib/ids'
 import NavBar from '../layout/NavBar'
 import AssistantPage from './AssistantPage'
@@ -199,5 +200,41 @@ describe('Trợ lý', () => {
     renderAt()
     expect(screen.getByText('Mở Thống kê.')).toBeInTheDocument()
     expect(screen.queryByText('Trang /stats')).not.toBeInTheDocument()
+  })
+
+  it('?the= attaches the card from Học: the model gets it before the question, the chat shows "Về thẻ"', async () => {
+    const deck = await createDeck(d, { name: 'N2' })
+    const note = await addNote(d, deck.id, { front: '演技', back: 'えんぎ\ndiễn xuất' })
+    script({ content: '演技 là diễn xuất.' })
+    renderAt(`/tro-ly?the=${note.id}`)
+    const about = await screen.findByRole('group', { name: 'Thẻ đang hỏi' })
+    expect(within(about).getByText('演技')).toBeInTheDocument()
+    await userEvent.click(within(about).getByRole('button', { name: 'Giải thích từ này' }))
+    await screen.findByText('演技 là diễn xuất.')
+    const user = sent[0].messages.filter((m) => m.role === 'user').at(-1)!.content as string
+    expect(user).toContain(`id: ${note.id}`)
+    expect(user).toContain('tập: N2')
+    expect(user).toContain('mặt trước: 演技')
+    expect(user).toContain('mặt sau: えんぎ\ndiễn xuất')
+    expect(user.endsWith('Giải thích từ này')).toBe(true)
+    const chat = screen.getByRole('list', { name: 'Cuộc trò chuyện' })
+    expect(within(chat).getByText('Giải thích từ này')).toBeInTheDocument()
+    expect(within(chat).getByText(/Về thẻ:/)).toBeInTheDocument()
+    expect(within(chat).queryByText(/mặt trước/)).not.toBeInTheDocument()
+    // Sent once: the next message goes without the card, and Bỏ removes it before sending.
+    expect(screen.queryByRole('group', { name: 'Thẻ đang hỏi' })).not.toBeInTheDocument()
+  })
+
+  it('Bỏ thẻ đang hỏi sends the next message without the card', async () => {
+    const deck = await createDeck(d, { name: 'N2' })
+    const note = await addNote(d, deck.id, { front: '演技', back: 'えんぎ' })
+    script({ content: 'Ok.' })
+    renderAt(`/tro-ly?the=${note.id}`)
+    const about = await screen.findByRole('group', { name: 'Thẻ đang hỏi' })
+    await userEvent.click(within(about).getByRole('button', { name: 'Bỏ thẻ đang hỏi' }))
+    await userEvent.type(box(), 'chào')
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+    await screen.findByText('Ok.')
+    expect(sent[0].messages.filter((m) => m.role === 'user').at(-1)!.content).toBe('chào')
   })
 })

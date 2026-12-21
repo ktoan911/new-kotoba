@@ -391,3 +391,47 @@
   background: var(--color-surface);
   font-weight: 700;
 }
+
+/* "Hỏi về thẻ": the card attached from Học or Thẻ ghi nhớ, with one-tap questions about it. */
+.assistant-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.assistant-about-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.assistant-about-head .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-about-prompts {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: none;
+}
+
+.assistant-about-prompts .assistant-suggestion {
+  flex: none;
+}
+
+.assistant-about-tag {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.assistant-prompt {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}

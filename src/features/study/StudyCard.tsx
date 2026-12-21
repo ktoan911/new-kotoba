@@ -7,6 +7,7 @@ import KanjiButton from '../kanji/KanjiButton'
 import KanjiSheet from '../kanji/KanjiSheet'
 import SelectionChip from '../kanji/SelectionChip'
 import { FaceText, Labels } from './CardFront'
+import AskAiButton from '../assistant/AskAiButton'
 import GradeBar from './GradeBar'
 import StarButton from './StarButton'
 
@@ -63,6 +64,7 @@ export default function StudyCard({ card, note, showBackFirst, flipped, previews
                 </button>
               )}
               <KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />
+              <AskAiButton noteId={note.id} />
             </>
           }
           cardRef={cardRef}

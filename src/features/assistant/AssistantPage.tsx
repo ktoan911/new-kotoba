@@ -1,6 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import type { CardContext } from '../../ai/agent/cardContext'
 import { agent, useAgent, type ChatItem } from '../../ai/agent/store'
+import { getDb } from '../../db/db'
+import { deckPath } from '../../lib/decks'
+import { chipWord } from '../practice/feedback'
 import { useAiReady } from '../../ai/config'
 import { useOnline } from '../../hooks/useOnline'
 import Button, { LinkButton } from '../../ui/Button'
@@ -21,6 +25,18 @@ const SUGGESTIONS = [
 
 /** Messages longer than this are refused (a pasted list for import_text fits). */
 const MESSAGE_MAX = 20_000
+
+/** One tap questions about the card the learner came from. */
+const CARD_PROMPTS = ['Giải thích từ này', 'Cho thêm ví dụ', 'Phân biệt với từ gần nghĩa', 'Mẹo nhớ từ này'] as const
+
+/** The card behind "Hỏi AI về thẻ này", as the assistant tells the model; null when it is gone. */
+async function loadCardContext(noteId: string): Promise<CardContext | null> {
+  const d = getDb()
+  const note = await d.notes.get(noteId)
+  if (!note) return null
+  const decks = await d.decks.toArray()
+  return { noteId, word: chipWord(note.front), deck: deckPath(decks, note.deckId), front: note.front, back: note.back }
+}
 
 /** Within this many pixels of the bottom, the chat counts as read to the end and follows new messages. */
 const PINNED_SLACK = 48
@@ -75,6 +91,11 @@ function Item({ item, busy }: { item: ChatItem; busy: boolean }) {
                 <img key={i} src={src} alt={`Ảnh đã gửi ${i + 1}`} />
               ))}
             </div>
+          )}
+          {item.about && (
+            <p className="assistant-about-tag">
+              Về thẻ: <span lang="ja">{item.about.word}</span>
+            </p>
           )}
           {item.text && <p className="bubble-text">{item.text}</p>}
         </li>
@@ -150,9 +171,19 @@ export default function AssistantPage() {
   const [imageError, setImageError] = useState('')
 
   // ?q= (from Thống kê) fills the box once; the address then loses it.
+  // ?the= (from "Hỏi AI về thẻ này" in Học or Thẻ ghi nhớ) attaches that card to the next message.
+  const [about, setAbout] = useState<CardContext | null>(null)
+  const theNote = params.get('the')
   useEffect(() => {
-    if (params.has('q')) setParams({}, { replace: true })
-  }, [params, setParams])
+    if (theNote) {
+      void loadCardContext(theNote).then((c) => {
+        if (!c) return
+        setAbout(c)
+        box.current?.focus()
+      })
+    }
+    if (params.has('q') || params.has('the')) setParams({}, { replace: true })
+  }, [params, setParams, theNote])
 
   const { scroller, content, onScroll, follow } = useStickToBottom([items, busy, ready])
 
@@ -170,7 +201,8 @@ export default function AssistantPage() {
 
   const send = (text = draft, pictures = images) => {
     if (!ready || !online || busy || preparing > 0 || (!text.trim() && pictures.length === 0)) return
-    void agent.send(text, pictures)
+    void agent.send(text, pictures, about ?? undefined)
+    setAbout(null)
     follow()
     setDraft('')
     setImages([])
@@ -275,6 +307,25 @@ export default function AssistantPage() {
       </div>
 
       <div className="assistant-composer">
+        {about && (
+          <div className="assistant-about" role="group" aria-label="Thẻ đang hỏi">
+            <div className="assistant-about-head">
+              <span className="chip chip-primary">
+                Hỏi về thẻ: <span lang="ja">{about.word}</span>
+              </span>
+              <button type="button" className="icon-btn" aria-label="Bỏ thẻ đang hỏi" onClick={() => setAbout(null)}>
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+            <div className="assistant-about-prompts">
+              {CARD_PROMPTS.map((p) => (
+                <button key={p} type="button" className="assistant-suggestion assistant-prompt" onClick={() => send(p, images)} disabled={!ready || !online || busy || preparing > 0}>
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {(images.length > 0 || preparing > 0) && (
           <ul className="assistant-attachments" aria-label="Ảnh đính kèm">
             {images.map((src, i) => (

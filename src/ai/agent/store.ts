@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getDb } from '../../db/db'
 import { AiError, errorMessage } from '../types'
+import { cardContextText, type CardContext } from './cardContext'
 import { abandon, resolve, send, type AgentSession, type Outcome, type Pending, type RunOptions } from './loop'
 
 /**
@@ -9,7 +10,7 @@ import { abandon, resolve, send, type AgentSession, type Outcome, type Pending, 
  */
 
 export type ChatItem =
-  | { kind: 'user'; text: string; images?: string[] }
+  | { kind: 'user'; text: string; images?: string[]; about?: { noteId: string; word: string } }
   | { kind: 'assistant'; text: string | null; done: string[]; navigate?: string }
   | { kind: 'confirm'; summary: string; status: 'pending' | 'approved' | 'cancelled' }
   | { kind: 'error'; text: string }
@@ -84,16 +85,23 @@ function closePending(status: 'approved' | 'cancelled'): Pending | undefined {
 }
 
 export const agent = {
-  /** A learner message: text, pictures (`data:` URLs from `prepareImage`), or both. */
-  send(text: string, images: string[] = []): Promise<void> {
+  /**
+   * A learner message: text, pictures (`data:` URLs from `prepareImage`), or both; `about` is the card they
+   * pressed "Hỏi AI" on, told to the model before the message.
+   */
+  send(text: string, images: string[] = [], about?: CardContext): Promise<void> {
     const t = text.trim()
     if ((!t && images.length === 0) || state.busy) return Promise.resolve()
     const s = sessionNow()
     // Writing something else instead of answering the card cancels it.
     const open = closePending('cancelled')
     if (open) abandon(s, open)
-    set({ items: [...state.items, images.length ? { kind: 'user', text: t, images } : { kind: 'user', text: t }] })
-    return run((o) => send(s, t, o, images))
+    const item: Extract<ChatItem, { kind: 'user' }> = { kind: 'user', text: t }
+    if (images.length) item.images = images
+    if (about) item.about = { noteId: about.noteId, word: about.word }
+    set({ items: [...state.items, item] })
+    const forModel = about ? `${cardContextText(about)}\n${t}` : t
+    return run((o) => send(s, forModel, o, images))
   },
   approve(): Promise<void> {
     if (state.busy || !pending) return Promise.resolve()

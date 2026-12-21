@@ -15,6 +15,7 @@ import KanjiSheet from '../kanji/KanjiSheet'
 import SelectionChip from '../kanji/SelectionChip'
 import { FaceText } from '../study/CardFront'
 import StarButton from '../study/StarButton'
+import AskAiButton from '../assistant/AskAiButton'
 import '../study/study.css'
 import './browse.css'
 
@@ -158,6 +159,7 @@ function Browse({ deckId, starredAtStart }: { deckId: string | undefined; starre
               <>
                 <StarButton noteId={note.id} />
                 <KanjiButton text={backShown ? note.back : note.front} onOpen={setLookup} />
+                <AskAiButton noteId={note.id} />
               </>
             }
             cardRef={cardRef}
