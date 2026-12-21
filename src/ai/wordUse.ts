@@ -38,3 +38,31 @@ export function usesWord(sentence: string, front: string, back: string): boolean
   if (!KANJI.test(stem) && stem.length < 2) return false
   return text.includes(stem)
 }
+
+/** Katakana to hiragana, so a reading matches whichever kana the learner typed. */
+export function toHiragana(s: string): string {
+  return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+}
+
+/**
+ * Whether the learner's sentence used the word, also when they wrote it in kana (準備 as じゅんび):
+ * `reading` is the word's reading in kana, from the model, checked only when it is two kana or more.
+ */
+export function usesWordOrReading(sentence: string, front: string, back: string, reading: string | null): boolean {
+  if (usesWord(sentence, front, back)) return true
+  if (!reading || [...reading].length < 2) return false
+  return toHiragana(sentence.normalize('NFC')).includes(toHiragana(reading))
+}
+
+/** The Vietnamese a card gives for its word: the faces with the Japanese and the separators taken out. */
+export function meaningVi(front: string, back: string): string {
+  for (const face of [back, front]) {
+    const text = face
+      .replace(/[぀-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ々ー〜～「」『』（）]+/g, ' ')
+      .replace(/[·・\-–—:;|/()[\]]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (/\p{L}/u.test(text)) return text
+  }
+  return ''
+}

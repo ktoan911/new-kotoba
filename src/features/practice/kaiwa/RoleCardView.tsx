@@ -2,7 +2,6 @@ import { useId } from 'react'
 import { REGISTER_TEXT, type JlptLevel, type RoleCard } from '../../../ai/kaiwaScenarios'
 import type { Note } from '../../../db/types'
 import Button from '../../../ui/Button'
-import { chipWord } from '../feedback'
 import { BusyLine, ErrorLine, SayButton } from './shared'
 
 /** The role card a session runs on: what the learner sees before and during the talk. */
@@ -98,20 +97,14 @@ export default function RoleCardView({
         <div>
           <label className="switch-row">
             <span className="switch-text">
-              <span className="switch-label">Thử dùng từ đang học</span>
-              <span className="switch-hint">Nhân vật sẽ tạo dịp để bạn dùng các từ này, không ép.</span>
+              <span className="switch-label">Phải dùng {words.length} từ đang học</span>
+              <span className="switch-hint">
+                Từ không hiện ra: bạn nhận ý cần nói bằng tiếng Việt và tự nhớ từ tiếng Nhật. Nhân vật dẫn chuyện tới từng từ và chưa chào
+                kết thúc khi bạn chưa dùng hết.
+              </span>
             </span>
             <input type="checkbox" role="switch" className="switch" checked={useWords} onChange={(e) => onUseWords(e.target.checked)} />
           </label>
-          {useWords && (
-            <ul className="target-chips" aria-label="Từ đang học">
-              {words.map((n) => (
-                <li key={n.id} className="chip chip-primary target-chip">
-                  <span lang="ja">{chipWord(n.front)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       )}
       {card.phrases.length > 0 && (

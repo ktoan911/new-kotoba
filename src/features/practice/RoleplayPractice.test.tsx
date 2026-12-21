@@ -15,6 +15,7 @@ let d: KotobaDB
 let sent: { schema: string; user: Record<string, unknown> }[]
 
 const OPENING = {
+  missions: [{ index: 1, ideaVi: 'Nói bạn sẽ giao lại việc cho đồng nghiệp trước khi nghỉ', kana: 'ひきつぎ' }],
   checkVi: '',
   replyJa: 'うん、どうした？',
   replyVi: 'Ừ, có chuyện gì thế?',
@@ -181,7 +182,9 @@ describe('Luyện giao tiếp › Nhập vai: chọn tình huống và thẻ vai
     expect(screen.getByText(/木村課長/)).toBeInTheDocument()
     expect(screen.getByText(/Kính ngữ \(công việc\) · cấp N3/)).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Các bước' })).getAllByRole('listitem')).toHaveLength(3)
-    expect(await within(await screen.findByRole('list', { name: 'Từ đang học' })).findByText('引き継ぎ')).toBeInTheDocument()
+    // The word is to be recalled in the talk: only how many there are shows here, not the word.
+    expect(await screen.findByText('Phải dùng 1 từ đang học')).toBeInTheDocument()
+    expect(screen.queryByText('引き継ぎ')).not.toBeInTheDocument()
     expect(screen.getByText('兄の結婚式がありまして…')).not.toBeVisible()
     expect(sent).toHaveLength(0)
 
@@ -213,9 +216,14 @@ describe('Luyện giao tiếp › Nhập vai: hội thoại', () => {
     expect(sent[0].user).toMatchObject({
       card: { title: 'Xin sếp nghỉ phép về nước', register: 'kinh_ngu', partner: { name: '木村課長' } },
       level: 'N2',
-      words: [{ index: 1, front: '引き継ぎ', back: 'ひきつぎ · bàn giao' }],
+      words: [{ index: 1, front: '引き継ぎ', back: 'ひきつぎ · bàn giao', used: false }],
       history: [],
+      turnsLeft: 12,
     })
+    // The word stays hidden: the learner sees the idea to get across.
+    const missions = screen.getByRole('list', { name: 'Ý cần nói' })
+    expect(within(missions).getByText('Nói bạn sẽ giao lại việc cho đồng nghiệp trước khi nghỉ')).toBeInTheDocument()
+    expect(screen.queryByText('引き継ぎ')).not.toBeInTheDocument()
     expect((sent[0].user.card as { partnerBriefVi: string }).partnerBriefVi).toMatch(/kiểm kê/)
     expect(sent[0].user).not.toHaveProperty('line')
     expect(within(chat()).getByText('木村課長')).toBeInTheDocument()
@@ -239,6 +247,8 @@ describe('Luyện giao tiếp › Nhập vai: hội thoại', () => {
     expect(better).not.toBeVisible()
     expect(better.closest('details')).not.toHaveAttribute('open')
     expect(within(within(chat()).getByRole('list', { name: 'Từ đã dùng' })).getByText('引き継ぎ')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Ý cần nói' })).getByText(/tự nhớ ra/)).toBeInTheDocument()
+    expect(sent[1].user).toMatchObject({ words: [{ used: false, ideaVi: 'Nói bạn sẽ giao lại việc cho đồng nghiệp trước khi nghỉ' }], turnsLeft: 11 })
     expect(within(screen.getByRole('list', { name: 'Các bước' })).getByText(/Xin phép nói chuyện/).closest('li')).toHaveClass('is-done')
     expect(screen.getByText(/còn 11 lượt/)).toBeInTheDocument()
     expect(box()).toHaveValue('')
@@ -248,8 +258,47 @@ describe('Luyện giao tiếp › Nhập vai: hội thoại', () => {
     expect(sent[2].user).toMatchObject({
       history: [{ learner: '来月休みがほしいです。引き継ぎもします。', partner: '休み？いつから？' }],
       line: '18日から22日までです。',
+      words: [{ used: true }],
     })
     expect(sent[2].user).not.toHaveProperty('opening')
+  })
+
+  it('Gợi ý từ opens the meaning, then the first kana, then the word; used then, the summary says it took a hint and round 2 asks it again', async () => {
+    await learntToday('引き継ぎ', 'ひきつぎ · bàn giao')
+    network()
+    await openLeaveCard()
+    await begin()
+    const missions = () => screen.getByRole('list', { name: 'Ý cần nói' })
+    await userEvent.click(within(missions()).getByRole('button', { name: 'Gợi ý từ cho ý 1' }))
+    expect(within(missions()).getByText('Nghĩa: bàn giao')).toBeInTheDocument()
+    await userEvent.click(within(missions()).getByRole('button', { name: 'Gợi ý từ cho ý 1' }))
+    expect(within(missions()).getByText('Bắt đầu bằng 「ひ」, 4 chữ kana')).toBeInTheDocument()
+    expect(within(missions()).queryByText('引き継ぎ')).not.toBeInTheDocument()
+    await userEvent.click(within(missions()).getByRole('button', { name: 'Gợi ý từ cho ý 1' }))
+    expect(within(missions()).getByText('引き継ぎ')).toBeInTheDocument()
+    expect(within(missions()).queryByRole('button', { name: 'Gợi ý từ cho ý 1' })).not.toBeInTheDocument()
+
+    await say('引き継ぎをします。')
+    await within(chat()).findByText('休み？いつから？')
+    expect(within(missions()).getByText(/dùng nhờ gợi ý/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Kết thúc' }))
+    const summary = await screen.findByRole('region', { name: /Tổng kết/ })
+    const results = within(summary).getByRole('list', { name: 'Từ đang học trong buổi này' })
+    expect(within(results).getByText('dùng nhờ gợi ý')).toBeInTheDocument()
+    expect(within(summary).getByText(/tự nhớ ra 0\/1/)).toBeInTheDocument()
+    await userEvent.click(within(summary).getByRole('button', { name: 'Làm lại tình huống này' }))
+    expect(await screen.findByText('Phải dùng 1 từ đang học')).toBeInTheDocument()
+  })
+
+  it('the partner wraps up with a word unused: Nói tiếp để dùng nốt keeps the talk going', async () => {
+    await learntToday('引き継ぎ', 'ひきつぎ · bàn giao')
+    network(() => ({ ...TURN, replyJa: 'わかった。じゃあね。', finished: true }))
+    await openLeaveCard()
+    await begin()
+    await say('来月休みがほしいです。')
+    expect(await screen.findByText(/còn 1 ý chưa nói bằng từ đang học/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Nói tiếp để dùng nốt' }))
+    expect(box()).toBeInTheDocument()
   })
 
   it('a line in Vietnamese asks how to say it: the partner waits, the ways to say it fill the box, no turn is used', async () => {

@@ -1,6 +1,6 @@
 import { clip, type TaskSpec } from './tasks'
 import { AiError, type JsonSchema } from './types'
-import { usesWord } from './wordUse'
+import { meaningVi, usesWordOrReading } from './wordUse'
 import { LEVELS, type Area, type JlptLevel, type Register, type RoleCard } from './kaiwaScenarios'
 
 /**
@@ -13,7 +13,11 @@ import { LEVELS, type Area, type JlptLevel, type Register, type RoleCard } from 
  * - at the end, the learner first gets a hint to fix a line themselves (prompts work better than recasts in
  *   classroom studies, Lyster & Saito 2010) before the better version is shown, then does the task again
  *   (task repetition helps fluency);
- * - stuck? The learner may write Vietnamese: that turn only asks how to say it, and the partner waits.
+ * - stuck? The learner may write Vietnamese: that turn only asks how to say it, and the partner waits;
+ * - the words being learnt are recalled, not copied: the learner never sees them, only, for each, an idea to
+ *   get across in Vietnamese (`missions`, written by the model at the opening); the partner steers the talk so
+ *   that each word becomes the natural thing to say, never says it first, and does not wrap up before the
+ *   learner has used them all (retrieval practice; the words show only once used, or as a last-resort hint).
  */
 
 export type CoachStatus = 'tot' | 'tu_nhien_hon' | 'nen_sua' | 'chua_ro'
@@ -36,6 +40,24 @@ export interface Suggestion {
   vi: string
 }
 
+/** What the learner has to get across with one of the session's words, without seeing the word. */
+export interface Mission {
+  /** the idea, in Vietnamese, in this situation */
+  ideaVi: string
+  /** the word's reading in kana, so a line written in kana counts; null when the model was not sure */
+  kana: string | null
+}
+
+/** A session word as the turn sees it. */
+export interface KaiwaWord {
+  front: string
+  back: string
+  /** the learner has already used it */
+  used?: boolean
+  /** its mission, from the opening */
+  mission?: Mission
+}
+
 export interface KaiwaTurn {
   /** the partner's line; null on a help turn */
   replyJa: string | null
@@ -52,6 +74,10 @@ export interface KaiwaTurn {
   suggestions: Suggestion[]
   /** 1-based indexes of the session words the learner's own line used (worked out on the device) */
   usedWords: number[]
+  /** the opening with words: one mission per word, in order; otherwise empty */
+  missions: Mission[]
+  /** a help turn: 1-based indexes of the session words its ways to say it gave away */
+  revealedWords: number[]
 }
 
 export interface Exchange {
@@ -62,8 +88,10 @@ export interface Exchange {
 export interface KaiwaInput {
   card: RoleCard
   level: JlptLevel
-  words: { front: string; back: string }[]
+  words: KaiwaWord[]
   history: Exchange[]
+  /** learner lines left after this one (the partner must not wrap up early, nor run out with words unused) */
+  turnsLeft?: number
   /** the partner's opening line (sent until there is an exchange) */
   opening?: string
   /** the learner's new line; absent for the opening */
@@ -112,7 +140,7 @@ const SUGGESTION_SCHEMA: JsonSchema = {
 const TURN_SCHEMA: JsonSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['checkVi', 'replyJa', 'replyVi', 'replyKana', 'coachStatus', 'coachBetterJa', 'coachNoteVi', 'stepsDone', 'finished', 'suggestions'],
+  required: ['checkVi', 'replyJa', 'replyVi', 'replyKana', 'coachStatus', 'coachBetterJa', 'coachNoteVi', 'stepsDone', 'finished', 'suggestions', 'missions'],
   properties: {
     checkVi: { type: 'string' },
     replyJa: { type: ['string', 'null'] },
@@ -124,6 +152,15 @@ const TURN_SCHEMA: JsonSchema = {
     stepsDone: { type: 'array', items: { type: 'integer' } },
     finished: { type: 'boolean' },
     suggestions: { type: 'array', items: SUGGESTION_SCHEMA },
+    missions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['index', 'ideaVi', 'kana'],
+        properties: { index: { type: 'integer' }, ideaVi: { type: 'string' }, kana: { type: ['string', 'null'] } },
+      },
+    },
   },
 }
 
@@ -132,7 +169,8 @@ const TURN_SYSTEM = [
   'Tin nhắn người dùng là JSON:',
   '- `card`: thẻ vai. `situationVi` là hoàn cảnh của HỌC VIÊN, `goalVi` việc học viên cần làm xong, `stepsVi` các bước (đánh số từ 1),',
   '  `partner` là bạn (tên `name`, vai `roleVi`), `register`, và `partnerBriefVi`: hoàn cảnh BÍ MẬT của bạn (điều bạn biết, điều bạn muốn, trục trặc).',
-  '- `level`, `words` (từ học viên đang học, có thể rỗng), `history` (các lượt trước: `learner`, `partner`), `opening` (lời mở đầu của bạn nếu chưa có lượt nào),',
+  '- `level`, `history` (các lượt trước: `learner`, `partner`), `opening` (lời mở đầu của bạn nếu chưa có lượt nào), `turnsLeft` (số câu học viên còn được nói sau câu này),',
+  '- `words` (có thể rỗng): từ học viên đang học, mỗi từ có `index`, `front`, `back` (chữ tự do trên thẻ), `used` (học viên đã tự dùng chưa) và `ideaVi` (ý đã giao, từ lượt thứ hai),',
   '- và đúng MỘT trong ba: không có gì (bạn mở đầu), `line` (câu tiếng Nhật học viên vừa nói), `help` (học viên viết tiếng Việt vì không biết nói sao).',
   '- `retry` (có thể có): đây là lần làm lại; `focus` là những điều học viên đang cố dùng; nếu `twist` là true thì đổi trục trặc sang một trục trặc khác hợp lý.',
   '',
@@ -145,8 +183,17 @@ const TURN_SYSTEM = [
   '- Phản ứng theo đúng điều học viên nói. Nói thẳng thừng hay sai mức lịch sự thì phản ứng như người thật (hơi ngại, hơi lạnh).',
   '- Câu học viên có lỗi nhưng hiểu được: đáp tự nhiên, và nếu tự nhiên thì nhắc lại đúng cách nói trong lời của bạn (ví dụ học viên nói 「修理がお願いします」,',
   '  bạn đáp 「修理のご依頼ですね」). TUYỆT ĐỐI không nhận xét lỗi khi đang đóng vai. Không hiểu thì hỏi lại tự nhiên (「すみません、〜というのは…？」).',
-  '- Nếu có `words`: thỉnh thoảng tạo dịp tự nhiên để học viên dùng các từ đó; không ép.',
-  '- Khi mọi bước đã xong và hợp lúc thì chào kết thúc như đời thật, finished = true. Không kết thúc sớm khi việc chưa xong.',
+  '- Khi mọi bước đã xong VÀ mọi từ trong `words` đã `used` thì chào kết thúc như đời thật, finished = true. Không kết thúc sớm khi việc chưa xong',
+  '  hoặc còn từ chưa dùng, trừ khi `turnsLeft` là 0 hoặc 1.',
+  '',
+  'TỪ HỌC VIÊN PHẢI DÙNG (khi có `words`; quan trọng ngang nhiệm vụ):',
+  '- Mục đích: học viên phải TỰ NHỚ RA từng từ và dùng nó một cách tự nhiên, không phải chép. Học viên không được thấy các từ, chỉ thấy `ideaVi`.',
+  '- Lượt mở đầu: soạn `missions`, mỗi từ đúng một mục (`index` như trong `words`). ideaVi: 1 câu tiếng Việt, tối đa 25 chữ, nói học viên cần nói ý gì',
+  '  trong CHÍNH tình huống này mà người Nhật sẽ nói bằng đúng từ đó (ví dụ từ 演技 trong chuyện phim: "Khen diễn xuất của nam chính").',
+  '  Không viết chữ Nhật, không viết cách đọc. kana: cách đọc của từ bằng hiragana, null nếu không chắc. Các lượt sau: missions = [].',
+  '- Mỗi lượt còn từ `used` false: dẫn câu chuyện tới MỘT từ chưa dùng, lồng vào nhiệm vụ cho tự nhiên: hỏi hoặc tạo tình huống mà câu trả lời tự nhiên',
+  '  nhất của học viên cần đúng từ đó (theo `ideaVi`). Học viên né từ đó: hỏi lại cụ thể hơn để từ đó thật cần, tối đa 2 lượt rồi chuyển từ khác.',
+  '- TUYỆT ĐỐI không tự nói từ chưa dùng (cả chữ lẫn cách đọc) và không đưa nó vào `suggestions`. Học viên đã dùng thì có thể nhắc lại tự nhiên.',
   '- Không có `line`/`help` (mở đầu): nói câu đầu tiên phù hợp tình huống (ví dụ nhấc máy 「はい、〇〇でございます」, hoặc học viên đến gặp thì chào/hỏi han).',
   '',
   'CÁC TRƯỜNG:',
@@ -159,13 +206,36 @@ const TURN_SYSTEM = [
   '- stepsDone: các bước học viên đã làm xong TÍNH ĐẾN GIỜ trong cả cuộc hội thoại (xét `history` và câu mới), số thứ tự trong `stepsVi`.',
   '- suggestions khi có `line` hoặc mở đầu: 2 câu học viên có thể nói TIẾP THEO, khác nhau, đúng cấp và `register`, mỗi câu ngắn (tối đa 40 chữ), vi là nghĩa;',
   '  chỉ gợi bước kế tiếp, không giải hết cả nhiệm vụ.',
-  '- Khi có `help`: KHÔNG đáp trong vai. replyJa, replyVi, replyKana = null; coachStatus "none", coachBetterJa và coachNoteVi null; finished false;',
+  '- Khi có `help`: KHÔNG đáp trong vai (được dùng từ trong `words` nếu điều học viên muốn nói cần đến nó). replyJa, replyVi, replyKana = null; coachStatus "none", coachBetterJa và coachNoteVi null; finished false;',
   '  stepsDone giữ như trước; suggestions: 2 cách nói bằng tiếng Nhật đúng điều học viên muốn nói trong `help`, hợp tình huống, cấp và `register`',
   '  (cách tự nhiên nhất trước, cách đơn giản hơn sau); vi: một ghi chú rất ngắn về sắc thái hoặc khi nào dùng.',
   DATA_RULE,
 ].join('\n')
 
-export function validateTurn(data: unknown, input: { steps: number; words: { front: string; back: string }[]; line?: string; help: boolean }): KaiwaTurn {
+const JAPANESE_TEXT = /[぀-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ々]/
+const KANA_ONLY = /^[ぁ-ゖァ-ヺー]+$/
+
+/** The mission the app writes itself when the model's is missing or gives the word away. */
+export function fallbackMission(w: { front: string; back: string }, index: number): Mission {
+  const meaning = meaningVi(w.front, w.back)
+  return { ideaVi: meaning ? `Dùng từ có nghĩa “${meaning}” vào câu của bạn.` : `Dùng từ thứ ${index} bạn đang học vào câu của bạn.`, kana: null }
+}
+
+/** One mission per word, from the model where it is usable: Vietnamese only, and the reading in kana. */
+function readMissions(raw: unknown, words: readonly { front: string; back: string }[]): Mission[] {
+  const byIndex = new Map<number, Record<string, unknown>>()
+  if (Array.isArray(raw)) for (const m of raw) if (isObject(m) && Number.isInteger(m.index)) byIndex.set(m.index as number, m)
+  return words.map((w, i) => {
+    const m = byIndex.get(i + 1)
+    const idea = typeof m?.ideaVi === 'string' ? m.ideaVi.normalize('NFC').trim() : ''
+    const kana = typeof m?.kana === 'string' ? m.kana.trim() : ''
+    const reading = kana && [...kana].length <= 40 && KANA_ONLY.test(kana) ? kana : null
+    if (!idea || [...idea].length > 200 || JAPANESE_TEXT.test(idea)) return { ...fallbackMission(w, i + 1), kana: reading }
+    return { ideaVi: idea, kana: reading }
+  })
+}
+
+export function validateTurn(data: unknown, input: { steps: number; words: KaiwaWord[]; line?: string; help: boolean }): KaiwaTurn {
   if (!isObject(data)) return bad()
   const { replyJa, replyVi, replyKana, coachStatus, coachBetterJa, coachNoteVi, stepsDone, finished, suggestions } = data
   if (typeof coachStatus !== 'string' || !COACH_STATUSES.includes(coachStatus as CoachStatus)) return bad()
@@ -175,9 +245,13 @@ export function validateTurn(data: unknown, input: { steps: number; words: { fro
     .map((s) => (isObject(s) ? { ja: str(s.ja, 200), vi: str(s.vi, 200) } : bad()))
     .filter((s) => s.ja)
     .slice(0, 3)
+  const uses = (text: string, w: KaiwaWord) => usesWordOrReading(text, w.front, w.back, w.mission?.kana ?? null)
+  const unused = input.words.flatMap((w, i) => (w.used ? [] : [i]))
   if (input.help) {
     if (sugg.length === 0) return bad()
-    return { replyJa: null, replyVi: '', replyKana: null, coach: null, stepsDone: steps, finished: false, suggestions: sugg, usedWords: [] }
+    // Asked how to say something that needs a word: the answer gives it away, and the summary says so.
+    const revealedWords = unused.filter((i) => sugg.some((s) => uses(s.ja, input.words[i]))).map((i) => i + 1)
+    return { replyJa: null, replyVi: '', replyKana: null, coach: null, stepsDone: steps, finished: false, suggestions: sugg, usedWords: [], missions: [], revealedWords }
   }
   const reply = typeof replyJa === 'string' ? replyJa.trim() : ''
   if (!reply || [...reply].length > 400) return bad()
@@ -190,8 +264,23 @@ export function validateTurn(data: unknown, input: { steps: number; words: { fro
     opening || coachStatus === 'none' || (coachStatus === 'tot' && !note)
       ? null
       : { status: coachStatus as CoachStatus, betterJa: better, noteVi: note }
-  const usedWords = opening ? [] : input.words.flatMap((w, i) => (usesWord(input.line!, w.front, w.back) ? [i + 1] : []))
-  return { replyJa: reply, replyVi: vi, replyKana: kana, coach, stepsDone: steps, finished: opening ? false : finished, suggestions: sugg, usedWords }
+  const missions = opening && input.words.length > 0 ? readMissions(data.missions, input.words) : []
+  const usedWords = opening ? [] : input.words.flatMap((w, i) => (uses(input.line!, w) ? [i + 1] : []))
+  // "Gợi ý" must not hand over a word the learner still has to recall.
+  const stillToRecall = unused.filter((i) => !usedWords.includes(i + 1)).map((i) => (opening ? { ...input.words[i], mission: missions[i] } : input.words[i]))
+  const hints = sugg.filter((s) => !stillToRecall.some((w) => uses(s.ja, w)))
+  return {
+    replyJa: reply,
+    replyVi: vi,
+    replyKana: kana,
+    coach,
+    stepsDone: steps,
+    finished: opening ? false : finished,
+    suggestions: hints,
+    usedWords,
+    missions,
+    revealedWords: [],
+  }
 }
 
 const cardForModel = (card: RoleCard) => ({
@@ -215,7 +304,13 @@ export function turnTask(input: KaiwaInput): TaskSpec<KaiwaTurn> {
   if (line !== undefined && (!line || [...line].length > LINE_MAX)) throw new AiError('too_long')
   if (input.words.length > KAIWA_WORDS_MAX) throw new AiError('too_long')
   const help = line !== undefined && isVietnamese(line)
-  const words = input.words.map((w, i) => ({ index: i + 1, front: clip(w.front, WORD_FACE_MAX).text, back: clip(w.back, WORD_FACE_MAX).text }))
+  const words = input.words.map((w, i) => ({
+    index: i + 1,
+    front: clip(w.front, WORD_FACE_MAX).text,
+    back: clip(w.back, WORD_FACE_MAX).text,
+    used: w.used ?? false,
+    ...(w.mission ? { ideaVi: w.mission.ideaVi } : {}),
+  }))
   let history = input.history.slice(-HISTORY_MAX)
   const build = () => ({
     system: TURN_SYSTEM,
@@ -223,6 +318,7 @@ export function turnTask(input: KaiwaInput): TaskSpec<KaiwaTurn> {
       card: cardForModel(input.card),
       level: input.level,
       words,
+      ...(input.turnsLeft === undefined ? {} : { turnsLeft: input.turnsLeft }),
       ...(history.length === 0 && input.opening ? { opening: input.opening } : {}),
       history,
       ...(input.retry ? { retry: input.retry } : {}),
@@ -230,7 +326,7 @@ export function turnTask(input: KaiwaInput): TaskSpec<KaiwaTurn> {
     }),
     schemaName: 'kaiwa_turn',
     schema: TURN_SCHEMA,
-    maxOutputTokens: 800,
+    maxOutputTokens: 1100,
   })
   let request = build()
   while (utf8Bytes(JSON.stringify(request)) > TURN_BODY_MAX && history.length > 0) {
