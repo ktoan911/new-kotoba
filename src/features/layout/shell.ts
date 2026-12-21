@@ -17,6 +17,24 @@ export function scrollRoot(): HTMLElement | null {
   return document.documentElement.hasAttribute('data-shell') ? document.getElementById('main') : null
 }
 
+/**
+ * The screen's height in the current orientation when the app fills the screen's width (an installed app
+ * on a phone), else 0. iOS 26 can report the installed app's viewport (innerHeight, 100%, 100dvh) a status
+ * bar shorter than the screen it really covers, from launch on: the column then stopped that much above the
+ * bottom and left an empty strip under the tab bar. screen.width/height are the portrait values whatever
+ * the orientation, so the orientation comes from the window. Split view on an iPad is narrower than the
+ * screen and keeps the window's own height.
+ */
+export function fullScreenHeight(): number {
+  const s = window.screen
+  if (!s?.width || !s?.height) return 0
+  const long = Math.max(s.width, s.height)
+  const short = Math.min(s.width, s.height)
+  const portrait = window.innerHeight >= window.innerWidth
+  const [width, height] = portrait ? [short, long] : [long, short]
+  return Math.abs(window.innerWidth - width) <= 1 ? height : 0
+}
+
 const TEXT_FIELD = 'textarea, select, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"])'
 
 /** Turns the app shell on when installed. Call once, before the first render. */
@@ -40,8 +58,9 @@ export function enableShell(): void {
       width = window.innerWidth
       tallest = 0
     }
-    if (window.innerHeight > tallest) {
-      tallest = window.innerHeight
+    const height = Math.max(window.innerHeight, fullScreenHeight())
+    if (height > tallest) {
+      tallest = height
       root.style.setProperty('--app-height', `${tallest}px`)
     }
   }

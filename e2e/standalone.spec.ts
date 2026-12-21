@@ -79,4 +79,21 @@ test.describe('ứng dụng mở từ icon trên màn hình chính', () => {
     await sheet.getByRole('link', { name: 'Sao lưu' }).click()
     await expect(page).toHaveURL(/#\/settings/)
   })
+
+  test.describe('iOS 26 báo viewport ngắn hơn màn hình một thanh trạng thái', () => {
+    // 393×852 screen; the viewport the app is told about stops 59 px short.
+    test.use({ viewport: { width: 393, height: 793 }, screen: { width: 393, height: 852 } })
+
+    test('cột ứng dụng vẫn cao bằng màn hình: thanh tab nằm sát đáy, không chừa khoảng trống', async ({ page }) => {
+      await loadSampleN5(page)
+      await expect(page.locator('html')).toHaveAttribute('data-shell', '')
+      const appHeight = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-height').trim())
+      expect(await appHeight()).toBe('852px')
+      const box = await page.locator('.nav').boundingBox()
+      expect(box!.y + box!.height).toBe(852)
+      // Landscape: the screen's short side.
+      await page.setViewportSize({ width: 852, height: 360 })
+      await expect.poll(appHeight).toBe('393px')
+    })
+  })
 })
