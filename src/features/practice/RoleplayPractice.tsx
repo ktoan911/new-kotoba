@@ -32,18 +32,15 @@ const mergeSteps = (before: number[], now: number[]) => [...new Set([...before, 
 export default function RoleplayPractice({ online, initialWords = [] }: { online: boolean; initialWords?: Note[] }) {
   const say = useSay()
   const [level, setLevel] = useKaiwaLevel()
-  const [words, setWords] = useState<Note[]>()
+  // Lộ trình's words are taken once (the page has them before this mounts); otherwise they are loaded.
+  const [words, setWords] = useState<Note[] | undefined>(() => (initialWords.length > 0 ? initialWords : undefined))
   const [useWords, setUseWords] = useState(true)
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const ai = useAiRequest()
 
-  // Taken once: the page has its words before this mounts, and a word marked as used must not reset them.
-  const [planned] = useState(() => (initialWords.length > 0 ? initialWords : undefined))
+  const [planned] = useState(initialWords.length > 0)
   useEffect(() => {
-    if (planned) {
-      setWords(planned)
-      return
-    }
+    if (planned) return
     let live = true
     loadPracticeWords(getDb())
       .then((ws) => live && setWords(ws))
