@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getDb } from '../../db/db'
 import { readAiConfig } from '../../ai/config'
-import { ensurePlanned } from '../../db/roadmap'
+import { ensurePlannedForScope } from '../../db/roadmap'
 import { getSettings } from '../../db/settings'
 import { grade, loadQueue, undo as undoGrade, undoDepth, undoTarget } from '../../db/study'
 import type { Card, Note, Settings } from '../../db/types'
@@ -159,7 +159,7 @@ export function useStudySession(): StudySession {
       const s = await getSettings(d)
       const now = Date.now()
       // Lộ trình học: one deck on its own gets today's plan first (the first load of the day makes it).
-      if (s.selectedDeckIds.length === 1) await ensurePlanned(d, s.selectedDeckIds[0], now, s, readAiConfig() !== null).catch(() => {})
+      await ensurePlannedForScope(d, s.selectedDeckIds, now, s, readAiConfig() !== null).catch(() => {})
       const { queue: built, nextLearningDue, notes, newIds, unseenNew } = await loadQueue(d, {
         deckIds: s.selectedDeckIds,
         now,

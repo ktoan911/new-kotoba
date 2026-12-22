@@ -285,18 +285,16 @@ export default function StudyPage() {
           </>
         )}
       </header>
-      {settings && noteCount !== 0 && <StudyFilters settings={settings} />}
-      {settings && noteCount !== 0 && settings.selectedDeckIds.length === 1 && (
-        // Lộ trình học: only with one deck selected; two or more keep the usual limits.
+      {settings && noteCount !== 0 && (
+        // Lộ trình học of the deck studied (one deck); with several decks it offers to study one.
         <RoadmapPanel
-          deckId={settings.selectedDeckIds[0]}
           settings={settings}
           practice={practice}
           cardsLeft={session.loading ? undefined : cardsLeft}
-          expanded={done}
           onPlanned={() => void session.reload().catch(() => {})}
         />
       )}
+      {settings && noteCount !== 0 && <StudyFilters settings={settings} />}
       {body}
     </div>
   )

@@ -92,7 +92,8 @@ export interface PlanInput {
 /** Plans today for one deck. */
 export function decidePlanDay(input: PlanInput): PlanDay {
   const { today, todayStart, words, dueReviews } = input
-  const batch = Math.min(BATCH_MAX, Math.max(BATCH_MIN, Math.round(input.batch)))
+  // 0 is allowed: no new words (the deck's limit is 0).
+  const batch = Math.min(BATCH_MAX, Math.max(0, Math.round(input.batch) || 0))
   const byId = new Map(words.map((w) => [w.id, w]))
   const finished = input.days.filter((d) => d.done).length
   const last = input.days.at(-1)
@@ -133,7 +134,7 @@ export function decidePlanDay(input: PlanInput): PlanDay {
     const reason = words.length === 0 ? 'Tập chưa có thẻ nào.' : practice ? 'Đã học hết thẻ của tập: từ giờ là ôn và luyện dùng từ.' : 'Đã học hết thẻ của tập: từ giờ là ôn thẻ đến hạn.'
     return day('luyen', reason, [], { sentenceIds, kaiwaIds })
   }
-  if (practice && unused.length >= 2 * batch) {
+  if (practice && batch > 0 && unused.length >= 2 * batch) {
     return day('luyen', `Có ${unused.length} từ đã học mà chưa dùng lần nào: hôm nay luyện dùng, chưa thêm từ mới.`, [], { sentenceIds, kaiwaIds })
   }
   if (practice && finished % (LEARN_SESSIONS_PER_CYCLE + 1) === LEARN_SESSIONS_PER_CYCLE) {

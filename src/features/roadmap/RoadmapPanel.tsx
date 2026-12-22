@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { readAiConfig } from '../../ai/config'
 import { getDb } from '../../db/db'
-import { ensurePlanned, markTodayDone, readRoadmap, setRoadmapOptions, type RoadmapRead } from '../../db/roadmap'
-import type { Settings } from '../../db/types'
+import { ensurePlanned, markTodayDone, readRoadmap, roadmapDeckId, type RoadmapRead } from '../../db/roadmap'
+import { saveSettings } from '../../db/settings'
+import type { Deck, Settings } from '../../db/types'
 import { useLiveQuery, useNow } from '../../hooks/useLiveQuery'
 import type { PlanKind, PlanStep } from '../../lib/roadmap'
 import Button, { LinkButton } from '../../ui/Button'
@@ -115,33 +116,44 @@ function StepText({ step: s }: { step: PlanStep }) {
   }
 }
 
+/** The deck Học studies on its own, if any, and the top-level decks to offer when it studies several. */
+export function useRoadmapScope(settings: Settings | undefined): { deckId?: string; roots: Deck[] } | undefined {
+  const decks = useLiveQuery(() => getDb().decks.toArray(), [])
+  if (!decks || !settings) return undefined
+  const ids = new Set(decks.map((x) => x.id))
+  const roots = decks
+    .filter((x) => !x.archived && (x.parentId === undefined || !ids.has(x.parentId)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }))
+  return { deckId: roadmapDeckId(decks, settings.selectedDeckIds), roots }
+}
+
+/** How many decks the "Học theo lộ trình của" row offers before it points to Kho từ. */
+const CHOOSER_MAX = 6
+
 interface PanelProps {
-  deckId: string
   settings: Settings
   /** the AI can be used now (signed in and online) */
   practice: boolean
   /** cards Học still has today for the deck; undefined while it loads */
   cardsLeft: number | undefined
-  /** show the steps unfolded (the done screen) */
-  expanded: boolean
-  /** today was just planned here: Học reloads so its new cards follow the plan */
+  /** the plan or the deck changed here: Học reloads so its new cards follow the plan */
   onPlanned?: () => void
 }
 
 /**
- * Lộ trình học on Học, when exactly one deck is selected: today's plan of that deck, folded into one line
- * while cards are on screen. A deck without a plan offers to start one; with two decks or more there is none.
+ * Lộ trình học on the home screen (Học): today's plan of the deck studied, shown by itself, unfolded until
+ * the learner folds it. Studying several decks there is no plan: the panel offers to study one of them.
  */
-export default function RoadmapPanel({ deckId, settings, practice, cardsLeft, expanded, onPlanned }: PanelProps) {
-  const data = useRoadmap(deckId, settings)
-  // Folded while cards are on screen, unfolded on the done screen, unless the learner chose.
-  const [userOpen, setUserOpen] = useState<boolean>()
-  const open = userOpen ?? expanded
+export default function RoadmapPanel({ settings, practice, cardsLeft, onPlanned }: PanelProps) {
+  const scope = useRoadmapScope(settings)
+  const deckId = scope?.deckId
+  const data = useRoadmap(deckId ?? '', deckId === undefined ? undefined : settings)
+  const [folded, setFolded] = useState(false)
 
   const planned = useEffectEvent(() => onPlanned?.())
-  const needsPlan = !!data?.active && !data.plan
+  const needsPlan = deckId !== undefined && !!data?.active && !data.plan
   useEffect(() => {
-    if (!needsPlan) return
+    if (!needsPlan || deckId === undefined) return
     // The day turned over with Học open (Học plans the day when it loads).
     void ensurePlanned(getDb(), deckId, Date.now(), settings, readAiConfig() !== null).then(() => planned(), () => {})
   }, [needsPlan, deckId, settings])
@@ -150,46 +162,46 @@ export default function RoadmapPanel({ deckId, settings, practice, cardsLeft, ex
   const allDone = steps.length > 0 && steps.every((s) => s.finished)
   const planDay = data?.plan && !data.plan.done ? data.plan.day : undefined
   useEffect(() => {
-    if (allDone && planDay) void markTodayDone(getDb(), deckId, planDay).catch(() => {})
+    if (allDone && planDay && deckId !== undefined) void markTodayDone(getDb(), deckId, planDay).catch(() => {})
   }, [allDone, planDay, deckId])
 
-  if (!data) return null
-  const deck = data.deck
-  if (!data.active) {
-    // Turned off, or "Chỉ học từ gắn sao" for now: nothing here (Lộ trình in Kho từ turns it back on).
-    if (deck.roadmap) return null
-    const start = async () => {
+  if (!scope) return null
+  if (deckId === undefined) {
+    if (scope.roots.length < 2) return null
+    const choose = async (id: string) => {
       try {
-        await setRoadmapOptions(getDb(), deck.id, { off: false })
-        await ensurePlanned(getDb(), deck.id, Date.now(), settings, readAiConfig() !== null)
+        await saveSettings(getDb(), { selectedDeckIds: [id] })
         onPlanned?.()
       } catch {
-        toast.show({ message: 'Không bắt đầu được lộ trình. Hãy thử lại.' })
+        toast.show({ message: 'Không chọn được tập. Hãy thử lại.' })
       }
     }
     return (
       <section className="roadmap-panel roadmap-offer" aria-label="Lộ trình học">
         <p>
-          <strong>Lộ trình học cho tập "{deck.name}"</strong>: mỗi ngày biết rõ hôm nay ôn gì, học từ mới nào, và
-          luyện dùng từ đã học (đặt câu, nhập vai).
+          <strong>Lộ trình học</strong> chạy khi học từng tập một. Học theo lộ trình của tập:
         </p>
         <div className="roadmap-offer-actions">
-          <Button variant="primary" className="btn-sm" onClick={start}>
-            Bắt đầu lộ trình
-          </Button>
-          <LinkButton className="btn-sm" to={`/lo-trinh/${deck.id}`}>
-            Xem cách hoạt động
-          </LinkButton>
+          {scope.roots.slice(0, CHOOSER_MAX).map((x) => (
+            <Button key={x.id} className="btn-sm" onClick={() => choose(x.id)}>
+              {x.name}
+            </Button>
+          ))}
+          {scope.roots.length > CHOOSER_MAX && (
+            <LinkButton className="btn-sm" to="/decks">
+              Tập khác…
+            </LinkButton>
+          )}
         </div>
       </section>
     )
   }
-  if (!data.plan) return null
+  // Turned off, or "Chỉ học từ gắn sao" for now: nothing here (Lộ trình in Kho từ turns it back on).
+  if (!data || !data.active || !data.plan) return null
+  const deck = data.deck
   const finishedCount = steps.filter((s) => s.finished).length
   return (
-    <details className="roadmap-panel" open={open} onToggle={(e) => {
-        if (e.currentTarget.open !== open) setUserOpen(e.currentTarget.open)
-      }}>
+    <details className="roadmap-panel" open={!folded} onToggle={(e) => setFolded(!e.currentTarget.open)}>
       <summary className="roadmap-summary">
         <span className="roadmap-summary-title">
           Lộ trình · Buổi {data.dayNumber} · {KIND_TEXT[data.plan.kind]}
@@ -198,7 +210,9 @@ export default function RoadmapPanel({ deckId, settings, practice, cardsLeft, ex
         <Icon name="down" size={16} />
       </summary>
       <div className="roadmap-body">
-        <p className="roadmap-reason">{data.plan.reason}</p>
+        <p className="roadmap-reason">
+          {deck.name} · {data.plan.reason}
+        </p>
         <RoadmapSteps data={data} steps={steps} practice={practice} />
         {allDone && <p className="roadmap-done">Đã xong lộ trình hôm nay. Mai vào học tiếp nhé.</p>}
         <Link className="roadmap-more" to={`/lo-trinh/${deck.id}`}>

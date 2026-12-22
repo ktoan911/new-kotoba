@@ -816,16 +816,15 @@ describe('StudyPage — Lộ trình học', () => {
     }
   }
 
-  it('một tập chưa có lộ trình: mời bắt đầu, bắt đầu thì Học theo kế hoạch hôm nay', async () => {
+  it('học một tập: lộ trình hôm nay tự hiện ở trang chủ, và Học theo kế hoạch', async () => {
     await addDeck()
     await seedWords(6)
-    await saveSettings(d, { selectedDeckIds: ['a'], newPerDay: 2 })
-    await d.decks.update('a', { newPerDay: 4 })
-    const user = userEvent.setup()
+    await saveSettings(d, { newPerDay: 2 })
+    await d.decks.update('a', { roadmap: { batch: 4, days: [] } })
     renderPage()
-    await waitFor(() => expect(count('Mới')).toBe('2'))
-    await user.click(await screen.findByRole('button', { name: 'Bắt đầu lộ trình' }))
+    // "Tất cả các tập" with a single deck is that deck.
     expect(await screen.findByText(/Lộ trình · Buổi 1 · Ngày học từ mới/)).toBeInTheDocument()
+    expect(screen.getByText(/Học 4 từ mới/)).toBeInTheDocument()
     // The plan's 4 new words, past the global limit of 2.
     await waitFor(() => expect(count('Mới')).toBe('4'))
     const plan = (await d.decks.get('a'))!.roadmap!.days
@@ -833,16 +832,21 @@ describe('StudyPage — Lộ trình học', () => {
     expect(plan[0].newIds).toHaveLength(4)
   })
 
-  it('chọn từ hai tập trở lên thì không có lộ trình', async () => {
+  it('chọn từ hai tập trở lên thì không có lộ trình, chỉ mời chọn một tập', async () => {
     await addDeck()
     await addDeck('b', 'Bài 2')
     await seedWords(3)
     await seedWords(3, 'b')
-    await d.decks.update('a', { roadmap: { days: [] } })
     await saveSettings(d, { selectedDeckIds: ['a', 'b'] })
+    const user = userEvent.setup()
     renderPage()
     await waitFor(() => expect(count('Mới')).toBe('6'))
-    expect(screen.queryByText(/Lộ trình/)).not.toBeInTheDocument()
-    expect((await d.decks.get('a'))!.roadmap!.days).toHaveLength(0)
+    expect(screen.queryByText(/Lộ trình · Buổi/)).not.toBeInTheDocument()
+    expect((await d.decks.get('a'))!.roadmap).toBeUndefined()
+
+    await user.click(await screen.findByRole('button', { name: 'Bài 2' }))
+    expect(await screen.findByText(/Lộ trình · Buổi 1/)).toBeInTheDocument()
+    expect((await getSettings(d)).selectedDeckIds).toEqual(['b'])
+    await waitFor(() => expect(count('Mới')).toBe('3'))
   })
 })

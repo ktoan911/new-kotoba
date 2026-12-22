@@ -382,10 +382,13 @@ describe('buildQueue — Lộ trình học', () => {
     expect(r.counts).toMatchObject({ new: 12, review: 2 })
   })
 
-  it('a practice day (nothing planned) has no new words', () => {
+  it('a practice day (nothing planned) has no new words, but "Học thêm" can add some', () => {
     const fresh = newNotes('n', 10)
     const r = buildQueue({ ...input(fresh), planNew: new Set() })
     expect(r.counts.new).toBe(0)
-    expect(r.unseenNew).toBe(0)
+    expect(r.unseenNew).toBe(10)
+    const more = buildQueue({ ...input({ ...fresh, extraNew: 4 }), planNew: new Set() })
+    expect(noteIdsOf(more.queue)).toEqual(['n000', 'n001', 'n002', 'n003'])
+    expect(more.unseenNew).toBe(6)
   })
 })

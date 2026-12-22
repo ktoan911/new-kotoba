@@ -170,16 +170,16 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 
 ## Lộ trình học
 
-Mỗi tập có thể có lộ trình riêng: mở **Kho từ → ⋯ → Lộ trình học** (hoặc bấm "Bắt đầu lộ trình" ở Học khi chỉ chọn một tập). Từ đó, mỗi ngày Học cho biết hôm nay làm gì:
+Mỗi tập có lộ trình riêng, bật sẵn. Khi Học đang học một tập, lộ trình hôm nay **tự hiện ở trang chủ** (ngay dưới phần đầu trang Học; bấm vào dòng tiêu đề để thu gọn). Xem cả lộ trình, chỉnh số từ mỗi buổi hoặc tắt nó ở **Kho từ → ⋯ → Lộ trình học**. Mỗi ngày gồm:
 
 - **Ôn thẻ đến hạn** (luôn là bước đầu).
-- **Ngày học từ mới**: học đúng các từ mới của buổi (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định theo "Từ mới mỗi ngày" của tập), rồi đặt câu với từ học hôm trước.
+- **Ngày học từ mới**: học đúng các từ mới của buổi (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định bằng số từ mới mỗi ngày Học vẫn cho), rồi đặt câu với từ học hôm trước. Học xong vẫn bấm "Học thêm" được.
 - **Ngày luyện dùng từ**: không thêm từ, mà **Đặt câu** với từ đã học chưa dùng và **Nhập vai** để tự nhớ ra từ khi nói (từ đã đặt câu và học từ hai ngày trước). Cứ hai buổi học là một buổi luyện; có quá nhiều từ đã học mà chưa dùng thì cũng chèn buổi luyện.
 - **Ngày ôn bù**: nghỉ từ hai ngày trở lên mà dồn nhiều thẻ đến hạn thì chỉ ôn, chưa thêm từ.
 
 Lộ trình đi theo tiến độ, không theo lịch: ngày không học thì không có buổi nào bị tính; buổi chưa học hết thì hôm sau học nốt đúng các từ còn lại; buổi làm xong muộn vẫn được tính. Đặt câu và Nhập vai cần AI (đã đăng nhập); khi không có AI, lộ trình chỉ còn ôn và học thẻ.
 
-Lộ trình chỉ chạy khi Học chọn **đúng một tập** (tập con tính chung); chọn từ hai tập trở lên thì dùng giới hạn từ mới như thường. Muốn học nhiều tập theo một lộ trình: **Kho từ → Gom nhiều tập**, chọn các tập và đặt tên tập mới, rồi chọn giữ chúng làm tập con của tập mới, hoặc gộp hẳn vào tập mới. "Chỉ học từ gắn sao" tạm dừng lộ trình trong thời gian đó.
+Lộ trình chỉ chạy khi Học học **một tập** (chọn đúng một tập, hoặc "Tất cả các tập" khi chỉ có một tập gốc; tập con tính chung). Chọn từ hai tập trở lên thì dùng giới hạn từ mới như thường, và trang chủ hiện nút chọn một tập để học theo lộ trình. Muốn học nhiều tập theo một lộ trình: **Kho từ → Gom nhiều tập**, chọn các tập và đặt tên tập mới, rồi chọn giữ chúng làm tập con của tập mới, hoặc gộp hẳn vào tập mới. "Chỉ học từ gắn sao" tạm dừng lộ trình trong thời gian đó.
 
 Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng học có chủ đích với dùng từ (bốn nhánh của Paul Nation), nhớ lại cách quãng thay vì học dồn, và tự viết, tự nói ra từ (Webb 2005, giả thuyết involvement load) giúp nhớ hơn nhìn lại thẻ.
 

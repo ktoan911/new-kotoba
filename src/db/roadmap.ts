@@ -27,18 +27,34 @@ export interface RoadmapView {
   dayNumber: number
 }
 
-/** New words per learning day: the plan's own setting, else the deck's "Từ mới mỗi ngày", else the global one. */
+/**
+ * New words per learning day: the plan's own setting, else what Học would give without a plan (the deck's
+ * "Từ mới mỗi ngày", never above the global one). 0 is allowed there: no new words.
+ */
 export function roadmapBatch(deck: Deck, settings: Settings): number {
-  const n = deck.roadmap?.batch ?? deck.newPerDay ?? settings.newPerDay
-  return Math.min(BATCH_MAX, Math.max(BATCH_MIN, Math.round(n) || BATCH_MIN))
+  if (deck.roadmap?.batch !== undefined) return Math.min(BATCH_MAX, Math.max(BATCH_MIN, Math.round(deck.roadmap.batch) || BATCH_MIN))
+  const n = Math.min(deck.newPerDay ?? settings.newPerDay, settings.newPerDay)
+  return Math.min(BATCH_MAX, Math.max(0, Math.round(n) || 0))
 }
 
 /**
- * The deck follows a plan: the learner started one ("Bắt đầu lộ trình") and has not turned it off. "Chỉ học từ
- * gắn sao" wins while it lasts: that is a choice for these days.
+ * The deck follows a plan: every deck does, unless the learner turned it off. "Chỉ học từ gắn sao" wins while
+ * it lasts: that is a choice for these days.
  */
-export function roadmapActive(deck: Deck | undefined, now: number): deck is Deck & { roadmap: Roadmap } {
-  return !!deck?.roadmap && !deck.roadmap.off && !(deck.starredOnlyUntil !== undefined && deck.starredOnlyUntil > now)
+export function roadmapActive(deck: Deck | undefined, now: number): deck is Deck {
+  return !!deck && !deck.roadmap?.off && !(deck.starredOnlyUntil !== undefined && deck.starredOnlyUntil > now)
+}
+
+/**
+ * The one deck Học studies, if it studies one: the only deck selected, or, with "Tất cả các tập", the only
+ * top-level deck. Two decks or more: none (no Lộ trình, the usual limits).
+ */
+export function roadmapDeckId(decks: readonly Deck[], selected: readonly string[]): string | undefined {
+  if (selected.length === 1) return decks.some((x) => x.id === selected[0]) ? selected[0] : undefined
+  if (selected.length > 1) return undefined
+  const ids = new Set(decks.map((x) => x.id))
+  const roots = decks.filter((x) => !x.archived && (x.parentId === undefined || !ids.has(x.parentId)))
+  return roots.length === 1 ? roots[0].id : undefined
 }
 
 /** Start of the study day `key` ("YYYY-MM-DD"). */
@@ -135,7 +151,7 @@ export async function ensureTodayPlan(d: KotobaDB, deckId: string, now: number, 
       days[days.length - 1] = plan
       changed = true
     }
-    const roadmap: Roadmap = { ...deck.roadmap, days: days.slice(-PLAN_HISTORY) }
+    const roadmap: Roadmap = { ...(deck.roadmap ?? {}), days: days.slice(-PLAN_HISTORY) }
     if (changed) await d.decks.update(deckId, { roadmap })
     return {
       deck: { ...deck, roadmap },
@@ -155,14 +171,14 @@ export async function ensureTodayPlan(d: KotobaDB, deckId: string, now: number, 
  * Pure, so the queue can call it inside its read transaction (and the live count of the badge).
  */
 export function todaysPlanNew(decks: readonly Deck[], deckIds: readonly string[], now: number, dayStartsAt: number): ReadonlySet<string> | undefined {
-  if (deckIds.length !== 1) return undefined
-  const deck = decks.find((x) => x.id === deckIds[0])
+  const id = roadmapDeckId(decks, deckIds)
+  const deck = id === undefined ? undefined : decks.find((x) => x.id === id)
   if (!roadmapActive(deck, now)) return undefined
-  const last = deck.roadmap.days.at(-1)
+  const last = deck.roadmap?.days.at(-1)
   return last?.day === dayKey(now, dayStartsAt) ? new Set(last.newIds) : undefined
 }
 
-/** Starts a deck's plan ("Bắt đầu lộ trình"), turns it off or on again, or sets its new words per learning day. */
+/** Turns a deck's plan off or on again, or sets its new words per learning day. */
 export async function setRoadmapOptions(d: KotobaDB, deckId: string, patch: { off?: boolean; batch?: number }): Promise<void> {
   await d.transaction('rw', d.decks, async () => {
     const deck = await d.decks.get(deckId)
@@ -201,8 +217,14 @@ export async function recordUse(d: KotobaDB, noteIds: readonly string[], kind: '
 export async function ensurePlanned(d: KotobaDB, deckId: string, now: number, settings: Settings, practice = true): Promise<void> {
   const deck = await d.decks.get(deckId)
   if (!roadmapActive(deck, now)) return
-  if (deck.roadmap.days.at(-1)?.day === dayKey(now, settings.dayStartsAt)) return
+  if (deck.roadmap?.days.at(-1)?.day === dayKey(now, settings.dayStartsAt)) return
   await ensureTodayPlan(d, deckId, now, settings, practice)
+}
+
+/** `ensurePlanned` for the deck Học studies (see `roadmapDeckId`), if it studies one. */
+export async function ensurePlannedForScope(d: KotobaDB, selected: readonly string[], now: number, settings: Settings, practice = true): Promise<void> {
+  const id = roadmapDeckId(await d.decks.toArray(), selected)
+  if (id !== undefined) await ensurePlanned(d, id, now, settings, practice)
 }
 
 /** What the Lộ trình screens show for a deck: today's plan once it is planned, and where every word stands. */

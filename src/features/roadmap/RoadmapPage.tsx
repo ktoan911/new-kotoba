@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useAiReady } from '../../ai/config'
+import { readAiConfig, useAiReady } from '../../ai/config'
 import { getDb } from '../../db/db'
 import { ensurePlanned, setRoadmapOptions } from '../../db/roadmap'
 import { saveSettings } from '../../db/settings'
@@ -10,7 +10,7 @@ import { BATCH_MAX, BATCH_MIN, rung, RUNG_TEXT, sessionsLeft, type Rung } from '
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
-import { KIND_TEXT, RoadmapSteps, useRoadmap } from './RoadmapPanel'
+import { KIND_TEXT, RoadmapSteps, useRoadmap, useRoadmapScope } from './RoadmapPanel'
 import './roadmap.css'
 
 const RUNGS: Rung[] = ['chua_hoc', 'da_hoc', 'da_dat_cau', 'da_noi', 'nho_lau']
@@ -33,13 +33,19 @@ export default function RoadmapPage() {
   const settings = useSettings()
   const now = useNow()
   const data = useRoadmap(deckId, settings)
+  const scope = useRoadmapScope(settings)
+  // Studied and following a plan, but today is not planned yet: plan it here (as Học would).
+  const needsPlan = !!data?.active && !data.plan && scope?.deckId === deckId
+  useEffect(() => {
+    if (needsPlan && settings) void ensurePlanned(getDb(), deckId, Date.now(), settings, readAiConfig() !== null).catch(() => {})
+  }, [needsPlan, deckId, settings])
   const aiReady = useAiReady()
   const online = useOnline()
   const practice = aiReady && online
   const [batchText, setBatchText] = useState<string>()
   const [error, setError] = useState<string>()
 
-  if (data === undefined || !settings) {
+  if (data === undefined || !settings || !scope) {
     return (
       <p className="loading" role="status">
         Đang tải…
@@ -56,7 +62,7 @@ export default function RoadmapPage() {
   }
 
   const { deck } = data
-  const started = !!deck.roadmap && !deck.roadmap.off
+  const started = !deck.roadmap?.off
   const starredOnly = deck.starredOnlyUntil !== undefined && deck.starredOnlyUntil > now
   const counts = new Map<Rung, number>(RUNGS.map((r) => [r, 0]))
   for (const w of data.words) counts.set(rung(w), counts.get(rung(w))! + 1)
@@ -64,7 +70,7 @@ export default function RoadmapPage() {
   const total = data.words.length
   const left = sessionsLeft(newLeft, data.batch)
   const history = (deck.roadmap?.days ?? []).slice(-14)
-  const studied = settings.selectedDeckIds.length === 1 && settings.selectedDeckIds[0] === deck.id
+  const studied = scope.deckId === deck.id
 
   const start = async (off: boolean) => {
     try {
@@ -107,9 +113,9 @@ export default function RoadmapPage() {
   if (!started) {
     today = (
       <>
-        <p>Tập này chưa có lộ trình. Khi bật, mỗi ngày bạn biết rõ cần làm gì với tập này.</p>
+        <p>Lộ trình của tập này đang tắt. Khi bật, mỗi ngày bạn biết rõ cần làm gì với tập này.</p>
         <Button variant="primary" onClick={() => start(false)}>
-          {deck.roadmap?.off ? 'Bật lại lộ trình' : 'Bắt đầu lộ trình'}
+          Bật lại lộ trình
         </Button>
       </>
     )
@@ -141,7 +147,7 @@ export default function RoadmapPage() {
       </>
     )
   } else {
-    today = <p>Mở Học để lên kế hoạch hôm nay.</p>
+    today = <p>Đang lên kế hoạch hôm nay…</p>
   }
 
   return (

@@ -28,7 +28,8 @@ export interface QueueInput {
   starred?: ReadonlySet<string>
   /**
    * Lộ trình học (one deck studied on its own, its plan on): the note ids today's plan gives as new words.
-   * Only these come up as new, all of them, past the new-word limits; none on a practice day.
+   * These come up as new, all of them, past the new-word limits (none on a practice day); other new words
+   * only through "Học thêm" (`extraNew`).
    */
   planNew?: ReadonlySet<string>
 }
@@ -91,9 +92,8 @@ export function buildQueue(input: QueueInput): QueueResult {
     const starredMode = starredOnly.has(note.deckId)
     if (starredMode && !input.starred?.has(note.id)) continue
     if (c.fsrs.state === 0) {
-      if (input.planNew) {
-        if (input.planNew.has(note.id)) plannedNew.push({ card: c, note })
-      } else (starredMode ? starredNew : newCandidates).push({ card: c, note })
+      if (input.planNew?.has(note.id)) plannedNew.push({ card: c, note })
+      else (starredMode ? starredNew : newCandidates).push({ card: c, note })
     }
     else if (isLearning(c)) learning.push(c)
     else if (starredMode) {
@@ -114,9 +114,22 @@ export function buildQueue(input: QueueInput): QueueResult {
 
   const limits = newLimits(input)
   const newCards: Card[] = [...plannedNew, ...starredNew].map((x) => x.card)
-  for (const { card, note } of newCandidates) {
-    if (limits.exhausted) break
-    if (limits.admit(note.deckId)) newCards.push(card)
+  if (input.planNew) {
+    // The plan decides the day's new words; "Học thêm" adds more on top (less those already met today).
+    const byId = cardIndex(cards)
+    const extraMet = new Set(
+      input.logsToday
+        .filter((l) => l.newNote)
+        .map((l) => byId.get(l.cardId))
+        .filter((c): c is Card => c !== undefined && !input.planNew!.has(c.noteId))
+        .map((c) => c.id),
+    ).size
+    for (const { card } of newCandidates.slice(0, Math.max(0, input.extraNew - extraMet))) newCards.push(card)
+  } else {
+    for (const { card, note } of newCandidates) {
+      if (limits.exhausted) break
+      if (limits.admit(note.deckId)) newCards.push(card)
+    }
   }
 
   let learningInQueue = learning.findIndex((c) => c.fsrs.due > now)
