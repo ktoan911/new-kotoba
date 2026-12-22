@@ -367,3 +367,28 @@ describe('buildQueue — perf', () => {
     expect(elapsed).toBeLessThan(100)
   })
 })
+
+describe('buildQueue — Lộ trình học', () => {
+  it("gives exactly today's planned new words, past the limits, and keeps the reviews", () => {
+    const fresh = newNotes('n', 30)
+    const due = reviewNotes('r', 2)
+    const planNew = new Set(['n020', 'n003', 'n011', 'n025', 'n007', 'n015', 'n001', 'n029', 'n018', 'n022', 'n013', 'n009'])
+    const r = buildQueue({
+      ...input({ notes: [...fresh.notes, ...due.notes], cards: [...fresh.cards, ...due.cards], settings: { newPerDay: 5 } }),
+      planNew,
+    })
+    const news = r.queue.filter((c) => c.fsrs.state === 0)
+    expect(new Set(noteIdsOf(news))).toEqual(planNew)
+    expect(r.counts).toMatchObject({ new: 12, review: 2 })
+  })
+
+  it('a practice day (nothing planned) has no new words, but "Học thêm" can add some', () => {
+    const fresh = newNotes('n', 10)
+    const r = buildQueue({ ...input(fresh), planNew: new Set() })
+    expect(r.counts.new).toBe(0)
+    expect(r.unseenNew).toBe(10)
+    const more = buildQueue({ ...input({ ...fresh, extraNew: 4 }), planNew: new Set() })
+    expect(noteIdsOf(more.queue)).toEqual(['n000', 'n001', 'n002', 'n003'])
+    expect(more.unseenNew).toBe(6)
+  })
+})

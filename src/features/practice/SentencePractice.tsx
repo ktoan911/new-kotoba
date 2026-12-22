@@ -3,6 +3,8 @@ import { runTask } from '../../ai/client'
 import { situationsTask, type WordSituation } from '../../ai/kaiwa'
 import { correctionTask, SENTENCE_MAX, type Correction, type CorrectionSituation } from '../../ai/tasks'
 import { errorMessage } from '../../ai/types'
+import { getDb } from '../../db/db'
+import { recordUse } from '../../db/roadmap'
 import type { Note } from '../../db/types'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useSettings } from '../../hooks/useLiveQuery'
@@ -135,6 +137,9 @@ export default function SentencePractice({ initialTargets, online }: { initialTa
       const correction = await runTask(built.task, { signal: c.signal })
       if (c.signal.aborted) return
       setFeedback({ sentence, targets: sentTargets, correction, clipped: built.clipped })
+      // The target words the sentence used count as written (Lộ trình, Kho từ).
+      const used = correction.targets.filter((t) => t.used).map((t) => sentTargets[t.index - 1]?.id).filter((id): id is string => !!id)
+      void recordUse(getDb(), used, 'sentence').catch(() => {})
     } catch (e) {
       if (c.signal.aborted) return
       setError(errorMessage(e))

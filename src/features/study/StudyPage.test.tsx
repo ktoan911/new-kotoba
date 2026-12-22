@@ -807,3 +807,48 @@ describe('StudyPage — quay lại thẻ trước', () => {
     expect(await logs()).toHaveLength(2)
   })
 })
+
+describe('StudyPage — Lộ trình học', () => {
+  async function seedWords(n: number, deckId = 'a') {
+    for (let i = 0; i < n; i++) {
+      const note = await addNote(d, deckId, word(`語${i}`, `ご${i}`, `từ ${i}`))
+      await d.notes.update(note.id, { createdAt: i })
+    }
+  }
+
+  it('học một tập: lộ trình hôm nay tự hiện ở trang chủ, và Học theo kế hoạch', async () => {
+    await addDeck()
+    await seedWords(6)
+    await saveSettings(d, { newPerDay: 2 })
+    await d.decks.update('a', { roadmap: { batch: 4, days: [] } })
+    renderPage()
+    // "Tất cả các tập" with a single deck is that deck.
+    expect(await screen.findByText('Lộ trình hôm nay: học từ mới')).toBeInTheDocument()
+    expect(screen.getByText(/Buổi 1 · Ngày học từ mới · Bài 1/)).toBeInTheDocument()
+    expect(screen.getByText(/Học 4 từ mới/)).toBeInTheDocument()
+    // The plan's 4 new words, past the global limit of 2.
+    await waitFor(() => expect(count('Mới')).toBe('4'))
+    const plan = (await d.decks.get('a'))!.roadmap!.days
+    expect(plan).toHaveLength(1)
+    expect(plan[0].newIds).toHaveLength(4)
+  })
+
+  it('chọn từ hai tập trở lên thì không có lộ trình, chỉ mời chọn một tập', async () => {
+    await addDeck()
+    await addDeck('b', 'Bài 2')
+    await seedWords(3)
+    await seedWords(3, 'b')
+    await saveSettings(d, { selectedDeckIds: ['a', 'b'] })
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() => expect(count('Mới')).toBe('6'))
+    expect(screen.queryByText(/Lộ trình hôm nay/)).not.toBeInTheDocument()
+    expect((await d.decks.get('a'))!.roadmap).toBeUndefined()
+
+    await user.click(screen.getByText('Lộ trình: chọn một tập để học'))
+    await user.click(await screen.findByRole('button', { name: 'Bài 2' }))
+    expect(await screen.findByText(/Lộ trình hôm nay/)).toBeInTheDocument()
+    expect((await getSettings(d)).selectedDeckIds).toEqual(['b'])
+    await waitFor(() => expect(count('Mới')).toBe('3'))
+  })
+})

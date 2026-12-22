@@ -1,3 +1,4 @@
+import type { Roadmap } from '../lib/roadmap'
 /** 0 New, 1 Learning, 2 Review, 3 Relearning */
 export type FsrsState = 0 | 1 | 2 | 3
 
@@ -37,8 +38,17 @@ export interface Note {
   image?: string
   /** When the user starred the note (☆ on the card); absent when not starred. Stars belong to the note, so each deck has its own. */
   starredAt?: number
+  /** Times the learner used the word themselves: in a sentence (Đặt câu), in a conversation (Nhập vai). */
+  usage?: NoteUsage
   createdAt: number
   updatedAt: number
+}
+
+export interface NoteUsage {
+  sentence: number
+  kaiwa: number
+  sentenceAt?: number
+  kaiwaAt?: number
 }
 
 export interface Card {
@@ -73,6 +83,8 @@ export interface Deck {
   newPerDay?: number
   /** "Chỉ học từ gắn sao": until this time (a study-day start), Học and Lật thẻ show only the starred notes of this deck and its subdecks. */
   starredOnlyUntil?: number
+  /** Lộ trình học: the plan for the days this deck is studied on its own (see lib/roadmap). */
+  roadmap?: Roadmap
   archived: boolean
   createdAt: number
 }

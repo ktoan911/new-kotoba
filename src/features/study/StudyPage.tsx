@@ -25,6 +25,7 @@ import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
 import StudyFilters from './StudyFilters'
 import StudyNotifications from './StudyNotifications'
+import RoadmapPanel from '../roadmap/RoadmapPanel'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
@@ -284,6 +285,16 @@ export default function StudyPage() {
           </>
         )}
       </header>
+      {settings && noteCount !== 0 && (
+        // Lộ trình học of the deck studied (one deck); with several decks it offers to study one.
+        <RoadmapPanel
+          settings={settings}
+          practice={practice}
+          cardsLeft={session.loading ? undefined : cardsLeft}
+          expanded={done}
+          onPlanned={() => void session.reload().catch(() => {})}
+        />
+      )}
       {settings && noteCount !== 0 && <StudyFilters settings={settings} />}
       {body}
     </div>

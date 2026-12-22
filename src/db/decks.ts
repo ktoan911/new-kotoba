@@ -119,6 +119,30 @@ export async function mergeDecks(d: KotobaDB, sourceId: string, targetId: string
 }
 
 /**
+ * "Gom nhiều tập thành một": a new deck named `name` takes the chosen decks. `parent` keeps them as they are,
+ * as its subdecks (studying the new deck studies them all, and it can have its own Lộ trình); `merge` moves
+ * all their words and subdecks into it and deletes them (as "Gộp vào…" one by one). A chosen deck inside
+ * another chosen one goes along with it. Returns the new deck's id.
+ */
+export async function gatherDecks(d: KotobaDB, ids: readonly string[], name: string, mode: 'parent' | 'merge'): Promise<string> {
+  const title = name.trim()
+  if (!title) throw new Error('Hãy đặt tên cho tập mới.')
+  return d.transaction('rw', [d.decks, d.notes, d.meta], async () => {
+    const decks = await d.decks.toArray()
+    const known = new Set(decks.map((x) => x.id))
+    const chosen = [...new Set(ids)].filter((id) => known.has(id))
+    const tops = chosen.filter((id) => !ancestorIds(decks, id).some((a) => chosen.includes(a)))
+    if (tops.length < 2) throw new Error('Hãy chọn ít nhất hai tập.')
+    const target = await createDeck(d, { name: title })
+    for (const id of tops) {
+      if (mode === 'parent') await d.decks.update(id, { parentId: target.id })
+      else await mergeDecks(d, id, target.id)
+    }
+    return target.id
+  })
+}
+
+/**
  * Deletes a deck and its whole subtree (archived decks included). `delete` removes their notes with cards
  * and review logs; `move` sends every note to `targetId` with cards and logs untouched.
  */

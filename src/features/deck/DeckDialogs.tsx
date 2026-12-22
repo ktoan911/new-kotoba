@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { getDb } from '../../db/db'
-import { createDeck, deleteDeck, mergeDecks, updateDeck, type DeckWithCounts } from '../../db/decks'
+import { createDeck, deleteDeck, gatherDecks, mergeDecks, updateDeck, type DeckWithCounts } from '../../db/decks'
 import { clearStars, setStarredOnly } from '../../db/starred'
 import { useNow, useSettings } from '../../hooks/useLiveQuery'
 import { subtreeIds } from '../../lib/decks'
@@ -491,6 +491,100 @@ export function StarredDialog({ deck, onClose }: { deck: DeckWithCounts; onClose
         )}
         <FormError message={error} />
       </div>
+    </Dialog>
+  )
+}
+
+/**
+ * "Gom nhiều tập": several decks into one new deck, either as its subdecks (studying the new deck studies
+ * them all, so it can follow one Lộ trình) or merged into it for good.
+ */
+export function GatherDecksDialog({ decks, onClose, onGathered }: { decks: DeckWithCounts[]; onClose: () => void; onGathered?: (id: string) => void }) {
+  const formId = useId()
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [name, setName] = useState('')
+  const [mode, setMode] = useState<'parent' | 'merge'>('parent')
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const list = sortByPath(decks.filter((x) => !x.archived))
+
+  const toggle = (id: string) =>
+    setChosen((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (chosen.size < 2) {
+      setError('Hãy chọn ít nhất hai tập.')
+      return
+    }
+    if (!name.trim()) {
+      setError('Hãy đặt tên cho tập mới.')
+      return
+    }
+    setBusy(true)
+    try {
+      const id = await gatherDecks(getDb(), [...chosen], name, mode)
+      closeThenToast(onClose, mode === 'parent' ? `Đã gom ${chosen.size} tập vào tập "${name.trim()}"` : `Đã gộp ${chosen.size} tập thành tập "${name.trim()}"`)
+      onGathered?.(id)
+    } catch (err) {
+      setError(errorText(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      title="Gom nhiều tập thành một"
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>Hủy</Button>
+          <Button variant="primary" type="submit" form={formId} disabled={busy}>
+            Gom
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} className="form gather-dialog" onSubmit={submit} noValidate>
+        <fieldset className="field">
+          <legend className="field-label">Chọn các tập ({chosen.size} đã chọn)</legend>
+          <ul className="gather-list">
+            {list.map((x) => (
+              <li key={x.id}>
+                <label>
+                  <input type="checkbox" checked={chosen.has(x.id)} onChange={() => toggle(x.id)} />
+                  <span>
+                    {x.path} <span className="field-hint">· {numberFormat.format(x.noteCount)} từ</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+        <label className="field">
+          <span className="field-label">Tên tập mới</span>
+          <input className="input" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <fieldset className="field">
+          <legend className="field-label">Cách gom</legend>
+          <label className="radio-row">
+            <input type="radio" name={`${formId}-mode`} checked={mode === 'parent'} onChange={() => setMode('parent')} />
+            <span>Giữ các tập, đặt làm tập con của tập mới (học tập mới là học tất cả)</span>
+          </label>
+          <label className="radio-row">
+            <input type="radio" name={`${formId}-mode`} checked={mode === 'merge'} onChange={() => setMode('merge')} />
+            <span>Gộp hẳn: chuyển hết từ sang tập mới rồi xóa các tập cũ</span>
+          </label>
+        </fieldset>
+        <p className="field-hint">Tiến độ học của từng từ được giữ nguyên. Tập mới có thể bật một Lộ trình học chung.</p>
+        <FormError message={error} />
+      </form>
     </Dialog>
   )
 }

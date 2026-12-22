@@ -168,6 +168,21 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 - Cũng trong hộp đó: **Lật thẻ gắn sao** (lật tự do các từ gắn sao, không đổi lịch), **Bỏ sao tất cả**. Ở Lật thẻ, nút ☆ cạnh nút Trộn chỉ hiện thẻ gắn sao. Bảng từ có bộ lọc Trạng thái → **Gắn sao**.
 - Sao và chế độ này nằm trong file sao lưu và được đồng bộ (Turso) như mọi thay đổi khác.
 
+## Lộ trình học
+
+Mỗi tập có lộ trình riêng, bật sẵn. Khi Học đang học một tập, lộ trình hôm nay **tự hiện ở trang chủ**, ngay dưới phần đầu trang Học: một dòng "Lộ trình hôm nay: …" khi đang có thẻ (bấm để mở các bước), mở sẵn khi đã học hết thẻ. Xem cả lộ trình, chỉnh số từ mỗi buổi hoặc tắt nó ở **Kho từ → ⋯ → Lộ trình học**. Mỗi ngày gồm:
+
+- **Ôn thẻ đến hạn** (luôn là bước đầu).
+- **Ngày học từ mới**: học đúng các từ mới của buổi (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định bằng số từ mới mỗi ngày Học vẫn cho), rồi đặt câu với từ học hôm trước. Học xong vẫn bấm "Học thêm" được.
+- **Ngày luyện dùng từ**: không thêm từ, mà **Đặt câu** với từ đã học chưa dùng và **Nhập vai** để tự nhớ ra từ khi nói (từ đã đặt câu và học từ hai ngày trước). Cứ hai buổi học là một buổi luyện; có quá nhiều từ đã học mà chưa dùng thì cũng chèn buổi luyện.
+- **Ngày ôn bù**: nghỉ từ hai ngày trở lên mà dồn nhiều thẻ đến hạn thì chỉ ôn, chưa thêm từ.
+
+Lộ trình đi theo tiến độ, không theo lịch: ngày không học thì không có buổi nào bị tính; buổi chưa học hết thì hôm sau học nốt đúng các từ còn lại; buổi làm xong muộn vẫn được tính. Đặt câu và Nhập vai cần AI (đã đăng nhập); khi không có AI, lộ trình chỉ còn ôn và học thẻ.
+
+Lộ trình chỉ chạy khi Học học **một tập** (chọn đúng một tập, hoặc "Tất cả các tập" khi chỉ có một tập gốc; tập con tính chung). Chọn từ hai tập trở lên thì dùng giới hạn từ mới như thường, và trang chủ hiện nút chọn một tập để học theo lộ trình. Muốn học nhiều tập theo một lộ trình: **Kho từ → Gom nhiều tập**, chọn các tập và đặt tên tập mới, rồi chọn giữ chúng làm tập con của tập mới, hoặc gộp hẳn vào tập mới. "Chỉ học từ gắn sao" tạm dừng lộ trình trong thời gian đó.
+
+Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng học có chủ đích với dùng từ (bốn nhánh của Paul Nation), nhớ lại cách quãng thay vì học dồn, và tự viết, tự nói ra từ (Webb 2005, giả thuyết involvement load) giúp nhớ hơn nhìn lại thẻ.
+
 ## Từ cần ôn (Thống kê)
 
 - Tính ngay trên máy, không cần mạng hay AI. Lấy các lượt chấm ở **Học hôm nay** trong 30 ngày học gần đây (tính cả hôm nay, theo "Giờ sang ngày mới"); từ nào có ít nhất một lần **Chưa thuộc** thì vào danh sách.
