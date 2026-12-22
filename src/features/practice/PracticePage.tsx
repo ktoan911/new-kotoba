@@ -48,8 +48,11 @@ export default function PracticePage() {
   const online = useOnline()
   const words = useTargetWords()
   const [params] = useSearchParams()
-  // "Đặt câu với từ vừa học" (?words=) opens Đặt câu; the link in Học opens Nhập vai.
-  const [mode, setMode] = useState<Mode>(params.has('words') ? 'sentence' : 'roleplay')
+  // "Đặt câu với từ vừa học" (?words=) opens Đặt câu; the link in Học opens Nhập vai; Lộ trình says which
+  // (?mode=roleplay&words= gives Nhập vai its words).
+  const asked = params.get('mode')
+  const roleplayWords = asked === 'roleplay' ? words : undefined
+  const [mode, setMode] = useState<Mode>(asked === 'roleplay' ? 'roleplay' : asked === 'sentence' || params.has('words') ? 'sentence' : 'roleplay')
   const name = useId()
 
   return (
@@ -96,10 +99,10 @@ export default function PracticePage() {
             </div>
           </fieldset>
           <div hidden={mode !== 'roleplay'}>
-            <RoleplayPractice online={online} />
+            <RoleplayPractice online={online} initialWords={roleplayWords} />
           </div>
           <div hidden={mode !== 'sentence'}>
-            <SentencePractice initialTargets={words} online={online} />
+            <SentencePractice initialTargets={roleplayWords ? [] : words} online={online} />
           </div>
         </>
       )}

@@ -25,6 +25,7 @@ import StudyBanners from './StudyBanners'
 import StudyCard from './StudyCard'
 import StudyFilters from './StudyFilters'
 import StudyNotifications from './StudyNotifications'
+import RoadmapPanel from '../roadmap/RoadmapPanel'
 import { useStudySession } from './useStudySession'
 import './study.css'
 
@@ -285,6 +286,17 @@ export default function StudyPage() {
         )}
       </header>
       {settings && noteCount !== 0 && <StudyFilters settings={settings} />}
+      {settings && noteCount !== 0 && settings.selectedDeckIds.length === 1 && (
+        // Lộ trình học: only with one deck selected; two or more keep the usual limits.
+        <RoadmapPanel
+          deckId={settings.selectedDeckIds[0]}
+          settings={settings}
+          practice={practice}
+          cardsLeft={session.loading ? undefined : cardsLeft}
+          expanded={done}
+          onPlanned={() => void session.reload().catch(() => {})}
+        />
+      )}
       {body}
     </div>
   )

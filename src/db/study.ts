@@ -1,4 +1,5 @@
 import type { KotobaDB } from './db'
+import { todaysPlanNew } from './roadmap'
 import { getMeta, getSettings, setMeta } from './settings'
 import type { Card, Note, ReviewLog, Settings } from './types'
 import { newId } from '../lib/ids'
@@ -70,6 +71,8 @@ export async function loadQueue(
       now,
       deckIds: opts.deckIds,
       starred: new Set(starred as string[]),
+      // Lộ trình học: one deck on its own follows today's plan for new words (two decks or more: the usual limits).
+      planNew: todaysPlanNew(decks, opts.deckIds, now, settings.dayStartsAt),
     })
     const headIds = [...new Set(result.queue.slice(0, HEAD_NOTES).map((c) => c.noteId))]
     const notes = new Map<string, Note>()

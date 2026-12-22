@@ -1,6 +1,6 @@
 import Menu, { type MenuItem } from '../../ui/Menu'
 
-export type DeckAction = 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'exportSeen' | 'import' | 'delete'
+export type DeckAction = 'roadmap' | 'edit' | 'newPerDay' | 'merge' | 'archive' | 'exportTsv' | 'exportSeen' | 'import' | 'delete'
 
 interface DeckMenuProps {
   /** Deck path, for the button's accessible name. */
@@ -11,6 +11,7 @@ interface DeckMenuProps {
 
 function items(archived: boolean): MenuItem<DeckAction>[] {
   return [
+    { key: 'roadmap', label: 'Lộ trình học', icon: 'study' },
     { key: 'edit', label: 'Đổi tên, mô tả, màu', icon: 'edit' },
     { key: 'newPerDay', label: 'Từ mới mỗi ngày', icon: 'calendar' },
     { key: 'merge', label: 'Gộp vào…', icon: 'decks' },

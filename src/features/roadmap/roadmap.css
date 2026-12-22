@@ -1,0 +1,240 @@
+/* Lộ trình học: the panel on Học and the deck's Lộ trình page. */
+
+.roadmap-panel {
+  margin: 0 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.roadmap-offer {
+  padding: var(--space-3) var(--space-4);
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+.roadmap-offer p {
+  margin: 0;
+}
+
+.roadmap-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.roadmap-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.roadmap-summary::-webkit-details-marker {
+  display: none;
+}
+
+.roadmap-summary-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.roadmap-summary-count {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.roadmap-summary .icon {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.roadmap-panel[open] .roadmap-summary .icon {
+  transform: rotate(180deg);
+}
+
+.roadmap-body {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.roadmap-reason {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.roadmap-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+}
+
+.roadmap-step-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.roadmap-step[data-finished] .roadmap-step-mark {
+  border-color: var(--color-known);
+  background: var(--color-known);
+  color: var(--color-on-known);
+}
+
+.roadmap-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.roadmap-step[data-finished] .roadmap-step-text {
+  color: var(--color-text-muted);
+}
+
+.roadmap-count {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap-note {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+}
+
+.roadmap-note p {
+  margin: 0 0 var(--space-2);
+}
+
+.roadmap-done {
+  margin: var(--space-3) 0 0;
+  color: var(--color-known);
+  font-weight: 600;
+}
+
+.roadmap-more {
+  display: inline-block;
+  margin-top: var(--space-3);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+}
+
+/* The Lộ trình page */
+
+.roadmap-page .panel + .panel {
+  margin-top: var(--space-4);
+}
+
+.roadmap-page h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+
+.roadmap-ladder {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap-rung {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr 3rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.roadmap-rung-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--color-surface-sunken);
+}
+
+.roadmap-rung-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.roadmap-rung-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roadmap-history li {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+}
+
+.roadmap-history li[data-done] {
+  border-color: var(--color-known);
+  color: var(--color-known);
+}
+
+.roadmap-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.roadmap-why {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.roadmap-why li + li {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 480px) {
+  .roadmap-rung {
+    grid-template-columns: 7.5rem 1fr 2.5rem;
+  }
+}
+
+.roadmap-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+}
+
+.roadmap-kind {
+  margin: 0 0 var(--space-1);
+}

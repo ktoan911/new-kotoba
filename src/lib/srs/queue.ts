@@ -26,6 +26,11 @@ export interface QueueInput {
    * (once a day) and skip the review limit.
    */
   starred?: ReadonlySet<string>
+  /**
+   * Lộ trình học (one deck studied on its own, its plan on): the note ids today's plan gives as new words.
+   * Only these come up as new, all of them, past the new-word limits; none on a practice day.
+   */
+  planNew?: ReadonlySet<string>
 }
 
 export interface QueueCounts {
@@ -78,13 +83,18 @@ export function buildQueue(input: QueueInput): QueueResult {
   // "Chỉ học từ gắn sao": every starred word, past the limits (see `QueueInput.starred`).
   const starredReviews: Card[] = []
   const starredNew: { card: Card; note: NoteRef }[] = []
+  const plannedNew: { card: Card; note: NoteRef }[] = []
   for (const c of cards) {
     if (c.suspended || (c.buriedUntil !== undefined && c.buriedUntil > now)) continue
     const note = notes.get(c.noteId)
     if (!note || !allowedDecks.has(note.deckId)) continue
     const starredMode = starredOnly.has(note.deckId)
     if (starredMode && !input.starred?.has(note.id)) continue
-    if (c.fsrs.state === 0) (starredMode ? starredNew : newCandidates).push({ card: c, note })
+    if (c.fsrs.state === 0) {
+      if (input.planNew) {
+        if (input.planNew.has(note.id)) plannedNew.push({ card: c, note })
+      } else (starredMode ? starredNew : newCandidates).push({ card: c, note })
+    }
     else if (isLearning(c)) learning.push(c)
     else if (starredMode) {
       if (c.fsrs.due < dayEnd || starredReviewToday(c.fsrs.last_review, now, settings.dayStartsAt)) starredReviews.push(c)
@@ -98,11 +108,12 @@ export function buildQueue(input: QueueInput): QueueResult {
   starredReviews.sort((a, b) => a.fsrs.due - b.fsrs.due)
   newCandidates.sort(byNoteAge)
   starredNew.sort(byNoteAge)
+  plannedNew.sort(byNoteAge)
 
   const dueReviews = [...starredReviews, ...reviews.slice(0, reviewLimitRemaining(input.logsToday, settings))]
 
   const limits = newLimits(input)
-  const newCards: Card[] = starredNew.map((x) => x.card)
+  const newCards: Card[] = [...plannedNew, ...starredNew].map((x) => x.card)
   for (const { card, note } of newCandidates) {
     if (limits.exhausted) break
     if (limits.admit(note.deckId)) newCards.push(card)
@@ -131,6 +142,6 @@ export function buildQueue(input: QueueInput): QueueResult {
     counts: { new: newCards.length, learning: learningInQueue, review: dueReviews.length },
     nextLearningDue: learning[learningInQueue]?.fsrs.due,
     newIds: new Set(newCards.map((c) => c.id)),
-    unseenNew: newCandidates.length - (newCards.length - starredNew.length),
+    unseenNew: newCandidates.length - (newCards.length - starredNew.length - plannedNew.length),
   }
 }

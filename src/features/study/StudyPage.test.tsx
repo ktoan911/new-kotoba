@@ -807,3 +807,42 @@ describe('StudyPage — quay lại thẻ trước', () => {
     expect(await logs()).toHaveLength(2)
   })
 })
+
+describe('StudyPage — Lộ trình học', () => {
+  async function seedWords(n: number, deckId = 'a') {
+    for (let i = 0; i < n; i++) {
+      const note = await addNote(d, deckId, word(`語${i}`, `ご${i}`, `từ ${i}`))
+      await d.notes.update(note.id, { createdAt: i })
+    }
+  }
+
+  it('một tập chưa có lộ trình: mời bắt đầu, bắt đầu thì Học theo kế hoạch hôm nay', async () => {
+    await addDeck()
+    await seedWords(6)
+    await saveSettings(d, { selectedDeckIds: ['a'], newPerDay: 2 })
+    await d.decks.update('a', { newPerDay: 4 })
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() => expect(count('Mới')).toBe('2'))
+    await user.click(await screen.findByRole('button', { name: 'Bắt đầu lộ trình' }))
+    expect(await screen.findByText(/Lộ trình · Buổi 1 · Ngày học từ mới/)).toBeInTheDocument()
+    // The plan's 4 new words, past the global limit of 2.
+    await waitFor(() => expect(count('Mới')).toBe('4'))
+    const plan = (await d.decks.get('a'))!.roadmap!.days
+    expect(plan).toHaveLength(1)
+    expect(plan[0].newIds).toHaveLength(4)
+  })
+
+  it('chọn từ hai tập trở lên thì không có lộ trình', async () => {
+    await addDeck()
+    await addDeck('b', 'Bài 2')
+    await seedWords(3)
+    await seedWords(3, 'b')
+    await d.decks.update('a', { roadmap: { days: [] } })
+    await saveSettings(d, { selectedDeckIds: ['a', 'b'] })
+    renderPage()
+    await waitFor(() => expect(count('Mới')).toBe('6'))
+    expect(screen.queryByText(/Lộ trình/)).not.toBeInTheDocument()
+    expect((await d.decks.get('a'))!.roadmap!.days).toHaveLength(0)
+  })
+})

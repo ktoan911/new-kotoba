@@ -3,6 +3,7 @@ import { KAIWA_TURNS, turnTask, type KaiwaTurn, type KaiwaWord, type Mission } f
 import type { RoleCard } from '../../ai/kaiwaScenarios'
 import { getDb } from '../../db/db'
 import { loadPracticeWords } from '../../db/recentWords'
+import { recordUse } from '../../db/roadmap'
 import type { Note } from '../../db/types'
 import Conversation, { usedWordSet, wordResults, type Session } from './kaiwa/Conversation'
 import DebriefView from './kaiwa/DebriefView'
@@ -24,7 +25,11 @@ const mergeSteps = (before: number[], now: number[]) => [...new Set([...before, 
  * Nhập vai (Luyện giao tiếp): pick a role card → read it (pre-task) → talk until the task is done or the
  * turns run out → debrief with self-correction, phrases to save as cards, and another round.
  */
-export default function RoleplayPractice({ online }: { online: boolean }) {
+/**
+ * `initialWords` (from Lộ trình: `?mode=roleplay&words=`) are the words to use; without them, today's new
+ * words and the weak ones.
+ */
+export default function RoleplayPractice({ online, initialWords = [] }: { online: boolean; initialWords?: Note[] }) {
   const say = useSay()
   const [level, setLevel] = useKaiwaLevel()
   const [words, setWords] = useState<Note[]>()
@@ -32,7 +37,13 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const ai = useAiRequest()
 
+  // Taken once: the page has its words before this mounts, and a word marked as used must not reset them.
+  const [planned] = useState(() => (initialWords.length > 0 ? initialWords : undefined))
   useEffect(() => {
+    if (planned) {
+      setWords(planned)
+      return
+    }
     let live = true
     loadPracticeWords(getDb())
       .then((ws) => live && setWords(ws))
@@ -40,7 +51,7 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
     return () => {
       live = false
     }
-  }, [])
+  }, [planned])
 
   const wordFaces = (ws: Note[]): KaiwaWord[] => ws.map((n) => ({ front: n.front, back: n.back }))
   /** The session's words with what the turn needs: whether each is used yet, and its mission. */
@@ -104,6 +115,10 @@ export default function RoleplayPractice({ online }: { online: boolean }) {
           })
           return
         }
+        // Each word used for the first time in this talk counts once as spoken (Lộ trình, Kho từ).
+        const before = usedWordSet(session)
+        const fresh = t.usedWords.filter((i) => !before.has(i)).map((i) => session.words[i - 1]?.id).filter((id): id is string => !!id)
+        void recordUse(getDb(), fresh, 'kaiwa').catch(() => {})
         setStage({
           kind: 'talk',
           session: {

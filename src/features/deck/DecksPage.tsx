@@ -14,6 +14,7 @@ import { deckOptions, deckTreeIds, exportDeck, exportSeenWords } from './deckAct
 import {
   DeckFormDialog,
   DeleteDeckDialog,
+  GatherDecksDialog,
   MergeDeckDialog,
   NewPerDayDialog,
   StarredDialog,
@@ -36,7 +37,7 @@ function loadDecks(): Promise<DeckWithCounts[]> {
 const numberFormat = new Intl.NumberFormat('vi-VN')
 
 type DialogState =
-  | { kind: 'create' }
+  | { kind: 'create' | 'gather' }
   | { kind: 'edit' | 'newPerDay' | 'merge' | 'delete' | 'starred'; deck: DeckWithCounts }
 
 /**
@@ -66,6 +67,9 @@ export default function DecksPage() {
 
   const onDeckAction = async (deck: DeckWithCounts, action: DeckAction) => {
     switch (action) {
+      case 'roadmap':
+        navigate(`/lo-trinh/${deck.id}`)
+        return
       case 'edit':
       case 'newPerDay':
       case 'merge':
@@ -146,6 +150,12 @@ export default function DecksPage() {
               Thêm thẻ
             </LinkButton>
           )}
+          {decks.filter((x) => !x.archived).length >= 2 && (
+            <Button className="btn-sm" onClick={() => setDialog({ kind: 'gather' })}>
+              <Icon name="decks" />
+              Gom nhiều tập
+            </Button>
+          )}
         </div>
       </header>
       {decks.length === 0 ? (
@@ -224,6 +234,9 @@ export default function DecksPage() {
 
       {dialog?.kind === 'create' && (
         <DeckFormDialog decks={decks} onClose={closeDialog} onSaved={(newId) => navigate(`/decks/${newId}`)} />
+      )}
+      {dialog?.kind === 'gather' && (
+        <GatherDecksDialog decks={decks} onClose={closeDialog} onGathered={(newId) => navigate(`/decks/${newId}`)} />
       )}
       {dialog?.kind === 'edit' && <DeckFormDialog deck={dialog.deck} decks={decks} onClose={closeDialog} />}
       {dialog?.kind === 'starred' && (
