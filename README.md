@@ -170,7 +170,7 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 
 ## Lộ trình học
 
-Mỗi tập có lộ trình riêng, bật sẵn. Khi Học đang học một tập, lộ trình hôm nay **tự hiện ở trang chủ** (ngay dưới phần đầu trang Học; bấm vào dòng tiêu đề để thu gọn). Xem cả lộ trình, chỉnh số từ mỗi buổi hoặc tắt nó ở **Kho từ → ⋯ → Lộ trình học**. Mỗi ngày gồm:
+Mỗi tập có lộ trình riêng, bật sẵn. Khi Học đang học một tập, lộ trình hôm nay **tự hiện ở trang chủ**, ngay dưới phần đầu trang Học: một dòng "Lộ trình hôm nay: …" khi đang có thẻ (bấm để mở các bước), mở sẵn khi đã học hết thẻ. Xem cả lộ trình, chỉnh số từ mỗi buổi hoặc tắt nó ở **Kho từ → ⋯ → Lộ trình học**. Mỗi ngày gồm:
 
 - **Ôn thẻ đến hạn** (luôn là bước đầu).
 - **Ngày học từ mới**: học đúng các từ mới của buổi (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định bằng số từ mới mỗi ngày Học vẫn cho), rồi đặt câu với từ học hôm trước. Học xong vẫn bấm "Học thêm" được.

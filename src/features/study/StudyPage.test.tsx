@@ -823,7 +823,8 @@ describe('StudyPage — Lộ trình học', () => {
     await d.decks.update('a', { roadmap: { batch: 4, days: [] } })
     renderPage()
     // "Tất cả các tập" with a single deck is that deck.
-    expect(await screen.findByText(/Lộ trình · Buổi 1 · Ngày học từ mới/)).toBeInTheDocument()
+    expect(await screen.findByText('Lộ trình hôm nay: học từ mới')).toBeInTheDocument()
+    expect(screen.getByText(/Buổi 1 · Ngày học từ mới · Bài 1/)).toBeInTheDocument()
     expect(screen.getByText(/Học 4 từ mới/)).toBeInTheDocument()
     // The plan's 4 new words, past the global limit of 2.
     await waitFor(() => expect(count('Mới')).toBe('4'))
@@ -841,11 +842,12 @@ describe('StudyPage — Lộ trình học', () => {
     const user = userEvent.setup()
     renderPage()
     await waitFor(() => expect(count('Mới')).toBe('6'))
-    expect(screen.queryByText(/Lộ trình · Buổi/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lộ trình hôm nay/)).not.toBeInTheDocument()
     expect((await d.decks.get('a'))!.roadmap).toBeUndefined()
 
+    await user.click(screen.getByText('Lộ trình: chọn một tập để học'))
     await user.click(await screen.findByRole('button', { name: 'Bài 2' }))
-    expect(await screen.findByText(/Lộ trình · Buổi 1/)).toBeInTheDocument()
+    expect(await screen.findByText(/Lộ trình hôm nay/)).toBeInTheDocument()
     expect((await getSettings(d)).selectedDeckIds).toEqual(['b'])
     await waitFor(() => expect(count('Mới')).toBe('3'))
   })

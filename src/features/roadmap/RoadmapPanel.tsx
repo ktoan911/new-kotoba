@@ -12,6 +12,9 @@ import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import './roadmap.css'
 
+/** For the one-line summary on Học. */
+const KIND_SHORT: Record<PlanKind, string> = { hoc: 'học từ mới', luyen: 'luyện dùng từ', on_bu: 'ôn bù' }
+
 export const KIND_TEXT: Record<PlanKind, string> = {
   hoc: 'Ngày học từ mới',
   luyen: 'Ngày luyện dùng từ',
@@ -136,6 +139,8 @@ interface PanelProps {
   practice: boolean
   /** cards Học still has today for the deck; undefined while it loads */
   cardsLeft: number | undefined
+  /** unfold the steps (no card on screen); with a card the panel is one line, so the card still fits */
+  expanded: boolean
   /** the plan or the deck changed here: Học reloads so its new cards follow the plan */
   onPlanned?: () => void
 }
@@ -144,11 +149,13 @@ interface PanelProps {
  * Lộ trình học on the home screen (Học): today's plan of the deck studied, shown by itself, unfolded until
  * the learner folds it. Studying several decks there is no plan: the panel offers to study one of them.
  */
-export default function RoadmapPanel({ settings, practice, cardsLeft, onPlanned }: PanelProps) {
+export default function RoadmapPanel({ settings, practice, cardsLeft, expanded, onPlanned }: PanelProps) {
   const scope = useRoadmapScope(settings)
   const deckId = scope?.deckId
   const data = useRoadmap(deckId ?? '', deckId === undefined ? undefined : settings)
-  const [folded, setFolded] = useState(false)
+  // One line while a card is on screen, unfolded otherwise, unless the learner chose.
+  const [userOpen, setUserOpen] = useState<boolean>()
+  const open = userOpen ?? expanded
 
   const planned = useEffectEvent(() => onPlanned?.())
   const needsPlan = deckId !== undefined && !!data?.active && !data.plan
@@ -177,23 +184,35 @@ export default function RoadmapPanel({ settings, practice, cardsLeft, onPlanned 
       }
     }
     return (
-      <section className="roadmap-panel roadmap-offer" aria-label="Lộ trình học">
-        <p>
-          <strong>Lộ trình học</strong> chạy khi học từng tập một. Học theo lộ trình của tập:
-        </p>
-        <div className="roadmap-offer-actions">
-          {scope.roots.slice(0, CHOOSER_MAX).map((x) => (
-            <Button key={x.id} className="btn-sm" onClick={() => choose(x.id)}>
-              {x.name}
-            </Button>
-          ))}
-          {scope.roots.length > CHOOSER_MAX && (
-            <LinkButton className="btn-sm" to="/decks">
-              Tập khác…
-            </LinkButton>
-          )}
+      <details
+        className="roadmap-panel"
+        open={open}
+        onToggle={(e) => {
+          if (e.currentTarget.open !== open) setUserOpen(e.currentTarget.open)
+        }}
+      >
+        <summary className="roadmap-summary">
+          <span className="roadmap-summary-title">Lộ trình: chọn một tập để học</span>
+          <Icon name="down" size={16} />
+        </summary>
+        <div className="roadmap-body">
+          <p className="roadmap-reason">
+            Đang học nhiều tập nên không có lộ trình. Lộ trình chạy khi học từng tập một:
+          </p>
+          <div className="roadmap-offer-actions">
+            {scope.roots.slice(0, CHOOSER_MAX).map((x) => (
+              <Button key={x.id} className="btn-sm" onClick={() => choose(x.id)}>
+                {x.name}
+              </Button>
+            ))}
+            {scope.roots.length > CHOOSER_MAX && (
+              <LinkButton className="btn-sm" to="/decks">
+                Tập khác…
+              </LinkButton>
+            )}
+          </div>
         </div>
-      </section>
+      </details>
     )
   }
   // Turned off, or "Chỉ học từ gắn sao" for now: nothing here (Lộ trình in Kho từ turns it back on).
@@ -201,17 +220,21 @@ export default function RoadmapPanel({ settings, practice, cardsLeft, onPlanned 
   const deck = data.deck
   const finishedCount = steps.filter((s) => s.finished).length
   return (
-    <details className="roadmap-panel" open={!folded} onToggle={(e) => setFolded(!e.currentTarget.open)}>
+    <details
+      className="roadmap-panel"
+      open={open}
+      onToggle={(e) => {
+        if (e.currentTarget.open !== open) setUserOpen(e.currentTarget.open)
+      }}
+    >
       <summary className="roadmap-summary">
-        <span className="roadmap-summary-title">
-          Lộ trình · Buổi {data.dayNumber} · {KIND_TEXT[data.plan.kind]}
-        </span>
+        <span className="roadmap-summary-title">Lộ trình hôm nay: {KIND_SHORT[data.plan.kind]}</span>
         <span className="roadmap-summary-count">{allDone ? 'Xong hôm nay' : `${finishedCount}/${steps.length} bước`}</span>
         <Icon name="down" size={16} />
       </summary>
       <div className="roadmap-body">
         <p className="roadmap-reason">
-          {deck.name} · {data.plan.reason}
+          Buổi {data.dayNumber} · {KIND_TEXT[data.plan.kind]} · {deck.name}. {data.plan.reason}
         </p>
         <RoadmapSteps data={data} steps={steps} practice={practice} />
         {allDone && <p className="roadmap-done">Đã xong lộ trình hôm nay. Mai vào học tiếp nhé.</p>}

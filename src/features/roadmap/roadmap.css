@@ -1,35 +1,25 @@
 /* Lộ trình học: the panel on Học and the deck's Lộ trình page. */
 
 .roadmap-panel {
-  margin: 0 0 var(--space-4);
+  flex: none;
+  margin: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-}
-
-.roadmap-offer {
-  padding: var(--space-3) var(--space-4);
-  border-color: var(--color-info-border);
-  background: var(--color-info-bg);
-}
-
-.roadmap-offer p {
-  margin: 0;
 }
 
 .roadmap-offer-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 
 .roadmap-summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: var(--space-2) var(--space-4);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
   cursor: pointer;
   list-style: none;
 }
@@ -41,7 +31,10 @@
 .roadmap-summary-title {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .roadmap-summary-count {

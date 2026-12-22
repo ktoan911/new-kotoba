@@ -291,6 +291,7 @@ export default function StudyPage() {
           settings={settings}
           practice={practice}
           cardsLeft={session.loading ? undefined : cardsLeft}
+          expanded={done}
           onPlanned={() => void session.reload().catch(() => {})}
         />
       )}
