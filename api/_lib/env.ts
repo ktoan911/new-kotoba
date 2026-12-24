@@ -12,6 +12,10 @@ export type EnvName =
   | 'AI_GLOBAL_DAILY_LIMIT'
   | 'ACCOUNT_CREATE_DAILY_LIMIT'
   | 'SYNC_ACCOUNT_MAX_ROWS'
+  | 'VAPID_PUBLIC_KEY'
+  | 'VAPID_PRIVATE_KEY'
+  | 'VAPID_SUBJECT'
+  | 'CRON_SECRET'
 
 /** The variables a function needs; a missing or empty one is 503 `not_configured`. */
 export function need<K extends EnvName>(env: Record<string, string | undefined>, ...names: K[]): Record<K, string> {

@@ -150,6 +150,10 @@ export default function DecksPage() {
               Thêm thẻ
             </LinkButton>
           )}
+          <LinkButton className="btn-sm" to="/tra-tu">
+            <Icon name="search" />
+            Tra từ
+          </LinkButton>
           {decks.filter((x) => !x.archived).length >= 2 && (
             <Button className="btn-sm" onClick={() => setDialog({ kind: 'gather' })}>
               <Icon name="decks" />

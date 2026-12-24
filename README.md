@@ -183,6 +183,39 @@ Lộ trình chỉ chạy khi Học học **một tập** (chọn đúng một t�
 
 Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng học có chủ đích với dùng từ (bốn nhánh của Paul Nation), nhớ lại cách quãng thay vì học dồn, và tự viết, tự nói ra từ (Webb 2005, giả thuyết involvement load) giúp nhớ hơn nhìn lại thẻ.
 
+## Tra từ
+
+**Kho từ → Tra từ** (đường dẫn `#/tra-tu?q=…`) tra một từ tiếng Nhật (kanji, hiragana hay katakana đều được) hoặc một nghĩa tiếng Việt (có dấu hay không dấu đều được):
+
+- **Trong thẻ của bạn**: thẻ có từ đó ở mặt trước hoặc mặt sau, kèm tên tập.
+- **Từ điển (Mazii, không cần mạng)**: khoảng 18.600 từ lấy từ phần ví dụ của dữ liệu Hán tự Mazii đã có trong app (`public/kanji_dict/mazii_kanji.json`), gồm cách đọc, Hán Việt và nghĩa tiếng Việt. Từ điển này chỉ có các từ ghép xuất hiện trong ví dụ của từng chữ Hán, nên có thể thiếu từ.
+- **Hán tự**: từng chữ Hán trong từ cần tra; bấm vào để mở bảng tra Hán tự.
+- **Tra bằng AI**: bấm nút thì AI trả 1–3 mục từ với cách đọc, Hán Việt, loại từ, nghĩa tiếng Việt, câu ví dụ và cấp JLPT. Cần đăng nhập và mỗi lần tra tính một lượt AI trong ngày.
+- **Xem trên Mazii**: mở trang tra từ đó trên mazii.net ở tab mới. App không lấy dữ liệu từ trang của Mazii.
+
+Từ nào cũng có nút **Thêm vào tập**: sửa được hai mặt thẻ trước khi thêm. App nhớ tập dùng lần trước.
+
+## Báo cáo tuần
+
+**Thống kê → Báo cáo tuần** (`#/bao-cao-tuan`) tóm tắt một tuần học, từ thứ Hai đến Chủ nhật (theo ngày học, bắt đầu lúc "Ngày mới bắt đầu lúc"): số ngày học, từ mới, lượt ôn, tỉ lệ nhớ đúng, thời gian học, số từ đã dùng khi Đặt câu hoặc Nhập vai, lượt ôn mỗi ngày, các ngày làm xong lộ trình, những từ quên từ hai lần trở lên và danh sách từ mới. Mỗi số đều kèm so sánh với tuần trước. Hai nút mũi tên chuyển sang tuần khác, và nút Chia sẻ chép báo cáo ra một dòng.
+
+Báo cáo của một tuần có đủ từ **18:00 Chủ nhật**. Từ lúc đó, nếu tuần có học, chuông Thông báo ở Học báo trong ba ngày hoặc đến khi bạn mở báo cáo. Nếu đã bật thông báo đẩy, máy cũng nhận một thông báo.
+
+## Thông báo đẩy
+
+Nhắc học trên điện thoại cả khi app đang đóng: đến giờ nhắc (Cài đặt → Nhắc học), máy chủ gửi "Hôm nay: ôn N thẻ, học K từ mới. Lộ trình: …" (không gửi nếu hôm nay đã học xong). Lúc 18:00 Chủ nhật, máy chủ gửi báo cáo tuần. Bật trong **Cài đặt → Nhắc học → Thông báo đẩy** trên từng máy. Cần đăng nhập. Trên iPhone, app phải được thêm vào Màn hình chính (iOS 16.4 trở lên).
+
+Máy chủ chỉ giữ số liệu: số thẻ cần ôn mỗi ngày, việc còn lại của lộ trình (ví dụ "đặt câu với 3 từ") và dòng tóm tắt tuần, không giữ từ vựng. App gửi các số này khi mở và khi chuyển sang nền. Bản gửi đi được mã hóa theo chuẩn Web Push (RFC 8291) và ký VAPID (RFC 8292). App tự làm phần này bằng WebCrypto, không dùng thư viện ngoài (`api/_lib/webpush.ts`).
+
+### Cài đặt (chủ app làm một lần)
+
+1. Tạo khóa trên máy của bạn: `node scripts/vapid-keys.mjs`. Lệnh in ra ba dòng `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và `CRON_SECRET`. Giữ kín hai giá trị sau.
+2. Vào Vercel → Settings → Environment Variables, thêm ba biến đó và `VAPID_SUBJECT=mailto:<email của bạn>`, rồi Redeploy.
+3. Vào GitHub → repo → Settings → Secrets and variables → Actions → New repository secret, thêm `CRON_SECRET` với cùng giá trị như trên Vercel. Nếu app không nằm ở `https://new-kotoba.vercel.app`, thêm cả `APP_URL`.
+4. Workflow `.github/workflows/push-tick.yml` gọi `POST /api/push` (`op: tick`) 15 phút một lần, nên thông báo có thể đến trễ tới khoảng 15–30 phút. Chạy tay ở tab Actions → push-tick → Run workflow. Khi chưa có `CRON_SECRET`, workflow bỏ qua. GitHub sẽ tạm dừng lịch chạy nếu repo không có hoạt động gì trong 60 ngày.
+
+Khi chưa đặt khóa, nút bật thông báo đẩy báo "Máy chủ chưa cài khóa thông báo đẩy". Đổi khóa VAPID thì mọi máy phải bật lại thông báo đẩy.
+
 ## Từ cần ôn (Thống kê)
 
 - Tính ngay trên máy, không cần mạng hay AI. Lấy các lượt chấm ở **Học hôm nay** trong 30 ngày học gần đây (tính cả hôm nay, theo "Giờ sang ngày mới"); từ nào có ít nhất một lần **Chưa thuộc** thì vào danh sách.

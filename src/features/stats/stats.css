@@ -228,3 +228,80 @@
     padding: var(--space-5);
   }
 }
+
+/* ---------- Báo cáo tuần ---------- */
+
+.weekly-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+}
+
+.weekly-line {
+  margin: 0 0 var(--space-4);
+  font-weight: 600;
+}
+
+.weekly-page .stats-section + .stats-section {
+  margin-top: var(--space-4);
+}
+
+.weekly-page .stat-tiles {
+  margin-bottom: var(--space-4);
+}
+
+.weekly-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.weekly-words {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-words li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.weekly-words a {
+  min-width: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.weekly-meaning,
+.weekly-count {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.weekly-count {
+  flex: none;
+}
+
+.weekly-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-new li {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.weekly-page .settings-actions {
+  margin-top: var(--space-4);
+}

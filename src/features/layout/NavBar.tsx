@@ -13,8 +13,8 @@ interface NavItem {
 
 const ITEMS: NavItem[] = [
   { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen'] },
-  { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes'] },
-  { to: '/stats', label: 'Thống kê', icon: 'stats', match: ['/stats'] },
+  { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes', '/tra-tu'] },
+  { to: '/stats', label: 'Thống kê', icon: 'stats', match: ['/stats', '/bao-cao-tuan'] },
   { to: '/settings', label: 'Cài đặt', icon: 'settings', match: ['/settings', '/import', '/about'] },
 ]
 

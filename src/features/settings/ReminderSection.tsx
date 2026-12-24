@@ -5,6 +5,7 @@ import { downloadText } from '../../lib/download'
 import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
+import PushSection from './PushSection'
 import { saveSetting, useDraftField, type Parsed } from './SettingFields'
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -91,8 +92,8 @@ export default function ReminderSection({ reminderTime, notificationsEnabled }: 
 
       <h3 className="settings-subheading">Thông báo trên máy</h3>
       <p className="field-hint">
-        Trình duyệt chỉ báo khi app đang mở (app đã cài vào màn hình chính, đã qua giờ nhắc mà còn thẻ); không có
-        thông báo khi app đóng. Muốn được nhắc đều đặn, hãy dùng file .ics ở trên.
+        Trình duyệt báo khi app đang mở (app đã cài vào màn hình chính, đã qua giờ nhắc mà còn thẻ). Muốn được nhắc cả
+        khi app đóng, hãy bật Thông báo đẩy ở dưới hoặc dùng file .ics ở trên.
       </p>
       <p className="field-hint">
         Trên iPhone, thông báo chỉ hoạt động sau khi đã thêm Kotoba vào Màn hình chính (Safari → Chia sẻ → Thêm vào
@@ -116,6 +117,7 @@ export default function ReminderSection({ reminderTime, notificationsEnabled }: 
           <Button onClick={allow}>Cho phép thông báo</Button>
         </div>
       )}
+      <PushSection reminderTime={reminderTime} />
     </>
   )
 }

@@ -146,14 +146,18 @@ export default function StatsPage() {
           <h1 className="page-title">Thống kê</h1>
           <p className="page-sub">Tiến độ học, lịch ôn sắp tới và những từ hay quên.</p>
         </div>
-        {aiReady && (
-          <div className="page-head-actions">
+        <div className="page-head-actions">
+          <LinkButton to="/bao-cao-tuan">
+            <Icon name="calendar" />
+            Báo cáo tuần
+          </LinkButton>
+          {aiReady && (
             <LinkButton to={`/tro-ly?q=${encodeURIComponent('Xem số liệu học của mình và cho mình một kế hoạch ôn ngắn cho hôm nay.')}`}>
               <Icon name="assistant" />
               Hỏi trợ lý
             </LinkButton>
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       {view.overload && (
