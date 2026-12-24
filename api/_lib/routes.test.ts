@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as account from '../account.js'
 import * as ai from '../ai.js'
+import * as push from '../push.js'
 import * as sync from '../sync.js'
 import { fakeTurso } from '../../src/test/fakeTurso.js'
 import { ENV, post } from './testing.js'
@@ -18,6 +19,7 @@ describe('the Vercel Functions', () => {
     ['account', account],
     ['sync', sync],
     ['ai', ai],
+    ['push', push],
   ])('/api/%s answers 405 to methods other than POST', async (name, mod) => {
     for (const method of ['GET', 'PUT', 'PATCH', 'DELETE'] as const) {
       const res = await mod[method](new Request(`https://kotoba.test/api/${name}`, { method }))

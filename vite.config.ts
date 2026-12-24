@@ -37,6 +37,8 @@ export default defineConfig({
         // dict/: phase 2 dictionary shards, fetched on demand. splash/: iOS fetches its one launch image at install.
         globIgnores: ['**/node_modules/**/*', 'dict/**', 'splash/**'],
         navigateFallback: 'index.html',
+        // Thông báo đẩy: the push and notificationclick handlers (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',

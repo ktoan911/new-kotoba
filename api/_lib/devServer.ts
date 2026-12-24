@@ -8,7 +8,7 @@ import { loadEnv, type Plugin } from 'vite'
  * do not use it (preview and e2e have no /api).
  */
 
-const ROUTES = new Set(['account', 'sync', 'ai'])
+const ROUTES = new Set(['account', 'sync', 'ai', 'push'])
 
 async function toRequest(req: IncomingMessage): Promise<Request> {
   const method = req.method ?? 'GET'

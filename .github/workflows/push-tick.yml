@@ -1,0 +1,31 @@
+# Thông báo đẩy: every 15 minutes, ask the app's server to send the reminders and weekly reports that are due.
+# Needs two repository secrets (Settings → Secrets and variables → Actions): CRON_SECRET (the same value as on
+# Vercel) and, if the app is not at new-kotoba.vercel.app, APP_URL. Without CRON_SECRET the job does nothing.
+name: push-tick
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send due notifications
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not set: nothing to do."
+            exit 0
+          fi
+          url="${APP_URL:-https://new-kotoba.vercel.app}"
+          curl -fsS --max-time 90 -X POST "$url/api/push" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -d '{"op":"tick"}'

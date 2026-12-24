@@ -187,3 +187,113 @@ export function validateCorrection(data: unknown, targetCount: number): Correcti
     .slice(0, 2)
   return { status: status as CorrectionStatus, correctedJa: fixed, notesVi: notes, targets: outTargets, altJa: alts }
 }
+
+// ---- dictionary: Tra từ (a word or phrase, Japanese or Vietnamese) ----
+
+/** Code points of a lookup. */
+export const LOOKUP_MAX = 40
+
+export interface DictExample {
+  ja: string
+  vi: string
+}
+
+export interface DictEntry {
+  word: string
+  /** in hiragana (katakana for loanwords) */
+  reading: string
+  /** Hán Việt of the kanji, upper case; empty when none */
+  hanViet: string
+  /** "động từ nhóm 2", "danh từ"… */
+  kind: string
+  meanings: string[]
+  examples: DictExample[]
+  /** JLPT level "N5"…"N1", or empty */
+  jlpt: string
+}
+
+export interface DictResult {
+  entries: DictEntry[]
+  /** a short note in Vietnamese (usage, a common mix-up), or empty */
+  noteVi: string
+}
+
+const DICT_SYSTEM =
+  'Bạn là từ điển Nhật–Việt cho người Việt học tiếng Nhật. Người dùng gửi một từ hoặc cụm từ tiếng Nhật ' +
+  '(kanji, kana, có thể là dạng chia) hoặc một từ tiếng Việt cần tìm từ tiếng Nhật. ' +
+  'Trả 1–3 mục từ tiếng Nhật phù hợp nhất, ở dạng từ điển (động từ ở thể る/う): word, reading (hiragana; katakana với từ ngoại lai), ' +
+  'hanViet (âm Hán Việt viết hoa, cách nhau bằng dấu cách; rỗng nếu không có kanji), kind (loại từ bằng tiếng Việt, ví dụ "động từ nhóm 2"), ' +
+  'meanings (1–4 nghĩa tiếng Việt ngắn), examples (1–2 câu ví dụ đơn giản, ja và bản dịch vi), jlpt ("N5"…"N1" hoặc rỗng). ' +
+  'noteVi: một câu lưu ý ngắn nếu cần (cách dùng, từ hay nhầm), không thì rỗng. ' +
+  'Không bịa từ không có thật; nếu không nhận ra thì trả entries rỗng. ' +
+  DATA_RULE
+
+const DICT_SCHEMA: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['entries', 'noteVi'],
+  properties: {
+    entries: {
+      type: 'array',
+      maxItems: 3,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['word', 'reading', 'hanViet', 'kind', 'meanings', 'examples', 'jlpt'],
+        properties: {
+          word: { type: 'string' },
+          reading: { type: 'string' },
+          hanViet: { type: 'string' },
+          kind: { type: 'string' },
+          meanings: { type: 'array', maxItems: 4, items: { type: 'string' } },
+          examples: {
+            type: 'array',
+            maxItems: 2,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['ja', 'vi'],
+              properties: { ja: { type: 'string' }, vi: { type: 'string' } },
+            },
+          },
+          jlpt: { type: 'string' },
+        },
+      },
+    },
+    noteVi: { type: 'string' },
+  },
+}
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? [...v.trim()].slice(0, max).join('') : bad())
+
+export function validateDict(data: unknown): DictResult {
+  if (!isObject(data) || !Array.isArray(data.entries)) return bad()
+  const entries: DictEntry[] = []
+  for (const e of data.entries.slice(0, 3)) {
+    if (!isObject(e) || !Array.isArray(e.meanings) || !Array.isArray(e.examples)) return bad()
+    const word = str(e.word, 40)
+    if (!word) continue
+    const meanings = e.meanings.map((m) => str(m, 120)).filter(Boolean).slice(0, 4)
+    const examples: DictExample[] = []
+    for (const x of e.examples.slice(0, 2)) {
+      if (!isObject(x)) return bad()
+      const ja = str(x.ja, 120)
+      const vi = str(x.vi, 200)
+      if (ja) examples.push({ ja, vi })
+    }
+    const jlpt = typeof e.jlpt === 'string' && /^N[1-5]$/.test(e.jlpt.trim()) ? e.jlpt.trim() : ''
+    entries.push({ word, reading: str(e.reading, 40), hanViet: str(e.hanViet, 60), kind: str(e.kind, 40), meanings, examples, jlpt })
+  }
+  return { entries, noteVi: typeof data.noteVi === 'string' ? str(data.noteVi, 300) : '' }
+}
+
+/** Tra từ by AI: Japanese → Vietnamese, or Vietnamese → Japanese. */
+export function dictionaryTask(query: string): TaskSpec<DictResult> {
+  const q = query.normalize('NFC').trim()
+  if (!q || codePoints(q) > LOOKUP_MAX) throw new AiError('too_long')
+  return {
+    request: { system: DICT_SYSTEM, user: JSON.stringify({ query: q }), schemaName: 'dictionary', schema: DICT_SCHEMA, maxOutputTokens: 900 },
+    maxBodyBytes: 8 * 1024,
+    validate: validateDict,
+  }
+}

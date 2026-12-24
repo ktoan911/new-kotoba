@@ -15,6 +15,8 @@ const AboutPage = lazy(() => import('./features/about/AboutPage'))
 const PracticePage = lazy(() => import('./features/practice/PracticePage'))
 const AssistantPage = lazy(() => import('./features/assistant/AssistantPage'))
 const RoadmapPage = lazy(() => import('./features/roadmap/RoadmapPage'))
+const LookupPage = lazy(() => import('./features/lookup/LookupPage'))
+const WeeklyPage = lazy(() => import('./features/stats/WeeklyPage'))
 
 export default function App() {
   return (
@@ -23,7 +25,9 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<StudyPage />} />
           <Route path="practice" element={<Navigate to="/" replace />} />
-          <Route path="lookup" element={<Navigate to="/" replace />} />
+          <Route path="lookup" element={<Navigate to="/tra-tu" replace />} />
+          <Route path="tra-tu" element={<LookupPage />} />
+          <Route path="bao-cao-tuan" element={<WeeklyPage />} />
           <Route path="decks" element={<DecksPage />} />
           <Route path="decks/:id" element={<DecksPage />} />
           <Route path="decks/:id/edit" element={<DeckEditorPage />} />
