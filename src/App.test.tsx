@@ -46,7 +46,14 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Giới thiệu' })).toBeInTheDocument()
   })
 
-  it.each(['#/practice', '#/lookup'])('%s quay về màn Học', async (hash) => {
+  it('#/lookup (đường dẫn cũ) mở Tra từ', async () => {
+    window.location.hash = '#/lookup'
+    render(<App />)
+    await waitFor(() => expect(window.location.hash).toBe('#/tra-tu'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tra từ' })).toBeInTheDocument()
+  })
+
+  it.each(['#/practice'])('%s quay về màn Học', async (hash) => {
     window.location.hash = hash
     render(<App />)
     await waitFor(() => expect(window.location.hash).toBe('#/'))

@@ -75,7 +75,7 @@ describe('Tra từ', () => {
     const user = userEvent.setup()
     renderPage()
     await user.type(screen.getByRole('searchbox', { name: 'Từ cần tra' }), 'truong hoc')
-    const dict = screen.getByRole('region', { name: /Từ điển/ })
+    const dict = await screen.findByRole('region', { name: /Từ điển/ })
     expect(await within(dict).findByText('学校')).toBeInTheDocument()
   })
 
