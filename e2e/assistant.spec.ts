@@ -87,7 +87,7 @@ test('đã đăng nhập thì có 5 tab và Trợ lý; mở trang hay gõ không
   const { all } = await mockAi(page, () => ({ text: 'không được gọi' }))
   await loadSampleN5(page)
   expect(all.count).toBe(0)
-  await expect(nav(page).locator('.nav-label')).toHaveText(['Học', 'Kho từ', 'Thống kê', 'Trợ lý', 'Cài đặt'])
+  await expect(nav(page).locator('.nav-label')).toHaveText(['Học', 'Kho từ', 'Tra từ', 'Trợ lý', 'Cài đặt'])
 
   await openAssistant(page)
   await expect(page.locator('.nav-link[aria-current="page"]')).toHaveText('Trợ lý')
@@ -232,8 +232,8 @@ async function longChatOnPhone(page: Page) {
   await expect(box(page)).toBeInViewport({ ratio: 1 })
 
   // Away and back: the screen opens at the end of the chat.
-  await nav(page).getByRole('link', { name: /Thống kê/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Thống kê' })).toBeVisible()
+  await nav(page).getByRole('link', { name: /Cài đặt/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible()
   await openAssistant(page)
   await expect(newest).toBeInViewport()
   await expect(chat(page).getByText('Câu hỏi 1', { exact: true })).not.toBeInViewport()
