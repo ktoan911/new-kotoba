@@ -188,7 +188,7 @@ Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng h�
 Tab **Tra từ** ở thanh dưới (`#/tra-tu?q=…`) là một trang từ điển: một ô tìm kiếm, gõ từ tiếng Nhật (kanji, hiragana, katakana) hoặc nghĩa tiếng Việt (có dấu hay không dấu đều được).
 
 - **Từ vựng**: từ khớp nhất hiện đầy đủ (cách đọc, Hán Việt, các nghĩa đánh số, "Đã có trong tập …" nếu bạn đã có thẻ đó), các từ khác ở mục **Từ liên quan** (bấm để mở). Dữ liệu là khoảng 18.600 từ trong phần ví dụ của dữ liệu Hán tự Mazii đã có trong app (`public/kanji_dict/mazii_kanji.json`), dùng được không cần mạng. Chỉ có từ ghép nằm trong ví dụ của từng chữ Hán, nên có thể thiếu từ.
-- **Tra bằng AI**: khi từ điển ngoại tuyến không có từ, app tự hỏi AI (nếu đã đăng nhập và có mạng); khi có, nút "Nghĩa chi tiết và ví dụ (AI)" cho loại từ, nghĩa, câu ví dụ và cấp JLPT. Mỗi lần là một lượt AI trong ngày.
+- **Tra bằng AI**: khi từ điển ngoại tuyến không có từ, app tự hỏi AI (nếu đã đăng nhập và có mạng); khi có, nút "Nghĩa chi tiết và ví dụ (AI)" cho loại từ, nghĩa, câu ví dụ và cấp JLPT. Mỗi lần tra là một lần gọi AI.
 - **Hán tự**: tab thứ hai, từng chữ Hán của từ cần tra (âm On/Kun, nghĩa, cấu tạo, ví dụ).
 - **Mở trên Mazii**: mở trang tra từ đó trên mazii.net ở tab mới. App không lấy dữ liệu từ trang của Mazii.
 - **Tìm gần đây**: 20 từ tra gần nhất (lưu trên máy này), xoá được.
@@ -224,7 +224,7 @@ Máy chủ chỉ giữ số liệu: số thẻ cần ôn mỗi ngày, việc cò
 
 ## Trợ lý AI (DeepInfra)
 
-AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra của chủ app** đặt trên Vercel (`DEEPINFRA_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model, khóa, tắt chế độ suy nghĩ (`reasoning_effort: "none"`) rồi chuyển tới DeepInfra. Chỉ tài khoản đã đăng nhập mới dùng được; mỗi tài khoản tối đa 30 lượt AI mỗi ngày (`AI_DAILY_LIMIT`), để một người không dùng hết hạn mức chung của khóa. Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
+AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra của chủ app** đặt trên Vercel (`DEEPINFRA_API_KEY`, xem "Cài đặt máy chủ"); người dùng không dán khóa. Trình duyệt gửi yêu cầu tới `/api/ai` kèm mã tài khoản, máy chủ thêm model, khóa, tắt chế độ suy nghĩ (`reasoning_effort: "none"`) rồi chuyển tới DeepInfra. Chỉ tài khoản đã đăng nhập mới dùng được; mặc định không giới hạn số lượt AI (đặt `AI_DAILY_LIMIT` để giới hạn mỗi tài khoản). Học xong bài có **Đặt câu với từ vừa học**; Học có nút 💬 **Luyện giao tiếp**.
 
 **Nhập vai** (thẻ đầu của Luyện giao tiếp) dạy theo nhiệm vụ: mỗi buổi là một việc thật cần làm xong bằng tiếng Nhật, xong việc là chính, sai nhỏ không sao. Cách làm dựa trên cách dạy hội thoại của Quỹ Giao lưu Quốc tế Nhật Bản (thẻ vai có vai, hoàn cảnh, mục đích, các bước, viết bằng tiếng mẹ đẻ; hội thoại cần 情報差・選択権・反応), các Can-do đời sống và công việc của いろどり, cách dạy theo nhiệm vụ (trước, trong, sau nhiệm vụ) và nghiên cứu về sửa lỗi (để người học tự sửa với gợi ý hiệu quả hơn đưa đáp án ngay; làm lại cùng nhiệm vụ giúp nói trôi chảy hơn).
 - **Chọn**: cấp **N5–N1** (nhớ trên máy), lĩnh vực (Đời sống / Công việc / Giao lưu) và một trong 16 thẻ vai (`src/ai/kaiwaScenarios.ts`: báo điều hoà hỏng, nói chuyện tiếng ồn với hàng xóm, đặt lịch khám, xin sếp nghỉ phép, báo trễ hạn, nhận điện thoại ghi lời nhắn, phỏng vấn làm thêm, rủ bạn đi xem pháo hoa…), hoặc **Tự tạo tình huống** (gõ một dòng, AI dựng thẻ vai, 1 lượt).
@@ -253,7 +253,7 @@ AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra 
 - Model: `Qwen/Qwen4-35B-A3B` trên DeepInfra, ghi cố định trong mã (`AI_MODEL`, `src/account/protocol.ts`). Trình duyệt chỉ gọi `/api/ai` của app; máy chủ gọi `https://api.deepinfra.com/v1/openai/chat/completions`.
 - **Chỉ gửi khi bạn bấm.** Mỗi lượt gửi câu của bạn và hai mặt của các thẻ mục tiêu (mỗi mặt cắt còn 120 ký tự). Không gửi ID, tên tập, lịch sử ôn hay khóa Turso.
 - Khóa DeepInfra chỉ nằm trên máy chủ (Vercel), không bao giờ tới trình duyệt.
-- DeepInfra tính tiền theo token (Qwen4-35B-A3B rất rẻ). Hai giới hạn `AI_DAILY_LIMIT` và `AI_GLOBAL_DAILY_LIMIT` giữ hóa đơn của chủ app trong tầm. Khóa sai hoặc tài khoản DeepInfra hết tiền thì app báo "AI trên máy chủ chưa sẵn sàng…".
+- DeepInfra tính tiền theo token (Qwen4-35B-A3B rất rẻ). Mặc định không giới hạn lượt AI; nếu hóa đơn lên cao (ai cũng tạo được tài khoản), đặt `AI_DAILY_LIMIT` và/hoặc `AI_GLOBAL_DAILY_LIMIT` trên Vercel. Khóa sai hoặc tài khoản DeepInfra hết tiền thì app báo "AI trên máy chủ chưa sẵn sàng…".
 - Mỗi lượt chờ tối đa 30 giây, có nút **Dừng**; mất mạng thì vẫn sửa câu được, nút gửi tắt cho tới khi có mạng.
 - Phiên luyện chỉ ở trong bộ nhớ: tải lại trang là mất, không ghi lịch ôn, không tính chuỗi.
 - Kiểm thử không gọi DeepInfra thật: Vitest thay `fetch` (`setAiFetch`), Playwright giả lập `/api/ai` (`e2e/practice.spec.ts`, `e2e/assistant.spec.ts`).
@@ -285,15 +285,15 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 | `ACCOUNT_SECRET` | chuỗi ở bước 2 (đừng đổi về sau: đổi là mọi tài khoản thành tài khoản mới) |
 | `DEEPINFRA_API_KEY` | khóa DeepInfra |
 | `LEGACY_PASSWORD` | mật khẩu của tài khoản chủ app (nhận dữ liệu cũ). **Chọn mật khẩu mới, dài, chưa từng ghi ở đâu**: repo này công khai |
-| `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày, mặc định 30 |
-| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app, mặc định 90 (để giới hạn tiền DeepInfra) |
+| `AI_DAILY_LIMIT` | (tùy chọn) số lượt AI mỗi tài khoản mỗi ngày; không đặt thì không giới hạn |
+| `AI_GLOBAL_DAILY_LIMIT` | (tùy chọn) tổng lượt AI mỗi ngày của cả app; không đặt thì không giới hạn |
 | `ACCOUNT_CREATE_DAILY_LIMIT` | (tùy chọn) số tài khoản mới mỗi ngày từ một địa chỉ IP, mặc định 5 |
 | `SYNC_ACCOUNT_MAX_ROWS` | (tùy chọn) số dòng tối đa một tài khoản lưu trên máy chủ, mặc định 200000 |
 
 5. **Deployments → Redeploy** bản mới nhất (biến môi trường chỉ có hiệu lực sau khi deploy lại).
 6. Trên từng máy đang có dữ liệu: mở app, đăng nhập bằng mật khẩu chủ app, đợi "Đồng bộ lần cuối" hiện ra.
 
-**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì làm theo **Đổi mật khẩu** dưới đây. Không bao giờ ghi mật khẩu thật vào repo (repo công khai): test dùng mật khẩu giả. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP (`ACCOUNT_CREATE_DAILY_LIMIT`; đặt `0` để không ai tạo thêm tài khoản), 30 lượt AI mỗi tài khoản và 90 lượt AI cả app mỗi ngày (`AI_DAILY_LIMIT`, `AI_GLOBAL_DAILY_LIMIT`), và 1.000.000 bản ghi đồng bộ mỗi tài khoản, kể cả bản ghi đã xóa (`SYNC_ACCOUNT_MAX_ROWS`). Khi tài khoản đầy, máy vẫn nhận thay đổi từ các máy khác, chỉ không gửi được thay đổi mới. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
+**An toàn**: mật khẩu là tài khoản, nên ai biết mật khẩu là vào được; máy chủ chỉ lưu HMAC của mật khẩu và bản băm của mã đăng nhập, không lưu mật khẩu. Mã đăng nhập nằm trong trình duyệt cho tới khi đăng xuất, và không đổi được mật khẩu: muốn "đổi" thì làm theo **Đổi mật khẩu** dưới đây. Không bao giờ ghi mật khẩu thật vào repo (repo công khai): test dùng mật khẩu giả. Máy chủ giới hạn 10 lần đăng nhập mỗi phút và 5 tài khoản mới mỗi ngày từ một địa chỉ IP (`ACCOUNT_CREATE_DAILY_LIMIT`; đặt `0` để không ai tạo thêm tài khoản), lượt AI không giới hạn trừ khi đặt `AI_DAILY_LIMIT` / `AI_GLOBAL_DAILY_LIMIT`, và 1.000.000 bản ghi đồng bộ mỗi tài khoản, kể cả bản ghi đã xóa (`SYNC_ACCOUNT_MAX_ROWS`). Khi tài khoản đầy, máy vẫn nhận thay đổi từ các máy khác, chỉ không gửi được thay đổi mới. Thẻ quá lớn (ảnh cũ của giai đoạn 1) không đồng bộ được, vẫn nằm trên máy.
 
 **Đổi mật khẩu** (mật khẩu là tài khoản, nên mật khẩu mới là tài khoản mới):
 

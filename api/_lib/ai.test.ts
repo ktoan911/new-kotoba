@@ -172,13 +172,10 @@ describe('POST /api/ai', () => {
     expect((await ask(g.deps, a)).status).toBe(200)
   })
 
-  it('counts 30 a day by default', async () => {
+  it('has no cap by default', async () => {
     const g = withAi()
     const a = await signUp(g.deps, 'account a')
-    for (let i = 0; i < 30; i++) expect((await ask(g.deps, a)).status).toBe(200)
-    const res = await ask(g.deps, a)
-    expect(res.status).toBe(429)
-    expect(((await res.json()) as ApiError).error.message).toContain('Limit 30.')
+    for (let i = 0; i < 120; i++) expect((await ask(g.deps, a)).status).toBe(200)
   })
 
   it('answers 502 when DeepInfra cannot be reached (the call still counts)', async () => {
@@ -204,7 +201,7 @@ describe('POST /api/ai', () => {
   })
 
   it('counts under the account key (SHA-256 of the token), never the token', async () => {
-    const g = withAi()
+    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '5' })
     const a = await signUp(g.deps, 'account a')
     await ask(g.deps, a)
     expect(usage(g)).toEqual({ [await accountKey(a)]: 1, [ALL_ACCOUNTS]: 1 })
@@ -264,8 +261,8 @@ describe('POST /api/ai', () => {
     expect(counts[await accountKey(a)]).toBeLessThanOrEqual(2)
   })
 
-  it('counts 90 a day for the whole app by default', async () => {
-    const g = withAi({ ...ENV, AI_DAILY_LIMIT: '1000' })
+  it('caps the whole app only when AI_GLOBAL_DAILY_LIMIT is set', async () => {
+    const g = withAi({ ...ENV, AI_GLOBAL_DAILY_LIMIT: '90' })
     const a = await signUp(g.deps, 'account a')
     for (let i = 0; i < 90; i++) expect((await ask(g.deps, a)).status).toBe(200)
     const res = await ask(g.deps, a)
@@ -313,19 +310,19 @@ describe('POST /api/ai', () => {
 })
 
 describe('the daily limit', () => {
-  it('reads AI_DAILY_LIMIT, else 30', () => {
-    expect(dailyLimit({})).toBe(30)
+  it('reads AI_DAILY_LIMIT, else no cap', () => {
+    expect(dailyLimit({})).toBeNull()
     expect(dailyLimit({ AI_DAILY_LIMIT: ' 50 ' })).toBe(50)
     expect(dailyLimit({ AI_DAILY_LIMIT: '0' })).toBe(0)
-    expect(dailyLimit({ AI_DAILY_LIMIT: 'lots' })).toBe(30)
-    expect(dailyLimit({ AI_DAILY_LIMIT: '-1' })).toBe(30)
+    expect(dailyLimit({ AI_DAILY_LIMIT: 'lots' })).toBeNull()
+    expect(dailyLimit({ AI_DAILY_LIMIT: '-1' })).toBeNull()
   })
 
-  it('reads AI_GLOBAL_DAILY_LIMIT, else 90', () => {
-    expect(globalDailyLimit({})).toBe(90)
+  it('reads AI_GLOBAL_DAILY_LIMIT, else no cap', () => {
+    expect(globalDailyLimit({})).toBeNull()
     expect(globalDailyLimit({ AI_GLOBAL_DAILY_LIMIT: ' 95 ' })).toBe(95)
     expect(globalDailyLimit({ AI_GLOBAL_DAILY_LIMIT: '0' })).toBe(0)
-    expect(globalDailyLimit({ AI_GLOBAL_DAILY_LIMIT: 'lots' })).toBe(90)
+    expect(globalDailyLimit({ AI_GLOBAL_DAILY_LIMIT: 'lots' })).toBeNull()
   })
 
   it('writes the time to the next UTC midnight for the client’s 429 reader', () => {
