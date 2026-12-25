@@ -65,8 +65,8 @@ test.describe('ứng dụng mở từ icon trên màn hình chính', () => {
 
     // Another screen starts at its top.
     await page.evaluate(() => document.getElementById('main')!.scrollTo(0, 400))
-    await nav.getByRole('link', { name: /Thống kê/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Thống kê' })).toBeVisible()
+    await nav.getByRole('link', { name: /Cài đặt/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cài đặt' })).toBeVisible()
     expect((await scroll()).main).toBe(0)
   })
 

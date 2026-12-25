@@ -554,7 +554,8 @@ const importText: ToolDef = {
 /** Settings the Trợ lý may change; notifications need the learner's own tap (browser permission). */
 const SETTING_KEYS: (keyof Settings)[] = [
   'newPerDay', 'maxReviewsPerDay', 'desiredRetention', 'learningSteps', 'relearningSteps', 'dayStartsAt', 'reminderTime',
-  'minDailyGoal', 'theme', 'maximumInterval', 'enableFuzz', 'speechRate', 'leechAutoSuspend', 'showBackFirst', 'selectedDeckIds',
+  'minDailyGoal', 'theme', 'maximumInterval', 'enableFuzz', 'speechRate', 'leechAutoSuspend', 'showBackFirst', 'shuffleReviews',
+  'selectedDeckIds',
 ]
 
 const updateSettings: ToolDef = {
@@ -562,7 +563,7 @@ const updateSettings: ToolDef = {
     'update_settings',
     'Change settings; changes holds only keys to change: newPerDay, maxReviewsPerDay, desiredRetention (0.8-0.97), learningSteps, relearningSteps ' +
       '(["1m","10m"]), dayStartsAt (hour), reminderTime ("HH:MM"), minDailyGoal, theme (auto|light|dark), maximumInterval, enableFuzz, speechRate (0.5-1.5), ' +
-      'leechAutoSuspend, showBackFirst, selectedDeckIds (decks studied today, [] = all).',
+      'leechAutoSuspend, showBackFirst, shuffleReviews (mix the order of the day\'s reviews), selectedDeckIds (decks studied today, [] = all).',
     { changes: { type: 'object' } },
     ['changes'],
   ),

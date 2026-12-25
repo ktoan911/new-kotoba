@@ -1,7 +1,7 @@
 import type { Card, Deck, Note, ReviewLog, Settings } from '../../db/types'
 import { subtreeIds } from '../decks'
 import { starredOnlyDeckIds, starredReviewToday } from '../starred'
-import { nextDayStart } from './day'
+import { dayKey, nextDayStart } from './day'
 import { NewLimits, reviewLimitRemaining } from './queueLimits'
 
 /** Daily study queue (TK §7.3–7.4): one card per note. Pure: all data comes in through `QueueInput`. */
@@ -72,6 +72,29 @@ function selectedDecks(decks: Deck[], deckIds: string[]): Set<string> {
   return subtreeIds(decks, roots)
 }
 
+/** FNV-1a, 32 bits: a stable number for a string. */
+function hash(s: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
+}
+
+/**
+ * "Trộn thứ tự thẻ ôn": the day's reviews in an order mixed by the day (`seed`) and each card's id, so it stays
+ * the same all day while cards are answered; no seed keeps them as they are (by due time). Which cards are due
+ * is decided before: only their order changes.
+ */
+export function mixReviews(cards: Card[], seed: string | undefined): Card[] {
+  if (seed === undefined) return cards
+  return cards
+    .map((c) => ({ c, k: hash(`${seed}:${c.id}`) }))
+    .sort((a, b) => a.k - b.k || (a.c.id < b.c.id ? -1 : 1))
+    .map((x) => x.c)
+}
+
 export function buildQueue(input: QueueInput): QueueResult {
   const { cards, notes, decks, settings, now } = input
   const allowedDecks = selectedDecks(decks, input.deckIds)
@@ -110,7 +133,10 @@ export function buildQueue(input: QueueInput): QueueResult {
   starredNew.sort(byNoteAge)
   plannedNew.sort(byNoteAge)
 
-  const dueReviews = [...starredReviews, ...reviews.slice(0, reviewLimitRemaining(input.logsToday, settings))]
+  const dueReviews = mixReviews(
+    [...starredReviews, ...reviews.slice(0, reviewLimitRemaining(input.logsToday, settings))],
+    settings.shuffleReviews ? dayKey(now, settings.dayStartsAt) : undefined,
+  )
 
   const limits = newLimits(input)
   const newCards: Card[] = [...plannedNew, ...starredNew].map((x) => x.card)

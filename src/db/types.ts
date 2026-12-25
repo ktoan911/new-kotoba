@@ -105,6 +105,8 @@ export interface Settings {
   leechAutoSuspend: boolean
   /** Show the back of the card first (display only; the schedule is the same). */
   showBackFirst: boolean
+  /** Mix the order of the day's reviews (the same order all day); new words keep their order. */
+  shuffleReviews: boolean
   selectedDeckIds: string[]
   notificationsEnabled: boolean
 }

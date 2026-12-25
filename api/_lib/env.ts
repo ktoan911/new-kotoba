@@ -16,6 +16,8 @@ export type EnvName =
   | 'VAPID_PRIVATE_KEY'
   | 'VAPID_SUBJECT'
   | 'CRON_SECRET'
+  | 'VERCEL_GIT_REPO_OWNER'
+  | 'VERCEL_GIT_REPO_SLUG'
 
 /** The variables a function needs; a missing or empty one is 503 `not_configured`. */
 export function need<K extends EnvName>(env: Record<string, string | undefined>, ...names: K[]): Record<K, string> {

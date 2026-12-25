@@ -1,91 +1,196 @@
-/* Tra từ */
+/* Tra từ: a dictionary screen (one search box, the word in full, related words, its kanji). */
+
+.lookup-page {
+  padding-top: 0;
+}
+
+.lookup-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
 
 .lookup-form {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  min-height: 48px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
 }
 
 .lookup-input {
   flex: 1;
   min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
   font-size: var(--fs-lg);
+}
+
+.lookup-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.lookup-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.lookup-tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.lookup-tabs button {
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lookup-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-text);
 }
 
 .lookup-results {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .lookup-h {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-md);
-}
-
-.lookup-h-note {
-  margin-left: var(--space-1);
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--fs-sm);
-  font-weight: 400;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.lookup-list {
+/* One word, in full */
+
+.lookup-entry {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.lookup-ai {
   display: grid;
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.lookup-entry + .lookup-entry {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.lookup-entry-head {
+.lookup-entry-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
-.lookup-word {
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.lookup-entry-word {
+  display: grid;
+  min-width: 0;
 }
 
 .lookup-reading {
   color: var(--color-text-muted);
+  font-size: var(--fs-sm);
 }
 
-.lookup-hv,
+.lookup-word {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lookup-entry-big .lookup-word {
+  font-size: 2.25rem;
+}
+
+.lookup-entry-tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.lookup-hv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  color: var(--color-primary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .lookup-tag {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-surface-sunken);
+  color: var(--color-text);
   font-size: var(--fs-xs);
-  letter-spacing: 0.02em;
 }
 
-.lookup-kind {
+.lookup-owned {
   margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
+  color: var(--color-known);
   font-size: var(--fs-sm);
 }
 
-.lookup-meaning {
-  margin: var(--space-1) 0 0;
-  overflow-wrap: anywhere;
+.lookup-kind {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.lookup-meanings {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.4em;
+}
+
+.lookup-meanings li + li {
+  margin-top: var(--space-1);
+}
+
+.lookup-entry-big .lookup-meanings {
+  font-size: var(--fs-lg);
 }
 
 .lookup-examples {
-  margin: var(--space-2) 0 0;
-  padding-left: 1.2em;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  list-style: none;
 }
 
 .lookup-examples li + li {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 .lookup-example-vi {
@@ -94,90 +199,155 @@
   font-size: var(--fs-sm);
 }
 
-.lookup-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
+/* Lists: related words, history */
 
-.lookup-note a {
+.lookup-related,
+.lookup-history {
   display: grid;
-  gap: 2px;
-  padding: var(--space-2) 0;
-  color: inherit;
-  text-decoration: none;
+  gap: var(--space-2);
 }
 
-.lookup-note + .lookup-note {
+.lookup-related ul,
+.lookup-history ul {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  list-style: none;
+  overflow: hidden;
+}
+
+.lookup-related li + li,
+.lookup-history li + li {
   border-top: 1px solid var(--color-border);
 }
 
-.lookup-note .lookup-word {
-  font-size: var(--fs-lg);
-}
-
-.lookup-deck {
-  color: var(--color-text-muted);
-  font-size: var(--fs-xs);
-}
-
-.lookup-kanji {
+.lookup-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lookup-kanji-btn {
-  display: grid;
-  justify-items: center;
-  min-width: 64px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
   color: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.lookup-kanji-char {
-  font-size: 1.75rem;
-  line-height: 1.2;
+.lookup-row:hover {
+  background: var(--color-surface-sunken);
 }
 
-.lookup-kanji-hv {
+.lookup-history .lookup-row {
+  align-items: center;
+  color: var(--color-text);
+}
+
+.lookup-history .lookup-row .icon {
   color: var(--color-text-muted);
-  font-size: var(--fs-xs);
+}
+
+.lookup-row-word {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.lookup-row-reading {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.lookup-row-meaning {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lookup-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lookup-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+/* The AI */
+
+.lookup-ai-row {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.lookup-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
 }
 
 .lookup-empty,
+.lookup-hint,
 .lookup-ai-hint {
   margin: 0;
   color: var(--color-text-muted);
 }
 
+.lookup-hint {
+  padding: var(--space-4) 0;
+  text-align: center;
+}
+
 .lookup-ai-hint {
-  margin-top: var(--space-3);
   font-size: var(--fs-xs);
 }
 
 .lookup-note-vi {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-info-bg);
 }
 
 .lookup-mazii {
-  margin: 0;
-  color: var(--color-text-muted);
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-sm);
+  text-align: center;
 }
 
 .lookup-mazii a {
   color: var(--color-link);
+}
+
+.lookup-kanji-tab {
+  padding-bottom: var(--space-4);
+}
+
+/* From 768 px the tab bar is at the top: the search box scrolls with the page under it. */
+@media (min-width: 768px) {
+  .lookup-top {
+    position: static;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-5) 0 0;
+    border-bottom: 0;
+  }
 }

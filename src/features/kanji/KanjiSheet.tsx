@@ -23,7 +23,7 @@ export default function KanjiSheet({ text, open, onClose }: KanjiSheetProps) {
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; dict: Map<string, KanjiEntry> }
 
 /** Mounted with each opening of the sheet, so every opening starts from the (memoized) dictionary. */
-function KanjiList({ text }: { text: string }) {
+export function KanjiList({ text }: { text: string }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 

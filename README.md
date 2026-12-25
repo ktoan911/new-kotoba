@@ -8,7 +8,7 @@
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
 - **Tra Hán tự ngoại tuyến**. Bôi đen chữ trên thẻ rồi bấm “Tra Hán tự”, hoặc bấm 漢 để tra cả mặt thẻ. Bảng tra có 6.359 chữ với số nét, nghĩa và các âm đọc có sẵn. Chữ từ Mazii có thêm cấp JLPT và các mục **Cấu tạo**, **Ví dụ**, **Bình luận** khi có dữ liệu.
 - **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
-- **Thống kê**: chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
+- **Thống kê** (mở từ dòng "Hôm nay … · chuỗi … ngày" ở Học, hoặc ở đầu Cài đặt): chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 
 Không máy chủ, không tài khoản: mọi dữ liệu nằm trong trình duyệt của bạn. Trợ lý AI chạy qua máy chủ của chủ app, dùng model Qwen4-35B-A3B trên DeepInfra (xem "Trợ lý AI (DeepInfra)"). Đây là **giai đoạn 1.5** (thiết kế lại sau giai đoạn 1); thiết kế ở `docs/superpowers/specs/2026-12-10-kotoba-redesign-design.md`, yêu cầu gốc ở `docs/requirements.md` (chỗ nào mâu thuẫn thì bản thiết kế lại thắng). Đã bỏ khỏi app: Luyện tập, Tra từ, chế độ gõ đáp án, nhiều loại thẻ, khối "cách đọc kanji", kiểm tra Hán Việt khi nhập, nhập JSON/văn bản tự do kiểu cũ.
@@ -185,19 +185,19 @@ Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng h�
 
 ## Tra từ
 
-**Kho từ → Tra từ** (đường dẫn `#/tra-tu?q=…`) tra một từ tiếng Nhật (kanji, hiragana hay katakana đều được) hoặc một nghĩa tiếng Việt (có dấu hay không dấu đều được):
+Tab **Tra từ** ở thanh dưới (`#/tra-tu?q=…`) là một trang từ điển: một ô tìm kiếm, gõ từ tiếng Nhật (kanji, hiragana, katakana) hoặc nghĩa tiếng Việt (có dấu hay không dấu đều được).
 
-- **Trong thẻ của bạn**: thẻ có từ đó ở mặt trước hoặc mặt sau, kèm tên tập.
-- **Từ điển (Mazii, không cần mạng)**: khoảng 18.600 từ lấy từ phần ví dụ của dữ liệu Hán tự Mazii đã có trong app (`public/kanji_dict/mazii_kanji.json`), gồm cách đọc, Hán Việt và nghĩa tiếng Việt. Từ điển này chỉ có các từ ghép xuất hiện trong ví dụ của từng chữ Hán, nên có thể thiếu từ.
-- **Hán tự**: từng chữ Hán trong từ cần tra; bấm vào để mở bảng tra Hán tự.
-- **Tra bằng AI**: bấm nút thì AI trả 1–3 mục từ với cách đọc, Hán Việt, loại từ, nghĩa tiếng Việt, câu ví dụ và cấp JLPT. Cần đăng nhập và mỗi lần tra tính một lượt AI trong ngày.
-- **Xem trên Mazii**: mở trang tra từ đó trên mazii.net ở tab mới. App không lấy dữ liệu từ trang của Mazii.
+- **Từ vựng**: từ khớp nhất hiện đầy đủ (cách đọc, Hán Việt, các nghĩa đánh số, "Đã có trong tập …" nếu bạn đã có thẻ đó), các từ khác ở mục **Từ liên quan** (bấm để mở). Dữ liệu là khoảng 18.600 từ trong phần ví dụ của dữ liệu Hán tự Mazii đã có trong app (`public/kanji_dict/mazii_kanji.json`), dùng được không cần mạng. Chỉ có từ ghép nằm trong ví dụ của từng chữ Hán, nên có thể thiếu từ.
+- **Tra bằng AI**: khi từ điển ngoại tuyến không có từ, app tự hỏi AI (nếu đã đăng nhập và có mạng); khi có, nút "Nghĩa chi tiết và ví dụ (AI)" cho loại từ, nghĩa, câu ví dụ và cấp JLPT. Mỗi lần là một lượt AI trong ngày.
+- **Hán tự**: tab thứ hai, từng chữ Hán của từ cần tra (âm On/Kun, nghĩa, cấu tạo, ví dụ).
+- **Mở trên Mazii**: mở trang tra từ đó trên mazii.net ở tab mới. App không lấy dữ liệu từ trang của Mazii.
+- **Tìm gần đây**: 20 từ tra gần nhất (lưu trên máy này), xoá được.
 
-Từ nào cũng có nút **Thêm vào tập**: sửa được hai mặt thẻ trước khi thêm. App nhớ tập dùng lần trước.
+Nút **+** ở mỗi từ thêm từ đó thành thẻ (sửa được hai mặt trước khi thêm). App nhớ tập dùng lần trước.
 
 ## Báo cáo tuần
 
-**Thống kê → Báo cáo tuần** (`#/bao-cao-tuan`) tóm tắt một tuần học, từ thứ Hai đến Chủ nhật (theo ngày học, bắt đầu lúc "Ngày mới bắt đầu lúc"): số ngày học, từ mới, lượt ôn, tỉ lệ nhớ đúng, thời gian học, số từ đã dùng khi Đặt câu hoặc Nhập vai, lượt ôn mỗi ngày, các ngày làm xong lộ trình, những từ quên từ hai lần trở lên và danh sách từ mới. Mỗi số đều kèm so sánh với tuần trước. Hai nút mũi tên chuyển sang tuần khác, và nút Chia sẻ chép báo cáo ra một dòng.
+**Báo cáo tuần** (`#/bao-cao-tuan`, mở từ Cài đặt hoặc Thống kê) tóm tắt một tuần học, từ thứ Hai đến Chủ nhật (theo ngày học, bắt đầu lúc "Ngày mới bắt đầu lúc"): số ngày học, từ mới, lượt ôn, tỉ lệ nhớ đúng, thời gian học, số từ đã dùng khi Đặt câu hoặc Nhập vai, lượt ôn mỗi ngày, các ngày làm xong lộ trình, những từ quên từ hai lần trở lên và danh sách từ mới. Mỗi số đều kèm so sánh với tuần trước. Hai nút mũi tên chuyển sang tuần khác, và nút Chia sẻ chép báo cáo ra một dòng.
 
 Báo cáo của một tuần có đủ từ **18:00 Chủ nhật**. Từ lúc đó, nếu tuần có học, chuông Thông báo ở Học báo trong ba ngày hoặc đến khi bạn mở báo cáo. Nếu đã bật thông báo đẩy, máy cũng nhận một thông báo.
 
@@ -207,14 +207,11 @@ Nhắc học trên điện thoại cả khi app đang đóng: đến giờ nhắ
 
 Máy chủ chỉ giữ số liệu: số thẻ cần ôn mỗi ngày, việc còn lại của lộ trình (ví dụ "đặt câu với 3 từ") và dòng tóm tắt tuần, không giữ từ vựng. App gửi các số này khi mở và khi chuyển sang nền. Bản gửi đi được mã hóa theo chuẩn Web Push (RFC 8291) và ký VAPID (RFC 8292). App tự làm phần này bằng WebCrypto, không dùng thư viện ngoài (`api/_lib/webpush.ts`).
 
-### Cài đặt (chủ app làm một lần)
+### Không cần cài gì thêm
 
-1. Tạo khóa trên máy của bạn: `node scripts/vapid-keys.mjs`. Lệnh in ra ba dòng `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và `CRON_SECRET`. Giữ kín hai giá trị sau.
-2. Vào Vercel → Settings → Environment Variables, thêm ba biến đó và `VAPID_SUBJECT=mailto:<email của bạn>`, rồi Redeploy.
-3. Vào GitHub → repo → Settings → Secrets and variables → Actions → New repository secret, thêm `CRON_SECRET` với cùng giá trị như trên Vercel. Nếu app không nằm ở `https://new-kotoba.vercel.app`, thêm cả `APP_URL`.
-4. Workflow `.github/workflows/push-tick.yml` gọi `POST /api/push` (`op: tick`) 15 phút một lần, nên thông báo có thể đến trễ tới khoảng 15–30 phút. Chạy tay ở tab Actions → push-tick → Run workflow. Khi chưa có `CRON_SECRET`, workflow bỏ qua. GitHub sẽ tạm dừng lịch chạy nếu repo không có hoạt động gì trong 60 ngày.
-
-Khi chưa đặt khóa, nút bật thông báo đẩy báo "Máy chủ chưa cài khóa thông báo đẩy". Đổi khóa VAPID thì mọi máy phải bật lại thông báo đẩy.
+- **Khóa VAPID**: lần đầu cần, máy chủ tự tạo một cặp khóa và cất trong Turso (bảng `kotoba_push_keys`). Đặt `VAPID_PUBLIC_KEY` và `VAPID_PRIVATE_KEY` trên Vercel thì máy chủ dùng cặp đó thay thế (tạo bằng `node scripts/vapid-keys.mjs`); đổi khóa thì mọi máy phải bật lại thông báo đẩy. `VAPID_SUBJECT` mặc định là địa chỉ https của app.
+- **Lịch gửi**: workflow `.github/workflows/push-tick.yml` gọi `POST /api/push` (`op: tick`) vào phút 7, 22, 37, 52 mỗi giờ. Nó chứng minh với máy chủ bằng token OIDC GitHub cấp cho mỗi lần chạy (`audience: kotoba-push`); máy chủ kiểm tra chữ ký theo khóa công khai của GitHub và chỉ nhận đúng workflow này của repo (`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG`, mặc định `ktoan911/new-kotoba`) trên nhánh `main`. `CRON_SECRET` trên Vercel (gửi dạng `Authorization: Bearer …`) vẫn dùng được nếu muốn gọi từ nơi khác. Biến repo `APP_URL` khi app không ở `new-kotoba.vercel.app`.
+- GitHub có thể chạy lịch trễ (khi đông, có lúc trễ cả tiếng), nên thông báo có thể đến muộn hơn giờ nhắc; nhắc vẫn được gửi đến 23:00. GitHub tạm dừng lịch chạy khi repo không có hoạt động gì trong 60 ngày (bật lại ở tab Actions). Chạy tay: Actions → push-tick → Run workflow.
 
 ## Từ cần ôn (Thống kê)
 
@@ -238,7 +235,7 @@ AI dùng model **`Qwen/Qwen4-35B-A3B` trên DeepInfra** với **khóa DeepInfra 
 
 **Đặt câu**: viết một câu, AI sửa và giải thích. Có từ mục tiêu thì **Đặt vào tình huống** (1 lượt): mỗi từ một tình huống đời thật (ở đâu, với ai, muốn nói ý gì, có thể kèm câu người kia nói) và một mẹo dùng từ; câu của bạn được xét cả độ hợp tình huống, kèm tối đa 2 **cách nói khác** (thân mật / lịch sự).
 
-**Trợ lý** (tab thứ năm `#/tro-ly`): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
+**Trợ lý** (tab `#/tro-ly`, giữa Tra từ và Cài đặt): nhắn bằng tiếng Việt để hỏi về tiếng Nhật, hoặc **nhờ làm mọi việc trong app**: "thêm 猫, 犬 vào N5 rồi gắn sao", "tìm các từ hay quên và tạm ẩn từ 鳥", "tạo tập N4 › Bài 2 rồi nhập danh sách này…", "đổi giao diện tối, 15 từ mới mỗi ngày", "chỉ học từ gắn sao của N5 trong 3 ngày", "tải file sao lưu", "mở Thống kê"…
 
 **Hỏi AI về thẻ này** (nút ✦ ở góc thẻ trong Học và Thẻ ghi nhớ): mở Trợ lý kèm thẻ đang xem; câu hỏi tiếp theo (gõ, hoặc bấm "Giải thích từ này", "Cho thêm ví dụ", "Phân biệt với từ gần nghĩa", "Mẹo nhớ từ này") được gửi kèm id, tập, hai mặt của thẻ, nên "từ này" là thẻ đó và Trợ lý sửa được chính thẻ đó khi bạn nhờ. Chat chỉ hiện "Về thẻ: …"; bấm ✕ để bỏ thẻ trước khi gửi.
 
@@ -448,6 +445,9 @@ Khi có bản mới, app hiện "Có bản mới, tải lại?"; bấm **Tải l
 
 
 ## Quyết định
+
+- Thanh điều hướng: Học, Kho từ, **Tra từ**, (Trợ lý), Cài đặt. Thống kê ra khỏi thanh: mở từ dòng chuỗi ngày ở Học và từ đầu Cài đặt (thuộc tab Học). `#/lookup` mở Tra từ.
+- Thẻ ôn trong ngày ra theo thứ tự trộn (Cài đặt → Thẻ học → "Trộn thứ tự thẻ ôn", bật sẵn): thứ tự theo băm của ngày và mã thẻ, nên giữ nguyên suốt ngày; thẻ nào đến hạn vẫn như cũ, từ mới vẫn theo thứ tự thêm.
 
 Mọi quyết định không có sẵn trong yêu cầu/thiết kế, gom theo chủ đề. Phần đầu là của **thiết kế lại giai đoạn 1.5** (mới nhất, thắng khi mâu thuẫn); các phần sau là của giai đoạn 1, chỉ giữ những mục còn áp dụng (mục đã bị thay đã bỏ hoặc ghi rõ).
 

@@ -117,6 +117,8 @@ describe('useStudySession', () => {
       const fsrs = { ...c.fsrs, state: 2 as const, reps: 3, stability: 5, difficulty: 5, scheduled_days: 3 }
       await d.cards.update(c.id, { fsrs: { ...fsrs, last_review: reviewed, due: Date.now() - 60_000 + order } })
     }
+    // Reviews by due time here (no mixing).
+    await saveSettings(d, { shuffleReviews: false })
     const { result } = renderHook(() => useStudySession())
     await waitFor(() => expect(result.current.card?.noteId).toBe(n1.id))
     expect(result.current.counts.review).toBe(2)

@@ -277,9 +277,10 @@ export default function StudyPage() {
                 </li>
               </ul>
               {progress && (
-                <p className="study-streak">
+                <Link className="study-streak" to="/stats" title="Xem thống kê">
                   Hôm nay {progress.today}/{progress.goal} · chuỗi {progress.streak} ngày
-                </p>
+                  <Icon name="stats" size={14} />
+                </Link>
               )}
             </div>
           </>

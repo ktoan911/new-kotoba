@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speechRate: 1,
   leechAutoSuspend: false,
   showBackFirst: false,
+  shuffleReviews: true,
   selectedDeckIds: [],
   notificationsEnabled: false,
 }
@@ -59,6 +60,7 @@ const FIELD_CHECKS: { [K in keyof Settings]: (v: unknown) => boolean } = {
   speechRate: numberIn(0.5, 1.5),
   leechAutoSuspend: (v) => typeof v === 'boolean',
   showBackFirst: (v) => typeof v === 'boolean',
+  shuffleReviews: (v) => typeof v === 'boolean',
   selectedDeckIds: isStringArray,
   notificationsEnabled: (v) => typeof v === 'boolean',
 }

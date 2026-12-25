@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { Settings } from '../../db/types'
 import { useSettings } from '../../hooks/useLiveQuery'
-import Button from '../../ui/Button'
+import Button, { LinkButton } from '../../ui/Button'
 import Icon, { type IconName } from '../../ui/icons'
 import BackupSection from './BackupSection'
 import DangerZone from './DangerZone'
@@ -184,6 +184,16 @@ export default function SettingsPage() {
           <h1 className="page-title">Cài đặt</h1>
           <p className="page-sub">Mọi thay đổi được lưu ngay.</p>
         </div>
+        <div className="page-head-actions">
+          <LinkButton className="btn-sm" to="/stats">
+            <Icon name="stats" />
+            Thống kê
+          </LinkButton>
+          <LinkButton className="btn-sm" to="/bao-cao-tuan">
+            <Icon name="calendar" />
+            Báo cáo tuần
+          </LinkButton>
+        </div>
       </header>
 
       <Section title="Lịch ôn" icon="calendar" anchor="review">
@@ -257,6 +267,12 @@ export default function SettingsPage() {
           hint="Thẻ mở ra ở mặt sau; lật để xem mặt trước. Lịch ôn không đổi."
           checked={s.showBackFirst}
           onChange={(on) => void saveSetting({ showBackFirst: on })}
+        />
+        <Switch
+          label="Trộn thứ tự thẻ ôn"
+          hint="Thẻ ôn trong ngày ra theo thứ tự xáo trộn (giữ nguyên suốt ngày), không theo ngày đến hạn. Từ mới vẫn theo thứ tự."
+          checked={s.shuffleReviews}
+          onChange={(on) => void saveSetting({ shuffleReviews: on })}
         />
         <Switch
           label="Tự tạm ẩn thẻ hay quên"

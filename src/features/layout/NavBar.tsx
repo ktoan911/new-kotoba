@@ -12,9 +12,10 @@ interface NavItem {
 }
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen'] },
-  { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes', '/tra-tu'] },
-  { to: '/stats', label: 'Thống kê', icon: 'stats', match: ['/stats', '/bao-cao-tuan'] },
+  // Thống kê and Báo cáo tuần open from Học (the streak line) and from Cài đặt.
+  { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen', '/stats', '/bao-cao-tuan'] },
+  { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes'] },
+  { to: '/tra-tu', label: 'Tra từ', icon: 'search', match: ['/tra-tu'] },
   { to: '/settings', label: 'Cài đặt', icon: 'settings', match: ['/settings', '/import', '/about'] },
 ]
 

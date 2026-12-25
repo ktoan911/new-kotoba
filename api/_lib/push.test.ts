@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { PushPrefs } from '../../src/account/pushProtocol.js'
+import { GITHUB_JWKS, resetJwksCache } from './githubOidc.js'
 import { decide, handlePush, localParts, studyDay, type PushRow } from './push.js'
 import { bearer, ENV, post, setup, signUp } from './testing.js'
 import { b64urlDecode, b64urlEncode } from './webpush.js'
@@ -91,11 +92,55 @@ describe('POST /api/push', () => {
     return { ...s, v, sent, token, call, setStatus: (n: number) => (status = n) }
   }
 
-  it('gives the public key, and 503 until the keys are set', async () => {
-    const s = setup()
-    expect((await handlePush(post('/api/push', { op: 'key' }), s.deps)).status).toBe(503)
+  it("gives the public key: the host's when set, else one the server makes once and keeps", async () => {
     const w = await world()
     expect(await (await w.call({ op: 'key' }, {})).json()).toEqual({ publicKey: w.v.VAPID_PUBLIC_KEY })
+    const s = setup()
+    const first = (await (await handlePush(post('/api/push', { op: 'key' }), s.deps)).json()) as { publicKey: string }
+    expect(b64urlDecode(first.publicKey)).toHaveLength(65)
+    expect(await (await handlePush(post('/api/push', { op: 'key' }), s.deps)).json()).toEqual(first)
+    expect((await handlePush(post('/api/push', { op: 'key' }), setup({ TURSO_URL: '' }).deps)).status).toBe(503)
+  })
+
+  it("the tick takes GitHub's OIDC token from this repository's push-tick workflow on main", async () => {
+    resetJwksCache()
+    const rsa = (await crypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify'],
+    )) as CryptoKeyPair
+    const jwk = { ...(await crypto.subtle.exportKey('jwk', rsa.publicKey)), kid: 'k1', use: 'sig' }
+    const s = setup()
+    const tursoFetch = s.deps.fetch
+    s.deps.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === GITHUB_JWKS ? Response.json({ keys: [jwk] }) : tursoFetch(input, init)) as typeof fetch
+    const now = Date.parse('2026-12-24T11:00:00Z')
+    s.setNow(now)
+    const enc = (o: unknown) => b64urlEncode(new TextEncoder().encode(JSON.stringify(o)))
+    const token = async (claims: Record<string, unknown>, kid = 'k1') => {
+      const unsigned = `${enc({ alg: 'RS256', typ: 'JWT', kid })}.${enc({
+        iss: 'https://token.actions.githubusercontent.com',
+        aud: 'kotoba-push',
+        exp: now / 1000 + 300,
+        repository: 'ktoan911/new-kotoba',
+        ref: 'refs/heads/main',
+        workflow_ref: 'ktoan911/new-kotoba/.github/workflows/push-tick.yml@refs/heads/main',
+        ...claims,
+      })}`
+      const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', rsa.privateKey, new TextEncoder().encode(unsigned)))
+      return `${unsigned}.${b64urlEncode(sig)}`
+    }
+    const tick = async (t: string) => (await handlePush(post('/api/push', { op: 'tick' }, { authorization: `Bearer ${t}` }), s.deps)).status
+    expect(await tick(await token({}))).toBe(200)
+    expect(await tick(await token({ repository: 'someone/else' }))).toBe(401)
+    expect(await tick(await token({ ref: 'refs/heads/feature' }))).toBe(401)
+    expect(await tick(await token({ workflow_ref: 'ktoan911/new-kotoba/.github/workflows/ci.yml@refs/heads/main' }))).toBe(401)
+    expect(await tick(await token({ aud: 'other' }))).toBe(401)
+    expect(await tick(await token({ exp: now / 1000 - 120 }))).toBe(401)
+    expect(await tick(await token({}, 'unknown'))).toBe(401)
+    const good = await token({})
+    expect(await tick(`${good.slice(0, -4)}AAAA`)).toBe(401)
+    expect(await tick('')).toBe(401)
   })
 
   it('needs an account to subscribe', async () => {
