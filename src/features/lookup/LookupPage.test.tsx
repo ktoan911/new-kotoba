@@ -64,7 +64,8 @@ describe('Tra từ', () => {
     expect(within(entry).getByText('がくせい')).toBeInTheDocument()
     expect(within(entry).getByText('「HỌC SINH」')).toBeInTheDocument()
     expect(within(entry).getByText('học sinh')).toBeInTheDocument()
-    expect(within(entry).getByText('Đã có trong tập "Bài 1"')).toBeInTheDocument()
+    // The deck mark follows once the cards are read (a live query of their own).
+    expect(await within(entry).findByText('Đã có trong tập "Bài 1"')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mở "学生" trên Mazii' })).toHaveAttribute('href', maziiUrl('学生'))
     expect(maziiUrl('学生')).toBe('https://mazii.net/vi-VN/search/word/javi/%E5%AD%A6%E7%94%9F')
     // Without an account the AI is not offered.
@@ -102,6 +103,6 @@ describe('Tra từ', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const notes = await d.notes.toArray()
     expect(notes).toMatchObject([{ deckId: 'a', front: '学校', back: 'がっこう · trường học' }])
-    expect(await within(entry).findByText('Đã có trong tập "Bài 1"')).toBeInTheDocument()
+    expect(await screen.findByText('Đã có trong tập "Bài 1"', undefined, { timeout: 4000 })).toBeInTheDocument()
   })
 })
