@@ -786,6 +786,8 @@ describe('StudyPage — quay lại thẻ trước', () => {
         fsrs: { ...c.fsrs, state: 2, reps: 3, stability: 5, difficulty: 5, scheduled_days: 5, last_review: Date.now() - 5 * day, due: Date.now() - (10 - i) * 1000 },
       })
     }
+    // Reviews by due time here (no mixing).
+    await saveSettings(d, { shuffleReviews: false })
     renderPage()
     await waitFor(() => expect(frontWord()).toBe('一'))
     const seen: string[] = []
