@@ -1,104 +1,80 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { runTask } from '../../ai/client'
 import { useAiReady } from '../../ai/config'
 import { dictionaryTask, LOOKUP_MAX, type DictEntry, type DictResult } from '../../ai/tasks'
 import { AiError, errorMessage } from '../../ai/types'
-import { toHiragana } from '../../ai/wordUse'
 import { getDb } from '../../db/db'
 import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useOnline } from '../../hooks/useOnline'
-import { buildWordIndex, foldVi, searchWords, wordBack, type WordEntry, type WordIndex } from '../../lib/dict/words'
+import { buildWordIndex, searchWords, wordBack, type WordIndex } from '../../lib/dict/words'
 import { deckPath } from '../../lib/decks'
-import { kanjiIn, loadKanjiDict, type KanjiEntry } from '../../lib/kanji/dict'
+import { kanjiIn, loadKanjiDict } from '../../lib/kanji/dict'
 import { speak } from '../../lib/speech'
-import type { Note } from '../../db/types'
-import Button from '../../ui/Button'
 import Icon from '../../ui/icons'
-import KanjiSheet from '../kanji/KanjiSheet'
+import { KanjiList } from '../kanji/KanjiSheet'
 import AddWordDialog, { type NewWord } from './AddWordDialog'
 import './lookup.css'
 
 /** Mazii's own page for a word (opened in a new tab; nothing is fetched from Mazii). */
 export const maziiUrl = (q: string) => `https://mazii.net/vi-VN/search/word/javi/${encodeURIComponent(q)}`
 
-const NOTES_MAX = 10
 const DEBOUNCE_MS = 200
+export const HISTORY_KEY = 'kotoba.lookupHistory'
+const HISTORY_MAX = 20
 
-type Dict = { status: 'loading' } | { status: 'error' } | { status: 'ready'; index: WordIndex; kanji: Map<string, KanjiEntry> }
-type Ai = { status: 'idle' } | { status: 'loading'; q: string } | { status: 'done'; q: string; result: DictResult } | { status: 'error'; q: string; message: string }
+type Dict = { status: 'loading' } | { status: 'error' } | { status: 'ready'; index: WordIndex }
+type Ai = { status: 'loading'; q: string } | { status: 'done'; q: string; result: DictResult } | { status: 'error'; q: string; message: string }
+type Tab = 'tu' | 'han'
 
-/** Your own cards that contain the query (front or back; kana and Vietnamese marks optional). */
-function matchNotes(notes: Note[], q: string): Note[] {
-  const kana = toHiragana(q)
-  const folded = foldVi(q)
-  const hits: { n: Note; score: number }[] = []
-  for (const n of notes) {
-    const front = toHiragana(n.front)
-    const back = n.back
-    if (front === kana || n.front.split('\n')[0].trim() === q) hits.push({ n, score: 0 })
-    else if (front.includes(kana) || toHiragana(back).includes(kana)) hits.push({ n, score: 1 })
-    else if (foldVi(back).includes(folded)) hits.push({ n, score: 2 })
+function readHistory(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, HISTORY_MAX) : []
+  } catch {
+    return []
   }
-  return hits
-    .sort((a, b) => a.score - b.score || a.n.front.length - b.n.front.length)
-    .slice(0, NOTES_MAX)
-    .map((h) => h.n)
 }
 
-/** Tra từ: your cards, the Mazii words of the kanji dictionary (offline), the kanji, the AI, and Mazii's site. */
+function writeHistory(list: string[]): void {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list))
+  } catch {
+    // private mode: no history
+  }
+}
+
+/** Tra từ, like a dictionary app: one search box, the word in full, related words, its kanji. */
 export default function LookupPage() {
   const [params, setParams] = useSearchParams()
-  const q0 = params.get('q') ?? ''
+  const q0 = (params.get('q') ?? '').trim()
   const [text, setText] = useState(q0)
-  const [q, setQ] = useState(q0.trim())
+  const [q, setQ] = useState(q0)
+  const [tab, setTab] = useState<Tab>('tu')
   const [dict, setDict] = useState<Dict>({ status: 'loading' })
-  const [ai, setAi] = useState<Ai>({ status: 'idle' })
+  const [ai, setAi] = useState<Ai>()
   const [adding, setAdding] = useState<NewWord>()
-  const [kanjiText, setKanjiText] = useState<string>()
+  const [history, setHistory] = useState(readHistory)
   const aiReady = useAiReady()
   const online = useOnline()
   const settings = useSettings()
   const hasVoice = useHasVoice('ja-JP')
   const inputRef = useRef<HTMLInputElement>(null)
   const aiCtrl = useRef<AbortController>(undefined)
+  const canAi = aiReady && online
 
-  useEffect(() => {
-    let live = true
-    loadKanjiDict()
-      .then((kanji) => live && setDict({ status: 'ready', index: buildWordIndex(kanji), kanji }))
-      .catch(() => live && setDict({ status: 'error' }))
-    return () => {
-      live = false
-    }
-  }, [])
-
-  // The query follows the typing (a little later) and the address (?q=).
-  useEffect(() => {
-    const t = setTimeout(() => setQ(text.trim()), DEBOUNCE_MS)
-    return () => clearTimeout(t)
-  }, [text])
-  useEffect(() => {
-    if ((params.get('q') ?? '') !== q) setParams(q ? { q } : {}, { replace: true })
-  }, [q, params, setParams])
-  useEffect(() => () => aiCtrl.current?.abort(), [])
-
-  const notes = useLiveQuery(() => getDb().notes.toArray(), [])
-  const decks = useLiveQuery(() => getDb().decks.toArray(), [])
-  const noteHits = useMemo(() => (q && notes ? matchNotes(notes, q) : []), [notes, q])
-  const words = useMemo(() => (q && dict.status === 'ready' ? searchWords(dict.index, q) : []), [dict, q])
-  const kanji = useMemo(() => (dict.status === 'ready' ? kanjiIn(q).slice(0, 8).map((c) => ({ c, e: dict.kanji.get(c) })) : []), [dict, q])
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    setQ(text.trim())
-    inputRef.current?.blur()
+  const remember = (query: string) => {
+    if (!query) return
+    setHistory((prev) => {
+      const next = [query, ...prev.filter((x) => x !== query)].slice(0, HISTORY_MAX)
+      writeHistory(next)
+      return next
+    })
   }
 
-  const askAi = async () => {
-    const query = q
-    if (!query) return
+  const askAi = async (query: string) => {
+    if (!query || [...query].length > LOOKUP_MAX) return
     aiCtrl.current?.abort()
     const ctrl = new AbortController()
     aiCtrl.current = ctrl
@@ -112,107 +88,203 @@ export default function LookupPage() {
     }
   }
 
-  const say = (word: string) => speak(word, 'ja-JP', settings?.speechRate ?? 1)
-  const aiForQ = ai.status !== 'idle' && ai.q === q ? ai : undefined
-  const tooLong = [...q].length > LOOKUP_MAX
+  /** A search the learner made: kept in the history; a word the dictionary lacks goes to the AI by itself. */
+  const lookUp = (query: string, index: WordIndex | undefined, ai: boolean) => {
+    remember(query)
+    if (index && ai && searchWords(index, query, 1).length === 0) void askAi(query)
+  }
+
+  // Opened once: the dictionary, then a ?q= in the address counts as searched.
+  const [openedWith] = useState(q0)
+  const onDictReady = useEffectEvent((index: WordIndex) => {
+    if (openedWith) lookUp(openedWith, index, canAi)
+  })
+  useEffect(() => {
+    let live = true
+    loadKanjiDict()
+      .then((kanji) => {
+        if (!live) return
+        const index = buildWordIndex(kanji)
+        setDict({ status: 'ready', index })
+        onDictReady(index)
+      })
+      .catch(() => live && setDict({ status: 'error' }))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => setQ(text.trim()), DEBOUNCE_MS)
+    return () => clearTimeout(t)
+  }, [text])
+  useEffect(() => {
+    if ((params.get('q') ?? '') !== q) setParams(q ? { q } : {}, { replace: true })
+  }, [q, params, setParams])
+  useEffect(() => () => aiCtrl.current?.abort(), [])
+
+  const notes = useLiveQuery(() => getDb().notes.toArray(), [])
+  const decks = useLiveQuery(() => getDb().decks.toArray(), [])
+  /** First line of a card's front → its deck, to mark words already in a deck. */
+  const owned = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const n of notes ?? []) m.set(n.front.split('\n')[0].trim(), n.deckId)
+    return m
+  }, [notes])
+  const index = dict.status === 'ready' ? dict.index : undefined
+  const words = useMemo(() => (q && index ? searchWords(index, q) : []), [index, q])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const query = text.trim()
+    setQ(query)
+    inputRef.current?.blur()
+    lookUp(query, index, canAi)
+  }
+  const open = (query: string) => {
+    setText(query)
+    setQ(query)
+    setTab('tu')
+    lookUp(query, index, canAi)
+    window.scrollTo?.({ top: 0 })
+  }
+  const clear = () => {
+    setText('')
+    setQ('')
+    inputRef.current?.focus()
+  }
+
+  const say = hasVoice ? (word: string) => speak(word, 'ja-JP', settings?.speechRate ?? 1) : undefined
+  const inDeck = (word: string) => {
+    const deckId = owned.get(word)
+    return deckId && decks ? deckPath(decks, deckId) : undefined
+  }
+  const add = (e: { word: string; reading: string; meanings: string[] }) => setAdding({ front: e.word, back: wordBack(e) })
+  const aiForQ = ai && ai.q === q ? ai : undefined
+  const [main, ...related] = words
 
   return (
     <div className="page lookup-page">
-      <header className="page-head">
-        <div className="page-head-text">
-          <h1 className="page-title">Tra từ</h1>
-          <p className="page-sub">Gõ từ tiếng Nhật (kanji, kana) hoặc nghĩa tiếng Việt.</p>
-        </div>
-      </header>
-
-      <form className="lookup-form" role="search" onSubmit={submit}>
-        <label className="visually-hidden" htmlFor="lookup-q">
-          Từ cần tra
-        </label>
-        <input
-          id="lookup-q"
-          ref={inputRef}
-          className="input lookup-input"
-          type="search"
-          lang="ja"
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          placeholder="例: 勉強, べんきょう, học"
-          value={text}
-          maxLength={80}
-          onChange={(e) => setText(e.target.value)}
-          autoFocus={!q0}
-        />
-        <Button type="submit" variant="primary">
+      <div className="lookup-top">
+        <h1 className="visually-hidden">Tra từ</h1>
+        <form className="lookup-form" role="search" onSubmit={submit}>
           <Icon name="search" />
-          Tra
-        </Button>
-      </form>
+          <label className="visually-hidden" htmlFor="lookup-q">
+            Từ cần tra
+          </label>
+          <input
+            id="lookup-q"
+            ref={inputRef}
+            className="lookup-input"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="Nhật–Việt, Việt–Nhật: 勉強, べんきょう, học…"
+            value={text}
+            maxLength={80}
+            onChange={(e) => setText(e.target.value)}
+            autoFocus={!q0}
+          />
+          {text && (
+            <button type="button" className="lookup-clear" aria-label="Xoá" onClick={clear}>
+              <Icon name="close" size={18} />
+            </button>
+          )}
+        </form>
+        {q && (
+          <div className="lookup-tabs" role="tablist" aria-label="Loại kết quả">
+            <button type="button" role="tab" aria-selected={tab === 'tu'} onClick={() => setTab('tu')}>
+              Từ vựng
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'han'} onClick={() => setTab('han')}>
+              Hán tự
+            </button>
+          </div>
+        )}
+      </div>
 
-      {q && (
-        <div className="lookup-results">
-          {noteHits.length > 0 && (
-            <section className="panel" aria-labelledby="lookup-mine">
-              <h2 id="lookup-mine" className="lookup-h">
-                Trong thẻ của bạn
-              </h2>
-              <ul className="lookup-list">
-                {noteHits.map((n) => (
-                  <li key={n.id} className="lookup-note">
-                    <Link to={`/notes/${n.id}`}>
-                      <span className="lookup-word" lang="ja">
-                        {n.front.split('\n')[0]}
-                      </span>
-                      <span className="lookup-meaning">{n.back.split('\n')[0]}</span>
-                      {decks && <span className="lookup-deck">{deckPath(decks, n.deckId)}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+      {!q ? (
+        <History
+          list={history}
+          onOpen={open}
+          onClear={() => {
+            writeHistory([])
+            setHistory([])
+          }}
+        />
+      ) : tab === 'han' ? (
+        <div className="lookup-kanji-tab" role="tabpanel" aria-label="Hán tự">
+          {kanjiIn(q).length > 0 ? <KanjiList key={q} text={q} /> : <p className="lookup-empty">Từ cần tra không có chữ Hán.</p>}
+        </div>
+      ) : (
+        <div className="lookup-results" role="tabpanel" aria-label="Từ vựng">
+          {dict.status === 'loading' && (
+            <p className="loading" role="status">
+              Đang mở từ điển…
+            </p>
+          )}
+          {dict.status === 'error' && <p className="form-error">Không mở được từ điển. Hãy tải lại trang.</p>}
+
+          {main && <Entry entry={main} big inDeck={inDeck(main.word)} onAdd={() => add(main)} onSay={say} />}
+
+          {/* The AI: by itself when the dictionary has nothing, on request otherwise. */}
+          {aiForQ?.status === 'loading' ? (
+            <p className="loading" role="status">
+              Đang tra bằng AI…
+            </p>
+          ) : aiForQ?.status === 'done' ? (
+            <AiEntries result={aiForQ.result} inDeck={inDeck} onAdd={add} onSay={say} />
+          ) : (
+            dict.status === 'ready' && (
+              <div className="lookup-ai-row">
+                {aiForQ?.status === 'error' && (
+                  <p className="form-error" role="alert">
+                    {aiForQ.message}
+                  </p>
+                )}
+                {!main && <p className="lookup-empty">Không có trong từ điển ngoại tuyến.</p>}
+                {canAi
+                  ? [...q].length <= LOOKUP_MAX && (
+                      <button type="button" className="lookup-ai-btn" onClick={() => void askAi(q)}>
+                        <Icon name="assistant" size={18} />
+                        {main ? 'Nghĩa chi tiết và ví dụ (AI)' : `Tra "${q}" bằng AI`}
+                      </button>
+                    )
+                  : !main && (
+                      <p className="lookup-empty">
+                        {aiReady ? (
+                          'Có mạng thì tra được bằng AI.'
+                        ) : (
+                          <>
+                            Đăng nhập (<Link to="/settings">Cài đặt</Link>) để tra bằng AI.
+                          </>
+                        )}
+                      </p>
+                    )}
+              </div>
+            )
           )}
 
-          <section className="panel" aria-labelledby="lookup-dict">
-            <h2 id="lookup-dict" className="lookup-h">
-              Từ điển <span className="lookup-h-note">Mazii · không cần mạng</span>
-            </h2>
-            {dict.status === 'loading' ? (
-              <p className="loading" role="status">
-                Đang mở từ điển…
-              </p>
-            ) : dict.status === 'error' ? (
-              <p className="form-error">Không mở được từ điển. Hãy tải lại trang.</p>
-            ) : words.length === 0 ? (
-              <p className="lookup-empty">Không có trong từ điển ngoại tuyến{aiReady ? ': thử tra bằng AI bên dưới.' : '.'}</p>
-            ) : (
-              <ul className="lookup-list">
-                {words.map((w) => (
-                  <WordItem
-                    key={`${w.word}\t${w.reading}`}
-                    w={w}
-                    onAdd={() => setAdding({ front: w.word, back: wordBack(w) })}
-                    onSay={hasVoice ? () => say(w.word) : undefined}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {kanji.length > 0 && (
-            <section className="panel" aria-labelledby="lookup-kanji">
-              <h2 id="lookup-kanji" className="lookup-h">
-                Hán tự
+          {related.length > 0 && (
+            <section className="lookup-related" aria-labelledby="lookup-related-h">
+              <h2 id="lookup-related-h" className="lookup-h">
+                Từ liên quan
               </h2>
-              <ul className="lookup-kanji">
-                {kanji.map(({ c, e }) => (
-                  <li key={c}>
-                    <button type="button" className="lookup-kanji-btn" onClick={() => setKanjiText(c)}>
-                      <span className="lookup-kanji-char" lang="ja">
-                        {c}
+              <ul>
+                {related.map((w) => (
+                  <li key={`${w.word}\t${w.reading}`}>
+                    <button type="button" className="lookup-row" onClick={() => open(w.word)}>
+                      <span className="lookup-row-word" lang="ja">
+                        {w.word}
                       </span>
-                      <span className="lookup-kanji-hv">{e?.han_viet?.split(/[,、]/)[0] ?? '—'}</span>
+                      {w.reading && w.reading !== w.word && (
+                        <span className="lookup-row-reading" lang="ja">
+                          {w.reading}
+                        </span>
+                      )}
+                      <span className="lookup-row-meaning">{w.meanings.join('; ')}</span>
                     </button>
                   </li>
                 ))}
@@ -220,131 +292,146 @@ export default function LookupPage() {
             </section>
           )}
 
-          <section className="panel" aria-labelledby="lookup-ai">
-            <h2 id="lookup-ai" className="lookup-h">
-              Tra bằng AI <span className="lookup-h-note">nghĩa tiếng Việt, ví dụ</span>
-            </h2>
-            {!aiReady ? (
-              <p className="lookup-empty">
-                Cần đăng nhập để dùng AI (<Link to="/settings">Cài đặt</Link>).
-              </p>
-            ) : !online ? (
-              <p className="lookup-empty">Đang không có mạng.</p>
-            ) : tooLong ? (
-              <p className="lookup-empty">Từ cần tra dài quá (tối đa {LOOKUP_MAX} ký tự).</p>
-            ) : aiForQ?.status === 'loading' ? (
-              <p className="loading" role="status">
-                AI đang tra…
-              </p>
-            ) : aiForQ?.status === 'done' ? (
-              <AiResult result={aiForQ.result} onAdd={(e) => setAdding({ front: e.word, back: wordBack(e) })} onSay={hasVoice ? say : undefined} />
-            ) : (
-              <>
-                {aiForQ?.status === 'error' && (
-                  <p className="form-error" role="alert">
-                    {aiForQ.message}
-                  </p>
-                )}
-                <Button onClick={askAi}>
-                  <Icon name="assistant" />
-                  Tra "{q}" bằng AI
-                </Button>
-              </>
-            )}
-          </section>
-
           <p className="lookup-mazii">
             <a href={maziiUrl(q)} target="_blank" rel="noreferrer">
-              Xem "{q}" trên Mazii
-            </a>{' '}
-            (mở trang mazii.net, cần mạng)
+              Mở "{q}" trên Mazii
+            </a>
           </p>
         </div>
       )}
 
       {adding && <AddWordDialog word={adding} onClose={() => setAdding(undefined)} />}
-      <KanjiSheet text={kanjiText ?? ''} open={kanjiText !== undefined} onClose={() => setKanjiText(undefined)} />
     </div>
   )
 }
 
-function WordItem({ w, onAdd, onSay }: { w: WordEntry; onAdd: () => void; onSay?: () => void }) {
+function History({ list, onOpen, onClear }: { list: string[]; onOpen: (q: string) => void; onClear: () => void }) {
+  if (list.length === 0) {
+    return (
+      <p className="lookup-hint">
+        Gõ một từ tiếng Nhật (kanji, hiragana, katakana) hoặc nghĩa tiếng Việt, có dấu hay không dấu đều được.
+      </p>
+    )
+  }
   return (
-    <li className="lookup-entry">
-      <div className="lookup-entry-head">
-        <span className="lookup-word" lang="ja">
-          {w.word}
-        </span>
-        {w.reading && w.reading !== w.word && (
-          <span className="lookup-reading" lang="ja">
-            {w.reading}
-          </span>
-        )}
-        {w.hanViet && <span className="lookup-hv">{w.hanViet}</span>}
+    <section className="lookup-history" aria-labelledby="lookup-history-h">
+      <div className="lookup-history-head">
+        <h2 id="lookup-history-h" className="lookup-h">
+          Tìm gần đây
+        </h2>
+        <button type="button" className="lookup-link-btn" onClick={onClear}>
+          Xoá lịch sử
+        </button>
       </div>
-      <p className="lookup-meaning">{w.meanings.join('; ')}</p>
-      <div className="lookup-actions">
-        {onSay && (
-          <button type="button" className="icon-btn" aria-label={`Đọc ${w.word}`} onClick={onSay}>
-            <Icon name="speaker" />
-          </button>
-        )}
-        <Button className="btn-sm" onClick={onAdd}>
-          <Icon name="plus" />
-          Thêm vào tập
-        </Button>
-      </div>
-    </li>
-  )
-}
-
-function AiResult({ result, onAdd, onSay }: { result: DictResult; onAdd: (e: DictEntry) => void; onSay?: (word: string) => void }) {
-  if (result.entries.length === 0) return <p className="lookup-empty">AI không tìm thấy từ phù hợp.</p>
-  return (
-    <>
-      <ul className="lookup-list">
-        {result.entries.map((e, i) => (
-          <li key={`${e.word}-${i}`} className="lookup-entry">
-            <div className="lookup-entry-head">
-              <span className="lookup-word" lang="ja">
-                {e.word}
+      <ul>
+        {list.map((x) => (
+          <li key={x}>
+            <button type="button" className="lookup-row" onClick={() => onOpen(x)}>
+              <Icon name="search" size={16} />
+              <span className="lookup-row-word" lang="ja">
+                {x}
               </span>
-              {e.reading && e.reading !== e.word && (
-                <span className="lookup-reading" lang="ja">
-                  {e.reading}
-                </span>
-              )}
-              {e.hanViet && <span className="lookup-hv">{e.hanViet}</span>}
-              {e.jlpt && <span className="lookup-tag">{e.jlpt}</span>}
-            </div>
-            {e.kind && <p className="lookup-kind">{e.kind}</p>}
-            <p className="lookup-meaning">{e.meanings.join('; ')}</p>
-            {e.examples.length > 0 && (
-              <ul className="lookup-examples">
-                {e.examples.map((x, j) => (
-                  <li key={j}>
-                    <span lang="ja">{x.ja}</span>
-                    {x.vi && <span className="lookup-example-vi">{x.vi}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="lookup-actions">
-              {onSay && (
-                <button type="button" className="icon-btn" aria-label={`Đọc ${e.word}`} onClick={() => onSay(e.word)}>
-                  <Icon name="speaker" />
-                </button>
-              )}
-              <Button className="btn-sm" onClick={() => onAdd(e)}>
-                <Icon name="plus" />
-                Thêm vào tập
-              </Button>
-            </div>
+            </button>
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+interface EntryView {
+  word: string
+  reading: string
+  hanViet: string
+  meanings: string[]
+  kind?: string
+  jlpt?: string
+  examples?: { ja: string; vi: string }[]
+}
+
+function Entry({
+  entry: e,
+  big,
+  inDeck,
+  onAdd,
+  onSay,
+}: {
+  entry: EntryView
+  big?: boolean
+  inDeck?: string
+  onAdd: () => void
+  onSay?: (word: string) => void
+}) {
+  return (
+    <article className={big ? 'lookup-entry lookup-entry-big' : 'lookup-entry'} aria-label={e.word}>
+      <div className="lookup-entry-top">
+        <div className="lookup-entry-word">
+          {e.reading && e.reading !== e.word && (
+            <span className="lookup-reading" lang="ja">
+              {e.reading}
+            </span>
+          )}
+          <span className="lookup-word" lang="ja">
+            {e.word}
+          </span>
+        </div>
+        <div className="lookup-entry-tools">
+          {onSay && (
+            <button type="button" className="icon-btn" aria-label={`Đọc ${e.word}`} onClick={() => onSay(e.word)}>
+              <Icon name="speaker" />
+            </button>
+          )}
+          <button type="button" className="icon-btn" aria-label={`Thêm ${e.word} vào tập`} title="Thêm vào tập" onClick={onAdd}>
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+      {(e.hanViet || e.jlpt) && (
+        <p className="lookup-hv">
+          {e.hanViet && <span>「{e.hanViet}」</span>}
+          {e.jlpt && <span className="lookup-tag">{e.jlpt}</span>}
+        </p>
+      )}
+      {inDeck && <p className="lookup-owned">Đã có trong tập "{inDeck}"</p>}
+      {e.kind && <p className="lookup-kind">◆ {e.kind}</p>}
+      <ol className="lookup-meanings">
+        {e.meanings.map((m, i) => (
+          <li key={i}>{m}</li>
+        ))}
+      </ol>
+      {e.examples && e.examples.length > 0 && (
+        <ul className="lookup-examples">
+          {e.examples.map((x, j) => (
+            <li key={j}>
+              <span lang="ja">{x.ja}</span>
+              {x.vi && <span className="lookup-example-vi">{x.vi}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  )
+}
+
+function AiEntries({
+  result,
+  inDeck,
+  onAdd,
+  onSay,
+}: {
+  result: DictResult
+  inDeck: (word: string) => string | undefined
+  onAdd: (e: DictEntry) => void
+  onSay?: (word: string) => void
+}) {
+  if (result.entries.length === 0) return <p className="lookup-empty">AI không tìm thấy từ phù hợp.</p>
+  return (
+    <section className="lookup-ai" aria-label="Kết quả AI">
+      {result.entries.map((e, i) => (
+        <Entry key={`${e.word}-${i}`} entry={e} big={i === 0} inDeck={inDeck(e.word)} onAdd={() => onAdd(e)} onSay={onSay} />
+      ))}
       {result.noteVi && <p className="lookup-note-vi">{result.noteVi}</p>}
-      <p className="lookup-ai-hint">Nội dung do AI soạn, có thể sai: hãy đối chiếu khi cần.</p>
-    </>
+      <p className="lookup-ai-hint">Nghĩa và ví dụ do AI soạn, có thể sai.</p>
+    </section>
   )
 }

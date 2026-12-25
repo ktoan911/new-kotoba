@@ -10,7 +10,8 @@ import { bearerKey, requireAccount } from './auth.js'
 import { query, type Cell, type Turso } from './db.js'
 import { need, optional } from './env.js'
 import { badRequest, endpoint, HttpError, isObject, json, type Deps } from './http.js'
-import { b64urlDecode, sendPush, type VapidKeys } from './webpush.js'
+import { verifyGithubToken } from './githubOidc.js'
+import { b64urlDecode, b64urlEncode, sendPush, type VapidKeys } from './webpush.js'
 
 /** Subscriptions one account may keep (a phone, a laptop…); the oldest goes first. */
 export const SUBSCRIPTIONS_PER_ACCOUNT = 10
@@ -28,7 +29,16 @@ const TABLE: { sql: string }[] = [
       'auth TEXT NOT NULL, prefs TEXT NOT NULL, plan TEXT, sent_day TEXT, week_sent TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS kotoba_push_account ON kotoba_push (account, created)' },
+  {
+    sql:
+      'CREATE TABLE IF NOT EXISTS kotoba_push_keys (id INTEGER PRIMARY KEY CHECK (id = 1), public_key TEXT NOT NULL, ' +
+      'private_key TEXT NOT NULL, subject TEXT NOT NULL, created INTEGER NOT NULL)',
+  },
 ]
+
+/** The repository whose workflow may run the tick: Vercel's own variables, else this app's repository. */
+const DEFAULT_REPOSITORY = 'ktoan911/new-kotoba'
+const TICK_WORKFLOW = '.github/workflows/push-tick.yml'
 
 /** The local wall clock of `tz` at `ms`. */
 export function localParts(ms: number, tz: string): { day: string; hour: number; minute: number; weekday: number } {
@@ -111,10 +121,44 @@ export function decide(row: PushRow, now: number): Decision {
   return out
 }
 
-function vapidOf(env: Record<string, string | undefined>): VapidKeys {
-  const v = need(env, 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY')
-  return { publicKey: v.VAPID_PUBLIC_KEY, privateKey: v.VAPID_PRIVATE_KEY, subject: optional(env, 'VAPID_SUBJECT')?.trim() || 'mailto:admin@example.com' }
+/** A new VAPID key pair (the server makes its own on first use). */
+async function newVapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const publicKey = b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)))
+  const { d } = await crypto.subtle.exportKey('jwk', pair.privateKey)
+  if (!d) throw new Error('no private key')
+  return { publicKey, privateKey: d }
 }
+
+/**
+ * The VAPID keys: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY when set on the host; otherwise the pair the server
+ * made on first use and keeps in Turso (one row, made once even when two requests race). The contact
+ * (`sub`) is VAPID_SUBJECT, else the app's own https address.
+ */
+async function vapidOf(env: Record<string, string | undefined>, run: Run, request: Request, now: number): Promise<VapidKeys> {
+  const subjectEnv = optional(env, 'VAPID_SUBJECT')?.trim()
+  const origin = new URL(request.url).origin
+  const fallbackSubject = origin.startsWith('https://') ? origin : 'mailto:kotoba@example.com'
+  const pub = optional(env, 'VAPID_PUBLIC_KEY')?.trim()
+  const priv = optional(env, 'VAPID_PRIVATE_KEY')?.trim()
+  if (pub && priv) return { publicKey: pub, privateKey: priv, subject: subjectEnv || fallbackSubject }
+  const read = () => run([{ sql: 'SELECT public_key, private_key, subject FROM kotoba_push_keys WHERE id = 1' }]).then(([rows]) => rows[0])
+  let row = await read()
+  if (!row) {
+    const made = await newVapidKeys()
+    await run([
+      {
+        sql: 'INSERT OR IGNORE INTO kotoba_push_keys (id, public_key, private_key, subject, created) VALUES (1, ?, ?, ?, ?)',
+        args: [made.publicKey, made.privateKey, fallbackSubject, now],
+      },
+    ])
+    row = await read()
+    if (!row) throw new Error('VAPID keys were not saved')
+  }
+  return { publicKey: String(row[0]), privateKey: String(row[1]), subject: subjectEnv || String(row[2]) }
+}
+
+type Run = (stmts: { sql: string; args?: Cell[] }[]) => Promise<Cell[][][]>
 
 /** Constant-time comparison of two strings (the cron secret). */
 function sameSecret(a: string, b: string): boolean {
@@ -176,17 +220,24 @@ export function handlePush(request: Request, deps: Deps): Promise<Response> {
     if (!isObject(body) || typeof body.op !== 'string') throw badRequest('Send { op }.')
     const now = deps.now?.() ?? Date.now()
 
-    if (body.op === 'key') return json(200, { publicKey: vapidOf(deps.env).publicKey })
-
     const env = need(deps.env, 'TURSO_URL', 'TURSO_TOKEN')
     const db: Turso = { url: env.TURSO_URL, token: env.TURSO_TOKEN, fetch: deps.fetch }
-    const run = (stmts: { sql: string; args?: Cell[] }[]) => query(db, [...TABLE, ...stmts]).then((r) => r.slice(TABLE.length))
+    const run: Run = (stmts) => query(db, [...TABLE, ...stmts]).then((r) => r.slice(TABLE.length))
+
+    if (body.op === 'key') return json(200, { publicKey: (await vapidOf(deps.env, run, request, now)).publicKey })
 
     if (body.op === 'tick') {
-      const secret = need(deps.env, 'CRON_SECRET').CRON_SECRET
+      // The scheduled workflow proves itself with GitHub's OIDC token; CRON_SECRET, when set, works too.
       const given = /^Bearer\s+(.+)$/.exec(request.headers.get('authorization')?.trim() ?? '')?.[1] ?? ''
-      if (!sameSecret(given, secret)) throw new HttpError(401, 'unauthorized', 'Wrong cron secret.')
-      const vapid = vapidOf(deps.env)
+      const secret = optional(deps.env, 'CRON_SECRET')
+      const owner = optional(deps.env, 'VERCEL_GIT_REPO_OWNER')
+      const slug = optional(deps.env, 'VERCEL_GIT_REPO_SLUG')
+      const repository = owner && slug ? `${owner}/${slug}` : DEFAULT_REPOSITORY
+      const allowed =
+        (secret !== undefined && given !== '' && sameSecret(given, secret)) ||
+        (given !== '' && (await verifyGithubToken(given, { repository, workflow: TICK_WORKFLOW, ref: 'refs/heads/main' }, { fetch: deps.fetch, now })))
+      if (!allowed) throw new HttpError(401, 'unauthorized', 'Not the scheduled workflow.')
+      const vapid = await vapidOf(deps.env, run, request, now)
       const [rows] = await run([
         { sql: 'SELECT endpoint, p256dh, auth, prefs, plan, sent_day, week_sent FROM kotoba_push LIMIT ?', args: [TICK_MAX] },
       ])
@@ -277,7 +328,7 @@ export function handlePush(request: Request, deps: Deps): Promise<Response> {
         const outcome = await sendPush(
           { endpoint: ep, p256dh: String(rows[0][0]), auth: String(rows[0][1]) },
           { title: 'Kotoba', body: 'Thông báo đẩy đã hoạt động trên máy này.', url: '#/settings', tag: 'test' } satisfies PushMessage,
-          vapidOf(deps.env),
+          await vapidOf(deps.env, run, request, now),
           { fetch: deps.fetch, now, ttlSeconds: 600 },
         )
         if (outcome === 'gone') await run([{ sql: 'DELETE FROM kotoba_push WHERE endpoint = ?', args: [ep] }])

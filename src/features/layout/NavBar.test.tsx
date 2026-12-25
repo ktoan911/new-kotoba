@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import NavBar from './NavBar'
 
-const LABELS = ['Học', 'Kho từ', 'Thống kê', 'Cài đặt']
+const LABELS = ['Học', 'Kho từ', 'Tra từ', 'Cài đặt']
 
 function renderNav(dueCount: number, path = '/') {
   return render(
@@ -50,7 +50,7 @@ describe('NavBar', () => {
     const hrefs = within(screen.getByRole('navigation'))
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/', '/decks', '/stats', '/settings'])
+    expect(hrefs).toEqual(['/', '/decks', '/tra-tu', '/settings'])
   })
 
   it('huy hiệu hiện số thẻ còn lại và tiêu đề tab có số', () => {

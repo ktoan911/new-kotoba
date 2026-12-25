@@ -1,14 +1,16 @@
-# Thông báo đẩy: every 15 minutes, ask the app's server to send the reminders and weekly reports that are due.
-# Needs two repository secrets (Settings → Secrets and variables → Actions): CRON_SECRET (the same value as on
-# Vercel) and, if the app is not at new-kotoba.vercel.app, APP_URL. Without CRON_SECRET the job does nothing.
+# Thông báo đẩy: every 15 minutes or so, ask the app's server to send the reminders and weekly reports that
+# are due. The run proves itself with GitHub's OIDC token (no secret to set); the server accepts only this
+# workflow of this repository on main. APP_URL (a repository variable) points elsewhere than
+# new-kotoba.vercel.app. GitHub may run a schedule late, more so at the top of the hour: hence odd minutes.
 name: push-tick
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  id-token: write
 
 jobs:
   tick:
@@ -17,15 +19,12 @@ jobs:
     steps:
       - name: Send due notifications
         env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          APP_URL: ${{ secrets.APP_URL }}
+          APP_URL: ${{ vars.APP_URL }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then
-            echo "CRON_SECRET is not set: nothing to do."
-            exit 0
-          fi
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kotoba-push" | jq -r .value)
           url="${APP_URL:-https://new-kotoba.vercel.app}"
           curl -fsS --max-time 90 -X POST "$url/api/push" \
             -H "Content-Type: application/json" \
-            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Authorization: Bearer $token" \
             -d '{"op":"tick"}'

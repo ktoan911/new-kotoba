@@ -73,7 +73,8 @@ function input(parts: {
     notes: new Map(parts.notes.map((n) => [n.id, n])),
     decks: parts.decks ?? [makeDeck('d', 'Chung')],
     logsToday: parts.logsToday ?? [],
-    settings: { ...DEFAULT_SETTINGS, ...parts.settings },
+    // By due time here, unless a test turns the mixing on.
+    settings: { ...DEFAULT_SETTINGS, shuffleReviews: false, ...parts.settings },
     extraNew: parts.extraNew ?? 0,
     now: parts.now ?? NOW,
     deckIds: parts.deckIds ?? [],
@@ -390,5 +391,23 @@ describe('buildQueue — Lộ trình học', () => {
     const more = buildQueue({ ...input({ ...fresh, extraNew: 4 }), planNew: new Set() })
     expect(noteIdsOf(more.queue)).toEqual(['n000', 'n001', 'n002', 'n003'])
     expect(more.unseenNew).toBe(6)
+  })
+})
+
+describe('buildQueue — Trộn thứ tự thẻ ôn', () => {
+  it('mixes the same due reviews in a day-stable order, and keeps new words in order', () => {
+    const rv = reviewNotes('r', 12)
+    const fresh = newNotes('n', 3)
+    const all = { notes: [...rv.notes, ...fresh.notes], cards: [...rv.cards, ...fresh.cards] }
+    const byDue = buildQueue(input(all))
+    const mixed = buildQueue(input({ ...all, settings: { shuffleReviews: true } }))
+    const reviewsOf = (q: typeof byDue) => noteIdsOf(q.queue.filter((c) => c.fsrs.state !== 0))
+    expect(new Set(reviewsOf(mixed))).toEqual(new Set(reviewsOf(byDue)))
+    expect(reviewsOf(mixed)).not.toEqual(reviewsOf(byDue))
+    expect(noteIdsOf(mixed.queue.filter((c) => c.fsrs.state === 0))).toEqual(['n000', 'n001', 'n002'])
+    // Answering one keeps the others' order.
+    const first = mixed.queue.find((c) => c.fsrs.state !== 0)!
+    const rest = buildQueue(input({ ...all, cards: all.cards.filter((c) => c.id !== first.id), settings: { shuffleReviews: true } }))
+    expect(reviewsOf(rest)).toEqual(reviewsOf(mixed).filter((id) => id !== first.noteId))
   })
 })

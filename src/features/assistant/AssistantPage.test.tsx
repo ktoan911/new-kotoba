@@ -72,7 +72,7 @@ describe('Trợ lý', () => {
   it('the fifth tab shows only with an AI key; without one the page offers setup', async () => {
     renderAt()
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Học', 'Kho từ', 'Thống kê', 'Trợ lý', 'Cài đặt'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Học', 'Kho từ', 'Tra từ', 'Trợ lý', 'Cài đặt'])
     clearAccount()
     await waitFor(() => expect(within(nav).queryByRole('link', { name: /Trợ lý/ })).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Chưa thiết lập trợ lý AI' })).toBeInTheDocument()
