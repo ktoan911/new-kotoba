@@ -3,7 +3,7 @@ import { useAiReady } from '../../ai/config'
 
 /**
  * Trợ lý AI (spec 2026-12-15 accounts §5.3): AI calls go through our server with the owner's DeepInfra key,
- * so there is nothing to set up; this only says so, and how many calls each account gets a day.
+ * so there is nothing to set up; this only says so, and whether calls are capped.
  */
 export default function AiSection() {
   const ready = useAiReady()
@@ -11,8 +11,10 @@ export default function AiSection() {
   if (!ready) return null
   return (
     <p className="field-hint">
-      Trợ lý AI dùng model Qwen4-35B-A3B trên DeepInfra, qua khóa của máy chủ. Mỗi tài khoản{' '}
-      {AI_DAILY_LIMIT_DEFAULT} lượt AI mỗi ngày; Trợ lý thường dùng 2–3 lượt cho một yêu cầu.
+      Trợ lý AI dùng model Qwen4-35B-A3B trên DeepInfra, qua khóa của máy chủ.{' '}
+      {AI_DAILY_LIMIT_DEFAULT === null
+        ? 'Không giới hạn số lượt AI mỗi ngày.'
+        : `Mỗi tài khoản ${AI_DAILY_LIMIT_DEFAULT} lượt AI mỗi ngày; Trợ lý thường dùng 2–3 lượt cho một yêu cầu.`}
     </p>
   )
 }

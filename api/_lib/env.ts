@@ -44,6 +44,12 @@ export function optional(env: Record<string, string | undefined>, name: EnvName)
 }
 
 /** An optional whole number ≥ 0 (a limit): `fallback` when missing or not one. */
+/** A daily cap: `name` when it is a whole number ≥ 0, else `fallback` (null: no cap). */
+export function capOf(env: Record<string, string | undefined>, name: EnvName, fallback: number | null): number | null {
+  const raw = optional(env, name)?.trim()
+  return raw && /^\d+$/.test(raw) ? Number(raw) : fallback
+}
+
 export function wholeNumber(env: Record<string, string | undefined>, name: EnvName, fallback: number): number {
   const raw = optional(env, name)?.trim()
   return raw && /^\d+$/.test(raw) ? Number(raw) : fallback

@@ -1,7 +1,7 @@
 import { AI_DAILY_LIMIT_DEFAULT, AI_GLOBAL_DAILY_LIMIT_DEFAULT, AI_MODEL, BODY_MAX } from '../../src/account/protocol.js'
 import { requireAccount } from './auth.js'
 import { query } from './db.js'
-import { need, wholeNumber } from './env.js'
+import { capOf, need } from './env.js'
 import { badRequest, endpoint, fail, HttpError, isObject, rawJson, type Deps } from './http.js'
 import { countBack, countUnder, DAY_MS, untilUtcMidnight, utcDay } from './limits.js'
 
@@ -14,13 +14,12 @@ export const MAX_COMPLETION_TOKENS = 1000
 /** The `kotoba_ai_usage` account that counts every account's calls (an account key is never '*'). */
 export const ALL_ACCOUNTS = '*'
 
-/** AI_DAILY_LIMIT (per account) when it is a whole number ≥ 0, else the default. */
-export const dailyLimit = (env: Record<string, string | undefined>) =>
-  wholeNumber(env, 'AI_DAILY_LIMIT', AI_DAILY_LIMIT_DEFAULT)
+/** AI_DAILY_LIMIT (per account) when it is a whole number ≥ 0, else no cap (null). */
+export const dailyLimit = (env: Record<string, string | undefined>) => capOf(env, 'AI_DAILY_LIMIT', AI_DAILY_LIMIT_DEFAULT)
 
-/** AI_GLOBAL_DAILY_LIMIT (all accounts together) when it is a whole number ≥ 0, else the default. */
+/** AI_GLOBAL_DAILY_LIMIT (all accounts together) when it is a whole number ≥ 0, else no cap (null). */
 export const globalDailyLimit = (env: Record<string, string | undefined>) =>
-  wholeNumber(env, 'AI_GLOBAL_DAILY_LIMIT', AI_GLOBAL_DAILY_LIMIT_DEFAULT)
+  capOf(env, 'AI_GLOBAL_DAILY_LIMIT', AI_GLOBAL_DAILY_LIMIT_DEFAULT)
 
 const usage = (key: string, day: string, limit: number) => countUnder('kotoba_ai_usage', 'account', 'day', key, day, limit)
 const giveBack = (key: string, day: string) => countBack('kotoba_ai_usage', 'account', 'day', key, day)
@@ -36,21 +35,23 @@ const perDay = (whose: string, limit: number, now: number) =>
  * Takes one of today's calls for `account`, both from its own count (AI_DAILY_LIMIT) and the whole app's
  * (AI_GLOBAL_DAILY_LIMIT), or throws 429. Each count goes up in one statement only while under its limit,
  * so requests at once cannot both take the last call; when one count is full, the place taken in the other
- * is given back. A taken call stays taken, even when DeepInfra then fails.
+ * is given back. A taken call stays taken, even when DeepInfra then fails. A count with no cap (the default)
+ * is not kept at all.
  */
 async function takeCall(db: Parameters<typeof query>[0], env: Deps['env'], account: string, now: number): Promise<void> {
-  const day = utcDay(now)
   const limit = dailyLimit(env)
   const appLimit = globalDailyLimit(env)
+  if (limit === null && appLimit === null) return
+  const day = utcDay(now)
   const [mine, app] = await query(db, [
-    usage(account, day, limit),
-    usage(ALL_ACCOUNTS, day, appLimit),
+    usage(account, day, limit ?? Number.MAX_SAFE_INTEGER),
+    usage(ALL_ACCOUNTS, day, appLimit ?? Number.MAX_SAFE_INTEGER),
     { sql: 'DELETE FROM kotoba_ai_usage WHERE day < ?', args: [utcDay(now - DAY_MS)] },
   ])
   if (mine.length > 0 && app.length > 0) return
   if (mine.length > 0) await query(db, [giveBack(account, day)])
   if (app.length > 0) await query(db, [giveBack(ALL_ACCOUNTS, day)])
-  throw mine.length === 0 ? perDay('this account', limit, now) : perDay('this app', appLimit, now)
+  throw mine.length === 0 ? perDay('this account', limit ?? 0, now) : perDay('this app', appLimit ?? 0, now)
 }
 
 /**

@@ -24,13 +24,15 @@ export const BODY_MAX = { account: 2 * 1024, sync: 4 * 1024 * 1024, ai: 4 * 1024
 
 /** The model every AI call uses; the server sets it, the client never sends it. */
 export const AI_MODEL = 'Qwen/Qwen4-35B-A3B'
-/** AI calls each account may make per UTC day unless the server's AI_DAILY_LIMIT says otherwise. */
-export const AI_DAILY_LIMIT_DEFAULT = 30
 /**
- * AI calls all accounts together may make per UTC day unless the server's AI_GLOBAL_DAILY_LIMIT says
- * otherwise (it caps what the owner's DeepInfra account pays for).
+ * AI calls each account may make per UTC day: no cap (null) unless the server's AI_DAILY_LIMIT sets one.
  */
-export const AI_GLOBAL_DAILY_LIMIT_DEFAULT = 90
+export const AI_DAILY_LIMIT_DEFAULT: number | null = null
+/**
+ * AI calls all accounts together may make per UTC day: no cap (null) unless the server's AI_GLOBAL_DAILY_LIMIT
+ * sets one (to keep the DeepInfra bill in hand).
+ */
+export const AI_GLOBAL_DAILY_LIMIT_DEFAULT: number | null = null
 /** New accounts one address (an IPv6 /64) may create per UTC day unless ACCOUNT_CREATE_DAILY_LIMIT says otherwise. */
 export const ACCOUNT_CREATE_DAILY_LIMIT_DEFAULT = 5
 
