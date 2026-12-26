@@ -155,6 +155,18 @@ async function push(db: Turso, g: Gate, rows: Incoming[], fresh: number, kept: n
   await query(db, [{ sql: 'BEGIN' }, ...stmts, { sql: 'COMMIT' }])
 }
 
+/**
+ * Saves rows the server made itself (the hub's agent, agent.ts) as a device's push would: same cap, same
+ * "newer `mod` wins", so every device pulls them on its next sync.
+ */
+export async function saveRows(db: Turso, account: string, rows: PushRow[], maxRows: number): Promise<void> {
+  const incoming = rows.map((r) => ({ ...r, json: r.data === null ? null : JSON.stringify(r.data) }))
+  const keys = keysOf(incoming)
+  const [kept, have] = await query(db, pushReads(account, keys))
+  const fresh = keys.length - Number(have?.[0]?.[0] ?? 0)
+  await push(db, { account, extra: [] }, incoming, fresh, Number(kept?.[0]?.[0] ?? 0), maxRows)
+}
+
 /** `{"rows":[]}` around the rows, and a comma between two. */
 const PAGE_FRAME = utf8Bytes(JSON.stringify({ rows: [] }))
 

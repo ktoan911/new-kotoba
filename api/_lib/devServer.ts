@@ -2,13 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { loadEnv, type Plugin } from 'vite'
 
 /**
- * `npm run dev` only: serves /api/account, /api/sync and /api/ai with the Vercel Functions themselves
+ * `npm run dev` only: serves /api/* with the Vercel Functions themselves
  * (api/*.ts, loaded through Vite so edits apply without a restart). Their environment comes from
  * `.env.local` (never committed); variables already set in the shell win. `vite build` and `vite preview`
  * do not use it (preview and e2e have no /api).
  */
 
-const ROUTES = new Set(['account', 'sync', 'ai', 'push'])
+const ROUTES = new Set(['account', 'sync', 'ai', 'push', 'agent', 'agent-key'])
 
 async function toRequest(req: IncomingMessage): Promise<Request> {
   const method = req.method ?? 'GET'
