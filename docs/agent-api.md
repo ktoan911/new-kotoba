@@ -10,7 +10,6 @@
 | `call` | `tool`, `args` | `{type:"data"}` hoặc `{type:"proposal"}` |
 | `execute` | `kind`, `input`, `idempotencyKey` (UUID) | `message`, `href`, `undo` |
 | `undo` | `kind`, `input` lấy từ `undo` | `message` |
-| `summary` | `from`, `to` (gồm cả hai ngày) | số chính, thẻ đến hạn theo tập, lượt ôn mỗi ngày |
 
 Mọi lệnh nhận thêm `tz` (múi giờ IANA, mặc định `Asia/Tokyo`) để tính ngày học.
 

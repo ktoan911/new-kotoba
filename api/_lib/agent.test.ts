@@ -104,10 +104,24 @@ describe('/api/agent reading', () => {
     const tokyo = await w.agent({ op: 'call', tool: 'get_stats', args: { from: '2026-12-14', to: '2026-12-15' }, tz: 'Asia/Tokyo' })
     expect(tokyo.body.data).toMatchObject({ reviews: 3, newWords: 1, accuracyPct: 67, minutes: 3, daysStudied: 2 })
     expect(tokyo.body.data.perDay.map((p: any) => p.value)).toEqual([1, 2])
-    const hanoi = await w.agent({ op: 'summary', from: '2026-12-14', to: '2026-12-15', tz: 'Asia/Ho_Chi_Minh' })
-    expect(hanoi.body.daily.points.map((p: any) => p.value)).toEqual([2, 1])
-    expect((await w.agent({ op: 'summary', from: '2026-12-14', to: '2026-12-15', tz: 'Mars' })).status).toBe(400)
-    expect((await w.agent({ op: 'summary', from: '2026-12-15', to: '2026-12-14' })).status).toBe(400)
+    const hanoi = await w.agent({ op: 'call', tool: 'get_stats', args: { from: '2026-12-14', to: '2026-12-15' }, tz: 'Asia/Ho_Chi_Minh' })
+    expect(hanoi.body.data.perDay.map((p: any) => p.value)).toEqual([2, 1])
+    expect((await w.agent({ op: 'manifest', tz: 'Mars' })).status).toBe(400)
+    expect((await w.agent({ op: 'call', tool: 'get_stats', args: { from: '2026-12-15', to: '2026-12-14' } })).status).toBe(400)
+  })
+
+  it('lists the words forgotten most, and the newest', async () => {
+    const w = await world()
+    const at = (id: string, createdAt: number) => { const n = note(id, 'N3', id); return { ...n, data: { ...(n.data as object), createdAt } } }
+    const lapsed = (id: string, noteId: string, lapses: number) => {
+      const k = card(id, noteId, NOW)
+      return { ...k, data: { ...(k.data as any), fsrs: { ...(k.data as any).fsrs, lapses } } }
+    }
+    await w.push([deck('N3'), at('a', NOW - 48 * HOUR), at('b', NOW), at('c', NOW - 24 * HOUR), lapsed('c1', 'a', 2), lapsed('c2', 'c', 5), lapsed('c3', 'b', 0)])
+    const list = async (sort: string) => (await w.agent({ op: 'call', tool: 'search_words', args: { sort } })).body
+    expect((await list('forgotten')).data.words.map((x: any) => [x.front, x.forgotten])).toEqual([['c', 5], ['a', 2]])
+    expect((await list('newest')).data.words.map((x: any) => [x.front, x.added])).toEqual([['b', '2026-12-16'], ['c', '2026-12-15'], ['a', '2026-12-14']])
+    expect((await w.agent({ op: 'call', tool: 'search_words', args: { sort: 'x' } })).status).toBe(400)
   })
 
   it('never reads another account', async () => {

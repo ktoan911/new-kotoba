@@ -25,7 +25,7 @@ const FACE_MAX = 2000
 const RANGE_MAX_DAYS = 366
 
 type Args = Record<string, unknown>
-type NoteRow = Pick<Note, 'id' | 'deckId' | 'front' | 'back' | 'tags' | 'updatedAt'> & { starred: boolean }
+type NoteRow = Pick<Note, 'id' | 'deckId' | 'front' | 'back' | 'tags' | 'createdAt' | 'updatedAt'> & { starred: boolean }
 interface CardRow {
   id: string
   noteId: string
@@ -33,6 +33,7 @@ interface CardRow {
   buriedUntil: number | null
   due: number
   state: FsrsState
+  lapses: number
 }
 interface Ctx {
   db: Turso
@@ -70,16 +71,17 @@ async function readNotes(c: Ctx): Promise<NoteRow[]> {
     {
       sql:
         "SELECT id, json_extract(data, '$.deckId'), json_extract(data, '$.front'), json_extract(data, '$.back'), " +
-        `json_extract(data, '$.tags'), json_extract(data, '$.updatedAt'), json_extract(data, '$.starredAt') ${LIVE}'notes' AND json_valid(data)`,
+        `json_extract(data, '$.tags'), json_extract(data, '$.updatedAt'), json_extract(data, '$.starredAt'), json_extract(data, '$.createdAt') ${LIVE}'notes' AND json_valid(data)`,
       args: [c.account],
     },
   ])
-  return rows.map(([id, deckId, front, back, tags, updatedAt, starredAt]) => ({
+  return rows.map(([id, deckId, front, back, tags, updatedAt, starredAt, createdAt]) => ({
     id: String(id),
     deckId: String(deckId),
     front: String(front ?? ''),
     back: String(back ?? ''),
     tags: typeof tags === 'string' ? (JSON.parse(tags) as string[]) : [],
+    createdAt: Number(createdAt),
     updatedAt: Number(updatedAt),
     starred: starredAt !== null,
   }))
@@ -90,17 +92,18 @@ async function readCards(c: Ctx): Promise<CardRow[]> {
     {
       sql:
         "SELECT id, json_extract(data, '$.noteId'), json_extract(data, '$.suspended'), json_extract(data, '$.buriedUntil'), " +
-        `json_extract(data, '$.fsrs.due'), json_extract(data, '$.fsrs.state') ${LIVE}'cards' AND json_valid(data)`,
+        `json_extract(data, '$.fsrs.due'), json_extract(data, '$.fsrs.state'), json_extract(data, '$.fsrs.lapses') ${LIVE}'cards' AND json_valid(data)`,
       args: [c.account],
     },
   ])
-  return rows.map(([id, noteId, suspended, buried, due, state]) => ({
+  return rows.map(([id, noteId, suspended, buried, due, state, lapses]) => ({
     id: String(id),
     noteId: String(noteId),
     suspended: suspended === 1,
     buriedUntil: buried === null ? null : Number(buried),
     due: Number(due),
     state: Number(state) as FsrsState,
+    lapses: Number(lapses ?? 0),
   }))
 }
 
@@ -222,8 +225,18 @@ const TOOLS = [
   },
   {
     name: 'search_words',
-    description: 'Tìm từ theo chữ ở mặt trước hoặc mặt sau, có thể trong một tập. Trả id để sửa.',
-    parameters: { type: 'object', properties: { query: S, deck: { ...S, description: 'id, tên hoặc đường dẫn tập' }, limit: { type: 'integer' } } },
+    description:
+      'Tìm hoặc liệt kê từ, có thể theo chữ ở mặt trước/mặt sau (query) và trong một tập. Mỗi từ có id để sửa, ngày thêm, số lần quên. ' +
+      'Từ hay quên: sort="forgotten"; từ mới thêm: sort="newest".',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: S,
+        deck: { ...S, description: 'id, tên hoặc đường dẫn tập' },
+        sort: { ...S, enum: ['newest', 'forgotten'] },
+        limit: { type: 'integer', description: 'mặc định 20, tối đa 50' },
+      },
+    },
     write: false,
   },
   {
@@ -302,18 +315,25 @@ async function overview(c: Ctx) {
 }
 
 async function searchWords(c: Ctx, args: Args) {
-  const [{ decks }, notes] = await Promise.all([readDecks(c), readNotes(c)])
+  const { sort } = args
+  if (sort !== undefined && sort !== 'newest' && sort !== 'forgotten') throw badRequest('sort phải là "newest" hoặc "forgotten".')
+  const [{ decks }, notes, cards] = await Promise.all([readDecks(c), readNotes(c), readCards(c)])
+  const forgotten = new Map<string, number>()
+  for (const card of cards) forgotten.set(card.noteId, (forgotten.get(card.noteId) ?? 0) + card.lapses)
+  const lapses = (n: NoteRow) => forgotten.get(n.id) ?? 0
   const q = fold(text(args, 'query', 200) ?? '')
   const ref = text(args, 'deck', 200)
   const deck = ref === undefined ? undefined : findDeck(decks, ref)
   if (ref !== undefined && !deck) throw badRequest(`Không có tập "${ref}".`)
   const inside = deck && subtreeIds(decks, [deck.id], { includeArchived: true })
   const limit = typeof args.limit === 'number' ? Math.min(50, Math.max(1, Math.floor(args.limit))) : 20
-  const hits = notes.filter((n) => (!inside || inside.has(n.deckId)) && (q === '' || fold(`${n.front}\n${n.back}`).includes(q)))
+  const hits = notes.filter((n) => (!inside || inside.has(n.deckId)) && (q === '' || fold(`${n.front}\n${n.back}`).includes(q)) && (sort !== 'forgotten' || lapses(n) > 0))
+  if (sort === 'newest') hits.sort((a, b) => b.createdAt - a.createdAt)
+  if (sort === 'forgotten') hits.sort((a, b) => lapses(b) - lapses(a))
   return {
     total: hits.length,
     words: hits.slice(0, limit).map((n) => ({
-      id: n.id, deck: deckPath(decks, n.deckId), front: n.front, back: n.back, ...(n.tags.length ? { tags: n.tags } : {}), ...(n.starred ? { starred: true } : {}),
+      id: n.id, deck: deckPath(decks, n.deckId), front: n.front, back: n.back, added: studyDay(n.createdAt, c.tz, 0), forgotten: lapses(n), ...(n.tags.length ? { tags: n.tags } : {}), ...(n.starred ? { starred: true } : {}),
     })),
   }
 }
@@ -533,30 +553,6 @@ async function undoAdd(c: Ctx, input: Args) {
   return { message: `Đã hoàn tác: bỏ ${live.length} từ vừa thêm.` }
 }
 
-// ---- the report ----
-
-async function summary(c: Ctx, args: Args) {
-  const [{ decks, settings }, notes, cards] = await Promise.all([readDecks(c), readNotes(c), readCards(c)])
-  const s = await stats(c, args, settings)
-  const today = studyDay(c.now, c.tz, settings.dayStartsAt)
-  const { due, perDeck } = dueCards(cards, notes, decks, c.now, dayStart(addDays(today, 1), c.tz, settings.dayStartsAt))
-  return {
-    today,
-    headline: [
-      { label: 'Thẻ đến hạn', value: String(due), hint: 'Hôm nay', ...(due > 0 ? {} : { tone: 'good' }) },
-      { label: 'Lượt ôn', value: String(s.reviews), hint: `${s.minutes} phút` },
-      { label: 'Từ mới', value: String(s.newWords), hint: `Tổng ${notes.length} từ` },
-      { label: 'Tỉ lệ nhớ', value: s.accuracyPct === null ? '–' : `${s.accuracyPct}%`, hint: `Học ${s.daysStudied}/${s.perDay.length} ngày` },
-    ],
-    breakdown: {
-      title: 'Thẻ đến hạn theo tập',
-      items: [...perDeck].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => ({ label: deckPath(decks, id), value: n, text: `${n} thẻ` })),
-    },
-    daily: { title: 'Lượt ôn mỗi ngày', unit: 'lượt', points: s.perDay },
-    notices: due > 0 ? [{ text: `${due} thẻ đến hạn hôm nay.`, href: '/', tone: 'info' }] : [],
-  }
-}
-
 function timeZone(v: unknown): string {
   if (v === undefined) return DEFAULT_TZ
   try {
@@ -605,10 +601,8 @@ export function handleAgent(request: Request, deps: Deps): Promise<Response> {
           return json(200, { message: 'Đã hoàn tác: trả lại nội dung cũ.' })
         }
         throw badRequest('Không có thao tác này.')
-      case 'summary':
-        return json(200, await summary(c, body))
       default:
-        throw badRequest('op must be "manifest", "call", "execute", "undo" or "summary".')
+        throw badRequest('op must be "manifest", "call", "execute" or "undo".')
     }
   })
 }
