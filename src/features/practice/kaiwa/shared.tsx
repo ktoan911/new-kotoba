@@ -4,7 +4,9 @@ import type { TaskSpec } from '../../../ai/tasks'
 import { errorMessage } from '../../../ai/types'
 import { LEVELS, type JlptLevel } from '../../../ai/kaiwaScenarios'
 import { useHasVoice } from '../../../hooks/useHasVoice'
-import { useSettings } from '../../../hooks/useLiveQuery'
+import { getDb } from '../../../db/db'
+import { getMeta, setMeta } from '../../../db/settings'
+import { useLiveQuery, useSettings } from '../../../hooks/useLiveQuery'
 import { speak } from '../../../lib/speech'
 import Button from '../../../ui/Button'
 import Icon from '../../../ui/icons'
@@ -16,28 +18,16 @@ export function useSay(): ((text: string) => void) | undefined {
   return hasVoice && settings ? (text: string) => speak(text, 'ja-JP', settings.speechRate) : undefined
 }
 
-const LEVEL_KEY = 'kotoba.kaiwa.level'
+const isLevel = (v: unknown): v is JlptLevel => typeof v === 'string' && (LEVELS as readonly string[]).includes(v)
 
-function readLevel(): JlptLevel {
-  try {
-    const v = localStorage.getItem(LEVEL_KEY)
-    if (v && (LEVELS as readonly string[]).includes(v)) return v as JlptLevel
-  } catch {
-    // storage may be unavailable
-  }
-  return 'N3'
-}
-
-/** The learner's JLPT level for Luyện giao tiếp, remembered on this device (shared by Nhập vai and Đặt câu). */
+/** The learner's JLPT level for Luyện giao tiếp (shared by Nhập vai and Đặt câu), kept with the account. */
 export function useKaiwaLevel(): [JlptLevel, (l: JlptLevel) => void] {
-  const [level, setLevel] = useState(readLevel)
+  const stored = useLiveQuery(() => getMeta<string>(getDb(), 'kaiwaLevel'), [])
+  const [picked, setPicked] = useState<JlptLevel>()
+  const level = picked ?? (isLevel(stored) ? stored : 'N3')
   const set = (l: JlptLevel) => {
-    setLevel(l)
-    try {
-      localStorage.setItem(LEVEL_KEY, l)
-    } catch {
-      // keep it for this visit only
-    }
+    setPicked(l)
+    void setMeta(getDb(), 'kaiwaLevel', l).catch(() => {})
   }
   return [level, set]
 }

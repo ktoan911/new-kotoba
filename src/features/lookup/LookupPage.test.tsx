@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createDb, setDb, type KotobaDB } from '../../db/db'
 import { addNote } from '../../db/notes'
+import { getMeta } from '../../db/settings'
 import { newId } from '../../lib/ids'
 import type { KanjiEntry } from '../../lib/kanji/dict'
 import LookupPage, { HISTORY_KEY, maziiUrl } from './LookupPage'
@@ -71,7 +72,7 @@ describe('Tra từ', () => {
     // Without an account the AI is not offered.
     expect(screen.queryByRole('button', { name: /AI/ })).toBeNull()
     // The search is kept in the history.
-    expect(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]')).toEqual(['学生'])
+    await waitFor(async () => expect(await getMeta(d, HISTORY_KEY)).toEqual(['学生']))
   })
 
   it('tra bằng nghĩa tiếng Việt không dấu; bấm từ liên quan để mở từ đó', async () => {

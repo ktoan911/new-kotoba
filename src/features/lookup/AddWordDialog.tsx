@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { getDb } from '../../db/db'
 import { addNote } from '../../db/notes'
 import { createDeck } from '../../db/decks'
+import { getMeta, setMeta } from '../../db/settings'
 import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
 import { deckPath } from '../../lib/decks'
 import Button from '../../ui/Button'
@@ -14,22 +15,15 @@ export interface NewWord {
   back: string
 }
 
-/** localStorage key: the deck the last looked-up word went to, offered first next time. */
-const LAST_DECK_KEY = 'kotoba.lookupDeck'
-
-function lastDeck(): string | undefined {
-  try {
-    return localStorage.getItem(LAST_DECK_KEY) ?? undefined
-  } catch {
-    return undefined
-  }
-}
+/** Meta key (synced): the deck the last looked-up word went to, offered first next time. */
+const LAST_DECK_KEY = 'lookupDeck'
 
 /** "Thêm vào tập" from Tra từ: the word as a new card (both faces editable) in a deck of your choice. */
 export default function AddWordDialog({ word, onClose }: { word: NewWord; onClose: () => void }) {
   const formId = useId()
   const settings = useSettings()
   const decks = useLiveQuery(() => getDb().decks.toArray(), [])
+  const lastDeck = useLiveQuery(() => getMeta<string>(getDb(), LAST_DECK_KEY), [])
   const open = (decks ?? []).filter((x) => !x.archived)
   const sorted = open.map((x) => ({ id: x.id, path: deckPath(decks ?? [], x.id) })).sort((a, b) => a.path.localeCompare(b.path, 'vi'))
   const [deckId, setDeckId] = useState<string>()
@@ -40,7 +34,7 @@ export default function AddWordDialog({ word, onClose }: { word: NewWord; onClos
 
   // The deck: the one picked here, else the last one used, else the one Học studies, else the first.
   const fallback =
-    [lastDeck(), settings?.selectedDeckIds.length === 1 ? settings.selectedDeckIds[0] : undefined].find((id) => id && open.some((x) => x.id === id)) ??
+    [lastDeck, settings?.selectedDeckIds.length === 1 ? settings.selectedDeckIds[0] : undefined].find((id) => id && open.some((x) => x.id === id)) ??
     sorted[0]?.id
   const chosen = deckId ?? fallback
 
@@ -65,11 +59,7 @@ export default function AddWordDialog({ word, onClose }: { word: NewWord; onClos
         return
       }
       await addNote(d, target, { front: front.trim(), back: back.trim() })
-      try {
-        localStorage.setItem(LAST_DECK_KEY, target)
-      } catch {
-        // not kept: the next time starts from Học's deck
-      }
+      await setMeta(d, LAST_DECK_KEY, target).catch(() => {})
       const name = decks ? deckPath(decks, target) || 'Từ đã tra' : 'tập'
       flushSync(onClose)
       toast.show({ message: `Đã thêm "${front.trim()}" vào tập "${name}"` })
