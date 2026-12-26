@@ -5,6 +5,7 @@ import { useAiReady } from '../../ai/config'
 import { dictionaryTask, LOOKUP_MAX, type DictEntry, type DictResult } from '../../ai/tasks'
 import { AiError, errorMessage } from '../../ai/types'
 import { getDb } from '../../db/db'
+import { getMeta, setMeta } from '../../db/settings'
 import { useLiveQuery, useSettings } from '../../hooks/useLiveQuery'
 import { useHasVoice } from '../../hooks/useHasVoice'
 import { useOnline } from '../../hooks/useOnline'
@@ -21,28 +22,19 @@ import './lookup.css'
 export const maziiUrl = (q: string) => `https://mazii.net/vi-VN/search/word/javi/${encodeURIComponent(q)}`
 
 const DEBOUNCE_MS = 200
-export const HISTORY_KEY = 'kotoba.lookupHistory'
+/** Meta key (synced with the account): the latest searches, newest first. */
+export const HISTORY_KEY = 'lookupHistory'
 const HISTORY_MAX = 20
 
 type Dict = { status: 'loading' } | { status: 'error' } | { status: 'ready'; index: WordIndex }
 type Ai = { status: 'loading'; q: string } | { status: 'done'; q: string; result: DictResult } | { status: 'error'; q: string; message: string }
 type Tab = 'tu' | 'han'
 
-function readHistory(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as unknown
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, HISTORY_MAX) : []
-  } catch {
-    return []
-  }
-}
+const asHistory = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, HISTORY_MAX) : []
 
 function writeHistory(list: string[]): void {
-  try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list))
-  } catch {
-    // private mode: no history
-  }
+  void setMeta(getDb(), HISTORY_KEY, list).catch(() => {})
 }
 
 /** Tra từ, like a dictionary app: one search box, the word in full, related words, its kanji. */
@@ -55,7 +47,10 @@ export default function LookupPage() {
   const [dict, setDict] = useState<Dict>({ status: 'loading' })
   const [ai, setAi] = useState<Ai>()
   const [adding, setAdding] = useState<NewWord>()
-  const [history, setHistory] = useState(readHistory)
+  const stored = useLiveQuery(() => getMeta<unknown>(getDb(), HISTORY_KEY), [])
+  // What this visit searched, ahead of the stored list catching up.
+  const [mine, setMine] = useState<string[]>()
+  const history = mine ?? asHistory(stored)
   const aiReady = useAiReady()
   const online = useOnline()
   const settings = useSettings()
@@ -66,11 +61,13 @@ export default function LookupPage() {
 
   const remember = (query: string) => {
     if (!query) return
-    setHistory((prev) => {
+    // From the stored list (it may not be loaded here yet), so no search is lost.
+    void (async () => {
+      const prev = asHistory(await getMeta<unknown>(getDb(), HISTORY_KEY))
       const next = [query, ...prev.filter((x) => x !== query)].slice(0, HISTORY_MAX)
-      writeHistory(next)
-      return next
-    })
+      setMine(next)
+      await setMeta(getDb(), HISTORY_KEY, next)
+    })().catch(() => {})
   }
 
   const askAi = async (query: string) => {
@@ -211,7 +208,7 @@ export default function LookupPage() {
           onOpen={open}
           onClear={() => {
             writeHistory([])
-            setHistory([])
+            setMine([])
           }}
         />
       ) : tab === 'han' ? (

@@ -3,6 +3,7 @@ import { restoreBackup, exportBackup, wipeAll } from '../db/backup'
 import { createDb, type KotobaDB } from '../db/db'
 import { createDeck } from '../db/decks'
 import { addNote, deleteNotes, updateNote } from '../db/notes'
+import { getMeta, getSettings, saveSettings, setMeta } from '../db/settings'
 import { newId } from '../lib/ids'
 import { fakeTurso } from '../test/fakeTurso'
 import { SyncEngine, SyncStateDb, type PushRow, type Remote, type RemoteRow } from './engine'
@@ -324,5 +325,62 @@ describe('SyncEngine with any server', () => {
     expect(await engine.sync(remote)).toEqual({ pushed: 1, pulled: 0 })
     expect(sent[1]).toEqual([deck.id])
     expect(await engine.tooLargeCount()).toBe(0)
+  })
+})
+
+describe('SyncEngine: the learner’s settings and other own values (prefs)', () => {
+  it('carries settings and the Tra từ history to the other device, not device-only values', async () => {
+    const server = fakeTurso()
+    const pc = await device(server)
+    const phone = await device(server)
+    time = 10_000
+    await saveSettings(pc.db, { newPerDay: 7, reminderTime: '21:30' })
+    await setMeta(pc.db, 'lookupHistory', ['勉強', '学生'])
+    await setMeta(pc.db, 'lastBackupAt', 123)
+    await settle()
+    await sync(pc)
+    await sync(phone)
+    expect(await getSettings(phone.db)).toMatchObject({ newPerDay: 7, reminderTime: '21:30' })
+    expect(await getMeta(phone.db, 'lookupHistory')).toEqual(['勉強', '学生'])
+    expect(await getMeta(phone.db, 'lastBackupAt')).toBeUndefined()
+
+    // The later change wins, both ways.
+    time = 11_000
+    await saveSettings(phone.db, { newPerDay: 12 })
+    await settle()
+    await sync(phone)
+    await sync(pc)
+    expect((await getSettings(pc.db)).newPerDay).toBe(12)
+  })
+
+  it('sends settings kept before the sync was set up; a copy already on the server wins over them', async () => {
+    const server = fakeTurso()
+    const first = await device(server)
+    time = 20_000
+    await saveSettings(first.db, { newPerDay: 15 })
+    await settle()
+    await sync(first)
+
+    // A device with its own old settings, connected after.
+    const db = createDb(`t-${newId()}`)
+    await saveSettings(db, { newPerDay: 3, theme: 'dark' })
+    const engine = new SyncEngine(db, new SyncStateDb(`s-${newId()}`), () => time)
+    engine.enable()
+    await engine.reset()
+    const second = { db, engine, remote: tursoRemote(CFG, server.fetch) }
+    await sync(second)
+    expect((await getSettings(second.db)).newPerDay).toBe(15)
+
+    // A device whose settings the server does not have yet sends them.
+    const server2 = fakeTurso()
+    const lone = createDb(`t-${newId()}`)
+    await saveSettings(lone, { newPerDay: 4 })
+    const e2 = new SyncEngine(lone, new SyncStateDb(`s-${newId()}`), () => time)
+    e2.enable()
+    await e2.reset()
+    await e2.sync(tursoRemote(CFG, server2.fetch))
+    const other = await device(server2)
+    await sync(other)
+    expect((await getSettings(other.db)).newPerDay).toBe(4)
   })
 })

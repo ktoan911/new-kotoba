@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { getAccount, type Account } from '../account/account'
 import { getDb, type KotobaDB } from '../db/db'
 import { accountRemote } from './accountRemote'
-import { SYNCED, SyncEngine, SyncStateDb } from './engine'
+import { RECORD_TABLES, SyncEngine, SyncStateDb } from './engine'
 import { SyncError } from './turso'
 
 /**
@@ -118,7 +118,7 @@ export async function pendingChanges(): Promise<number> {
     const e = engineFor(getDb())
     // Never synced with this account: every record here is still to send.
     if ((await e.state.meta.get('remote'))?.value !== remoteMarker(account)) {
-      const counts = await Promise.all(SYNCED.map((t) => e.db.table(t).count()))
+      const counts = await Promise.all(RECORD_TABLES.map((t) => e.db.table(t).count()))
       return counts.reduce((a, b) => a + b, 0)
     }
     return await e.state.state.where('dirty').equals(1).count()

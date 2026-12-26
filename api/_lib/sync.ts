@@ -21,7 +21,7 @@ import { minuteOf, perMinuteLimited, requestBucket } from './limits.js'
  * The synced tables, as `SYNCED` in src/sync/engine.ts (a test keeps them equal). Not imported: engine.ts
  * brings Dexie and the app's database with it.
  */
-export const SYNCED_TABLES: readonly SyncedTable[] = ['decks', 'notes', 'cards', 'reviewLogs']
+export const SYNCED_TABLES: readonly SyncedTable[] = ['decks', 'notes', 'cards', 'reviewLogs', 'prefs']
 
 const ID_MAX = 200
 

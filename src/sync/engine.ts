@@ -1,16 +1,23 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
 import { isValidRow } from '../db/backup'
 import type { KotobaDB } from '../db/db'
+import { SYNCED_META_KEYS } from '../db/prefs'
+import { sanitizeSettings } from '../db/settings'
 
 /**
  * Sync between devices (last write wins). Every change to a synced table is noted, with the time it was made,
  * in a separate small database (`state`), so the main database and its backups stay as they are. A sync
  * pushes the changes not sent yet, then pulls what the server took after this device's cursor, keeping a
  * pulled record only when it is newer than the one here. Deleting leaves a mark ("deleted"), so a delete
- * travels like any other change. Settings stay per device.
+ * travels like any other change. The learner's own `meta` values (settings, Tra từ history…: SYNCED_META_KEYS)
+ * travel as the `prefs` table, one record per key; device-only `meta` values stay here.
  */
 
-export const SYNCED = ['decks', 'notes', 'cards', 'reviewLogs'] as const
+/** The tables of records (each has an `id`). */
+export const RECORD_TABLES = ['decks', 'notes', 'cards', 'reviewLogs'] as const
+type RecordTable = (typeof RECORD_TABLES)[number]
+/** Everything synced: the record tables, then `prefs` (meta values `{ id: key, value }`). */
+export const SYNCED = [...RECORD_TABLES, 'prefs'] as const
 export type SyncedTable = (typeof SYNCED)[number]
 
 export interface PushRow {
@@ -90,8 +97,18 @@ export const PULL_PAGE = 500
 const key = (tbl: string, id: string) => `${tbl}:${id}`
 const order = (t: SyncedTable) => SYNCED.indexOf(t)
 
+const isSyncedMeta = (k: unknown) => typeof k === 'string' && SYNCED_META_KEYS.includes(k)
+
+/** A pulled `prefs` record this app can keep: one of its keys, with a value (settings: an object). */
+function validPref(id: string, data: unknown): data is { id: string; value: unknown } {
+  if (!isSyncedMeta(id) || typeof data !== 'object' || data === null) return false
+  const d = data as { id?: unknown; value?: unknown }
+  if (d.id !== id || !('value' in d)) return false
+  return id !== 'settings' || (typeof d.value === 'object' && d.value !== null)
+}
+
 /** When a record last changed, as far as it says; 0 when it does not. */
-function recordTime(tbl: SyncedTable, r: Record<string, unknown>): number {
+function recordTime(tbl: RecordTable, r: Record<string, unknown>): number {
   const t =
     tbl === 'notes' ? r.updatedAt : tbl === 'cards' ? (r.fsrs as { last_review?: unknown } | undefined)?.last_review : tbl === 'reviewLogs' ? r.reviewedAt : r.createdAt
   return typeof t === 'number' && Number.isFinite(t) ? t : 0
@@ -130,7 +147,8 @@ export class SyncEngine {
   enable(): void {
     if (this.enabled) return
     this.enabled = true
-    for (const tbl of SYNCED) {
+    this.hookPrefs()
+    for (const tbl of RECORD_TABLES) {
       const table = this.db.table(tbl)
       const creating = (primKey: unknown, obj: { id: string }, tx: Transaction) => {
         this.note(tx, tbl, String(primKey ?? obj.id), false)
@@ -150,6 +168,44 @@ export class SyncEngine {
         table.hook('deleting').unsubscribe(deleting)
       })
     }
+  }
+
+  /** The synced `meta` keys: a change to one is a change to its `prefs` record. */
+  private hookPrefs(): void {
+    const meta = this.db.meta
+    const creating = (primKey: unknown, obj: { key: string }, tx: Transaction) => {
+      const k = primKey ?? obj.key
+      if (isSyncedMeta(k)) this.note(tx, 'prefs', String(k), false)
+    }
+    const updating = (_mods: object, primKey: unknown, _obj: unknown, tx: Transaction) => {
+      if (isSyncedMeta(primKey)) this.note(tx, 'prefs', String(primKey), false)
+    }
+    const deleting = (primKey: unknown, _obj: unknown, tx: Transaction) => {
+      if (isSyncedMeta(primKey)) this.note(tx, 'prefs', String(primKey), true)
+    }
+    meta.hook('creating', creating)
+    meta.hook('updating', updating)
+    meta.hook('deleting', deleting)
+    this.unhook.push(() => {
+      meta.hook('creating').unsubscribe(creating)
+      meta.hook('updating').unsubscribe(updating)
+      meta.hook('deleting').unsubscribe(deleting)
+    })
+  }
+
+  /**
+   * Synced `meta` values here that were never noted (kept before they synced, or written before the hooks)
+   * go up too, dated 0: a copy on the server, even an old one, wins over them.
+   */
+  private async adoptPrefs(): Promise<void> {
+    const rows = (await this.db.meta.bulkGet([...SYNCED_META_KEYS])).filter((r) => r !== undefined)
+    if (rows.length === 0) return
+    const known = await this.state.state.bulkGet(rows.map((r) => key('prefs', r.key)))
+    const fresh = rows.filter((_, i) => known[i] === undefined)
+    if (fresh.length === 0) return
+    await this.state.state.bulkAdd(
+      fresh.map((r) => ({ k: key('prefs', r.key), tbl: 'prefs' as const, id: r.key, mod: 0, dirty: 1 as const, deleted: 0 as const })),
+    ).catch(() => {})
   }
 
   disable(): void {
@@ -208,7 +264,8 @@ export class SyncEngine {
       await this.state.state.clear()
       await this.state.meta.clear()
     })
-    for (const tbl of SYNCED) {
+    await this.adoptPrefs()
+    for (const tbl of RECORD_TABLES) {
       const records = (await this.db.table(tbl).toArray()) as Record<string, unknown>[]
       await this.state.state.bulkPut(
         records.map((r) => {
@@ -257,6 +314,7 @@ export class SyncEngine {
   }
 
   private async push(remote: Remote): Promise<{ pushed: number; tooLarge: number }> {
+    await this.adoptPrefs()
     const dirty = (await this.state.state.where('dirty').equals(1).toArray()).sort(
       (a, b) => order(a.tbl) - order(b.tbl) || a.mod - b.mod,
     )
@@ -267,7 +325,10 @@ export class SyncEngine {
       for (const tbl of SYNCED) {
         const part = chunk.filter((s) => s.tbl === tbl)
         if (part.length === 0) continue
-        const records = (await this.db.table(tbl).bulkGet(part.map((s) => s.id))) as (object | undefined)[]
+        const records: (object | undefined)[] =
+          tbl === 'prefs'
+            ? (await this.db.meta.bulkGet(part.map((s) => s.id))).map((m) => (m ? { id: m.key, value: m.value } : undefined))
+            : ((await this.db.table(tbl).bulkGet(part.map((s) => s.id))) as (object | undefined)[])
         part.forEach((s, j) => {
           const data = s.deleted ? undefined : records[j]
           rows.push({ tbl, id: s.id, data: data ?? null, mod: s.mod, deleted: data === undefined })
@@ -314,16 +375,27 @@ export class SyncEngine {
       if (!SYNCED.includes(r.tbl)) return
       const here = known[i]
       if (here && here.mod >= r.mod) return
-      if (!r.deleted && !(isValidRow(r.tbl, r.data) && (r.data as { id: unknown }).id === r.id)) return
+      if (!r.deleted) {
+        const ok = r.tbl === 'prefs' ? validPref(r.id, r.data) : isValidRow(r.tbl, r.data) && (r.data as { id: unknown }).id === r.id
+        if (!ok) return
+      }
       latest.set(key(r.tbl, r.id), r)
     })
     let take = [...latest.values()]
     if (take.length === 0) return 0
-    await this.db.transaction('rw', [...SYNCED], async (tx) => {
+    await this.db.transaction('rw', [...RECORD_TABLES, 'meta'], async (tx) => {
       this.own.add(tx)
       // Changed here since `known` was read (the learner graded meanwhile): the local copy is newer and goes up next.
       take = take.filter((r) => (this.committed.get(key(r.tbl, r.id)) ?? 0) <= seen)
-      for (const tbl of SYNCED) {
+      const prefs = take.filter((r) => r.tbl === 'prefs')
+      const gonePrefs = prefs.filter((r) => r.deleted).map((r) => r.id)
+      if (gonePrefs.length) await this.db.meta.bulkDelete(gonePrefs)
+      const keptPrefs = prefs.filter((r) => !r.deleted).map((r) => {
+        const value = (r.data as { value: unknown }).value
+        return { key: r.id, value: r.id === 'settings' ? sanitizeSettings(value) : value }
+      })
+      if (keptPrefs.length) await this.db.meta.bulkPut(keptPrefs)
+      for (const tbl of RECORD_TABLES) {
         const mine = take.filter((r) => r.tbl === tbl)
         const gone = mine.filter((r) => r.deleted).map((r) => r.id)
         const kept = mine.filter((r) => !r.deleted).map((r) => r.data as object)

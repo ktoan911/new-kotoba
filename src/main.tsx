@@ -13,6 +13,7 @@ import ErrorBoundary from './ui/ErrorBoundary'
 import { notifyIfDue } from './pwa/notify'
 import { registerServiceWorker } from './pwa/registerSW'
 import { enableWebFonts } from './styles/fonts'
+import { moveLocalPrefs } from './db/prefs'
 import { awaitsFirstPull, startSync } from './sync/sync'
 import './styles/tokens.css'
 import './styles/base.css'
@@ -53,6 +54,8 @@ async function openApp(signedIn: Account): Promise<void> {
   // A newer version opening the database in another tab: let its upgrade run, then load the new code here.
   installReloadOnVersionChange(db, () => location.reload())
 
+  // What this device kept in localStorage (Tra từ history…) moves into the account's data, so it syncs.
+  await moveLocalPrefs(db).catch(() => {})
   // Read before the first sync marks this device as synced with the account.
   const wait = await awaitsFirstPull()
   // Đồng bộ with the account on the app's server.
