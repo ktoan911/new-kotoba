@@ -10,6 +10,7 @@ export const API = {
   account: '/api/account',
   sync: '/api/sync',
   ai: '/api/ai',
+  agentKey: '/api/agent-key',
 } as const
 
 /** Password rules: any text of this length (code points, after NFC and trimming). */
@@ -109,12 +110,23 @@ export interface AiProxyRequest {
   stream?: false
 }
 
+// ---- POST /api/agent-key (bearer) ----
+
+/** The account's key for the app hub (`/api/agent`): whether there is one, a new one (the old stops working), or none. */
+export type AgentKeyRequest = { op: 'status' | 'create' | 'revoke' }
+/** `key` only in the answer to `create`: the server keeps its SHA-256, so it cannot show it again. */
+export interface AgentKeyResponse {
+  createdAt: number | null
+  key?: string
+}
+
 // ---- errors (every function, except DeepInfra's own errors passed through by /api/ai) ----
 
 export type ErrorCode =
   | 'bad_request' // 400: malformed body, password too short/long
   | 'unauthorized' // 401: missing or unknown token
   | 'not_found' // 404: /api/account with create=false and no such account
+  | 'conflict' // 409: /api/agent: the word changed since it was proposed
   | 'too_large' // 413: body over BODY_MAX, or a push past the account's stored-row cap
   // 429: too many sign-in attempts, new accounts or sync requests from this address; the account's or the
   // whole app's AI calls for today

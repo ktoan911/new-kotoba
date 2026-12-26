@@ -9,6 +9,7 @@ import DangerZone from './DangerZone'
 import ReminderSection from './ReminderSection'
 import AccountSection from './AccountSection'
 import AiSection from './AiSection'
+import HubKeySection from './HubKeySection'
 import { NumberField, RangeField, saveSetting, StepsField } from './SettingFields'
 import './settings.css'
 
@@ -322,6 +323,10 @@ export default function SettingsPage() {
 
       <Section title="Tài khoản" icon="sync">
         <AccountSection />
+      </Section>
+
+      <Section title="Kết nối app quản lý" icon="assistant" anchor="hub">
+        <HubKeySection />
       </Section>
 
       <Section title="Sao lưu và khôi phục" icon="download" anchor="backup">

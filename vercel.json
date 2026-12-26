@@ -13,6 +13,12 @@
     "api/account.ts": {
       "maxDuration": 15
     },
+    "api/agent.ts": {
+      "maxDuration": 30
+    },
+    "api/agent-key.ts": {
+      "maxDuration": 15
+    },
     "api/push.ts": {
       "maxDuration": 60
     }

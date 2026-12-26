@@ -40,6 +40,8 @@ export interface Note {
   starredAt?: number
   /** Times the learner used the word themselves: in a sentence (Đặt câu), in a conversation (Nhập vai). */
   usage?: NoteUsage
+  /** Who added the note: 'agent' for the app hub's assistant (api/_lib/agent.ts); absent when the learner did. */
+  source?: 'agent'
   createdAt: number
   updatedAt: number
 }

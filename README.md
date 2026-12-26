@@ -272,7 +272,9 @@ App mở ra màn **Đăng nhập** chỉ có ô mật khẩu. **Mật khẩu ch�
 
 ### Cài đặt máy chủ (chủ app làm một lần)
 
-Đăng nhập, đồng bộ và AI chạy qua ba hàm máy chủ của Vercel trong `api/` (`/api/account`, `/api/sync`, `/api/ai`). Mọi tài khoản dùng chung **một CSDL Turso của chủ app**, mỗi dòng gắn mã tài khoản. Mã tài khoản là HMAC của mật khẩu với một khóa bí mật: máy chủ không lưu mật khẩu.
+**App quản lý**: Cài đặt → Kết nối app quản lý tạo khóa cho `/api/agent`, để trợ lý của app quản lý đọc tiến độ, thêm và sửa từ. Giao thức và giới hạn: `docs/agent-api.md`.
+
+Đăng nhập, đồng bộ và AI chạy qua các hàm máy chủ của Vercel trong `api/` (`/api/account`, `/api/sync`, `/api/ai`). Mọi tài khoản dùng chung **một CSDL Turso của chủ app**, mỗi dòng gắn mã tài khoản. Mã tài khoản là HMAC của mật khẩu với một khóa bí mật: máy chủ không lưu mật khẩu.
 
 1. Turso (miễn phí): `turso db create kotoba`, lấy URL bằng `turso db show kotoba --url` và token bằng `turso db tokens create kotoba`. Có thể dùng lại CSDL Turso đang đồng bộ (bảng mới tên khác bảng cũ).
 2. Tạo khóa bí mật: `openssl rand -base64 32`.
