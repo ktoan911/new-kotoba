@@ -1,23 +1,29 @@
 import type { KotobaDB } from '../../db/db'
 import { exportBackup, backupFileName, wipeAll } from '../../db/backup'
-import { createDeck, deleteDeck, listDecksWithCounts, mergeDecks, updateDeck } from '../../db/decks'
+import { createDeck, deleteDeck, gatherDecks, listDecksWithCounts, mergeDecks, updateDeck } from '../../db/decks'
 import { applyImport, importSampleN5, loadDeckNotes } from '../../db/importService'
 import { addNote, addTags, deleteNotes, moveNotes, removeTags, resetProgress, setSuspended, updateNote } from '../../db/notes'
 import { ICS_NAME, reminderIcs } from '../../db/reminder'
+import { ensurePlanned, readRoadmap, roadmapActive, roadmapBatch, roadmapDeckId, setRoadmapOptions } from '../../db/roadmap'
 import { getSettings, sanitizeSettings, saveSettings } from '../../db/settings'
 import { clearStars, setStarred, setStarredOnly } from '../../db/starred'
 import { loadStats } from '../../db/statsService'
 import { addExtraNew, grade, undo } from '../../db/study'
 import type { Deck, Note, Settings } from '../../db/types'
+import { loadWeeklyReport } from '../../db/weekly'
 import { exportDeck, exportSeenWords } from '../../features/deck/deckActions'
 import { deckPath, findDeckByPath, subtreeIds } from '../../lib/decks'
+import { buildWordIndex, searchWords, wordBack } from '../../lib/dict/words'
 import { downloadText } from '../../lib/download'
 import { planImport } from '../../lib/flashImport/plan'
 import { detectFaceSep, splitCards, type CardSep, type FaceSep } from '../../lib/flashImport/split'
 import { loadKanjiDict, lookupKanji } from '../../lib/kanji/dict'
+import { BATCH_MAX, BATCH_MIN, rung, sessionsLeft, type Rung } from '../../lib/roadmap'
 import { noteStatus, weakWords } from '../../lib/stats'
+import { shiftWeek, weekStart } from '../../lib/weekly'
 import { getAccount, signOut } from '../../account/account'
 import { getSyncStatus, syncNow } from '../../sync/sync'
+import { readAiConfig } from '../config'
 import { clip } from '../tasks'
 import type { JsonSchema, ToolSpec } from '../types'
 
@@ -136,10 +142,35 @@ const words = (notes: Note[], n = 3) =>
     .map((x) => clip(x.front.split('\n')[0], 30).text)
     .join(', ') + (notes.length > n ? '…' : '')
 
+/** The deck Học studies on its own when it follows a Lộ trình (its plan decides the day's new words). */
+async function plannedDeck(d: KotobaDB, settings: Settings): Promise<Deck | undefined> {
+  const decks = await d.decks.toArray()
+  const id = roadmapDeckId(decks, settings.selectedDeckIds)
+  const deck = decks.find((x) => x.id === id)
+  return roadmapActive(deck, Date.now()) ? deck : undefined
+}
+
+/** For a change of the new words per day: what it does to the deck that follows a Lộ trình, so the reply is right. */
+async function planNote(d: KotobaDB): Promise<{ roadmap?: { deckId: string; newPerSession: number; note: string } }> {
+  const settings = await getSettings(d)
+  const deck = await plannedDeck(d, settings)
+  if (!deck) return {}
+  const own = deck.roadmap?.batch !== undefined
+  return {
+    roadmap: {
+      deckId: deck.id,
+      newPerSession: roadmapBatch(deck, settings),
+      note: own
+        ? 'The deck being studied has its own number (newPerSession), which wins; change it with deck_action set_roadmap_batch.'
+        : 'The plan already made for today keeps its words; the new number applies from the next study day. For more words today: study_action more_new.',
+    },
+  }
+}
+
 // ---- the tools ----
 
 const getOverview: ToolDef = {
-  spec: tool('get_overview', 'Decks (id, path, cards, due, starred), today’s reviews/goal/streak, main settings.', {}),
+  spec: tool('get_overview', 'Decks (id, path, cards, due, starred), today’s reviews/goal/streak, main settings, roadmapDeckId (the deck whose Lộ trình runs, if any).', {}),
   kind: () => 'read',
   async run(_args, d) {
     const [decks, stats, settings] = await Promise.all([listDecksWithCounts(d), loadStats(d), getSettings(d)])
@@ -160,8 +191,10 @@ const getOverview: ToolDef = {
           maxReviewsPerDay: settings.maxReviewsPerDay,
           dayStartsAt: settings.dayStartsAt,
           theme: settings.theme,
+          reminderTime: settings.reminderTime,
           selectedDeckIds: settings.selectedDeckIds,
         },
+        roadmapDeckId: (await plannedDeck(d, settings))?.id ?? null,
       },
     }
   },
@@ -272,6 +305,120 @@ const lookupKanjiTool: ToolDef = {
       }
     })
     return { data }
+  },
+}
+
+const lookupWord: ToolDef = {
+  spec: tool(
+    'lookup_word',
+    'Offline Japanese-Vietnamese dictionary (Tra từ): search by kanji, kana or Vietnamese meaning. Gives reading, Sino-Vietnamese, meanings, ' +
+      'a ready card back, and the deck when a card already has the word. Mostly kanji compounds, so common words can be missing: then answer yourself.',
+    { text: S },
+    ['text'],
+  ),
+  kind: () => 'read',
+  async run(args, d) {
+    const text = str(args, 'text', { required: true, max: 80 })!
+    const [dict, notes, decks] = await Promise.all([loadKanjiDict(), d.notes.toArray(), d.decks.toArray()])
+    const owned = new Map(notes.map((n) => [n.front.split('\n')[0].trim(), n]))
+    return {
+      data: {
+        words: searchWords(buildWordIndex(dict), text, 8).map((w) => {
+          const card = owned.get(w.word)
+          return {
+            word: w.word,
+            reading: w.reading,
+            hanViet: w.hanViet,
+            back: clip(wordBack(w), 200).text,
+            ...(card ? { cardId: card.id, inDeck: deckPath(decks, card.deckId) } : {}),
+          }
+        }),
+      },
+    }
+  },
+}
+
+const getRoadmap: ToolDef = {
+  spec: tool(
+    'get_roadmap',
+    'Lộ trình of a deck (deckId; default the deck being studied): today’s steps, new words per session, learning days left, words per stage. ' +
+      'It answers "what do I study today".',
+    { deckId: S },
+  ),
+  kind: () => 'read',
+  async run(args, d) {
+    const settings = await getSettings(d)
+    const decks = await d.decks.toArray()
+    const studied = roadmapDeckId(decks, settings.selectedDeckIds)
+    const id = str(args, 'deckId') ?? studied
+    if (!id) return { data: { running: false, why: 'Several decks (or none) are studied: a Lộ trình runs only when exactly one is. Limits are the usual new words per day.' } }
+    const deck = await deckById(d, id)
+    const now = Date.now()
+    // As the screens do: the day's first look at the studied deck makes its plan.
+    if (id === studied) await ensurePlanned(d, id, now, settings, readAiConfig() !== null)
+    const r = (await readRoadmap(d, id, now, settings))!
+    const stages: Record<Rung, number> = { chua_hoc: 0, da_hoc: 0, da_dat_cau: 0, da_noi: 0, nho_lau: 0 }
+    for (const w of r.words) stages[rung(w)]++
+    const fronts = new Map((await d.notes.bulkGet(r.steps.flatMap((s) => s.left))).flatMap((n) => (n ? [[n.id, n]] : [])))
+    return {
+      data: {
+        deckId: id,
+        deck: deckPath(decks, id),
+        running: r.active && id === studied,
+        ...(deck.roadmap?.off ? { why: 'Turned off for this deck.' } : !r.active ? { why: 'Paused: the deck is in starred-only mode.' } : id !== studied ? { why: 'Not the only deck studied now.' } : {}),
+        newPerSession: r.batch,
+        learningDaysLeft: r.batch === 0 ? null : sessionsLeft(stages.chua_hoc, r.batch),
+        dueReviews: r.dueReviews,
+        stages: { new: stages.chua_hoc, learnt: stages.da_hoc, usedInSentence: stages.da_dat_cau, usedInConversation: stages.da_noi, longTerm: stages.nho_lau },
+        ...(r.plan
+          ? {
+              today: {
+                session: r.dayNumber,
+                done: r.finished || r.plan.done,
+                steps: r.steps.map((s) => ({
+                  step: s.key,
+                  total: s.total,
+                  done: s.done,
+                  finished: s.finished,
+                  ...(s.optional ? { optional: true } : {}),
+                  ...(s.left.length ? { left: s.left.slice(0, 10).flatMap((x) => (fronts.has(x) ? [{ id: x, front: clip(fronts.get(x)!.front.split('\n')[0], 30).text }] : [])) } : {}),
+                })),
+              },
+            }
+          : {}),
+      },
+    }
+  },
+}
+
+const getWeeklyReport: ToolDef = {
+  spec: tool(
+    'get_weekly_report',
+    'Report of a study week, Monday to Sunday (weeksAgo: 0 = this week so far, 1 = last week…): days, reviews, new words, accuracy, minutes, words used in practice, often forgotten words, and the week before.',
+    { weeksAgo: I },
+  ),
+  kind: () => 'read',
+  async run(args, d) {
+    const ago = int(args, 'weeksAgo', 0, 52) ?? 0
+    const { dayStartsAt } = await getSettings(d)
+    const r = await loadWeeklyReport(d, shiftWeek(weekStart(Date.now(), dayStartsAt), -ago, dayStartsAt), dayStartsAt)
+    return {
+      data: {
+        weekFrom: r.week,
+        daysStudied: r.daysStudied,
+        reviews: r.reviews,
+        reviewsPerDayFromMonday: r.perDay,
+        newWords: r.newWords,
+        accuracy: r.accuracy,
+        minutes: r.minutes,
+        wordsUsedInSentences: r.sentenceWords,
+        wordsUsedInConversation: r.kaiwaWords,
+        roadmapDaysDone: r.roadmapDays,
+        oftenForgotten: r.hard.map((w) => ({ id: w.noteId, front: face(w.front), back: face(w.back), again: w.again })),
+        newWordList: r.newList.slice(0, 30).map((w) => clip(w.front.split('\n')[0], 30).text),
+        weekBefore: r.previous,
+      },
+    }
   },
 }
 
@@ -412,16 +559,27 @@ const cardAction: ToolDef = {
 
 const DECK_ACTIONS = [
   'create', 'rename', 'describe', 'set_parent', 'set_new_per_day', 'archive', 'unarchive', 'starred_only', 'starred_only_off',
-  'clear_stars', 'export_tsv', 'export_seen_txt', 'merge', 'delete',
+  'clear_stars', 'export_tsv', 'export_seen_txt', 'roadmap_on', 'roadmap_off', 'set_roadmap_batch', 'gather', 'merge', 'delete',
 ] as const
+const GATHER_MODES = ['parent', 'merge'] as const
+
+async function gatherArgs(d: KotobaDB, args: Args) {
+  const ids = strings(args, 'deckIds', { required: true, max: 50 })
+  if (ids.length < 2) fail('Cần ít nhất hai deckIds.')
+  const name = str(args, 'name', { required: true, max: 100 })!
+  const mode = args.mode === undefined ? 'parent' : oneOf(args, 'mode', GATHER_MODES)
+  return { decks: await Promise.all(ids.map((id) => deckById(d, id))), name, mode }
+}
 
 const deckAction: ToolDef = {
   spec: tool(
     'deck_action',
     'Deck (deckId): create (name, optional parentId), rename (name), describe (description), set_parent (parentId; none = root), ' +
       'set_new_per_day (newPerDay; none = global), archive, unarchive, starred_only (study only starred words for days 1-30), starred_only_off, ' +
-      'clear_stars, export_tsv (download), export_seen_txt (download a .txt of the words already studied, with meanings), merge (into targetDeckId), delete. ' +
-      'The app asks to confirm merge and delete.',
+      'clear_stars, export_tsv (download), export_seen_txt (download a .txt of the words already studied, with meanings), ' +
+      'roadmap_on, roadmap_off (the deck’s Lộ trình), set_roadmap_batch (newPerDay 1-50: new words per session of the Lộ trình), ' +
+      'gather (deckIds, name: put 2 or more decks into a new deck; mode parent = keep them as subdecks, the default; merge = move all their cards into it), ' +
+      'merge (into targetDeckId), delete. The app asks to confirm merge, gather with mode merge, and delete.',
     {
       action: { type: 'string', enum: [...DECK_ACTIONS] },
       deckId: S,
@@ -431,11 +589,19 @@ const deckAction: ToolDef = {
       newPerDay: I,
       days: I,
       targetDeckId: S,
+      deckIds: { type: 'array', items: S },
+      mode: { type: 'string', enum: [...GATHER_MODES] },
     },
     ['action'],
   ),
-  kind: (args) => (args.action === 'merge' || args.action === 'delete' ? 'danger' : 'write'),
+  kind: (args) =>
+    args.action === 'merge' || args.action === 'delete' || (args.action === 'gather' && args.mode === 'merge') ? 'danger' : 'write',
   async confirm(args, d) {
+    if (args.action === 'gather') {
+      const { decks, name } = await gatherArgs(d, args)
+      const all = await d.decks.toArray()
+      return `Gộp hẳn ${decks.map((x) => `"${deckPath(all, x.id)}"`).join(', ')} vào tập mới "${name}" (các tập này bị xóa, thẻ và tiến độ giữ nguyên)`
+    }
     const deck = await deckById(d, str(args, 'deckId', { required: true })!)
     const all = await listDecksWithCounts(d)
     const counted = all.find((x) => x.id === deck.id)
@@ -452,6 +618,11 @@ const deckAction: ToolDef = {
       const deck = await createDeck(d, { name, parentId, description: str(args, 'description', { max: 500 }) })
       const path = await pathOf(d, deck.id)
       return { data: { deckId: deck.id, path }, done: `Tạo tập ${path}` }
+    }
+    if (action === 'gather') {
+      const { decks, name, mode } = await gatherArgs(d, args)
+      const id = await gatherDecks(d, decks.map((x) => x.id), name, mode)
+      return { data: { deckId: id }, done: `Gom ${decks.length} tập vào tập mới ${name}${mode === 'merge' ? ' (gộp hẳn)' : ''}` }
     }
     const deck = await deckById(d, str(args, 'deckId', { required: true })!)
     const path = await pathOf(d, deck.id)
@@ -473,7 +644,16 @@ const deckAction: ToolDef = {
       case 'set_new_per_day': {
         const n = int(args, 'newPerDay', 0, 200)
         await updateDeck(d, deck.id, { newPerDay: n })
-        return { data: { ok: true }, done: n === undefined ? `${path}: từ mới mỗi ngày theo cài đặt chung` : `${path}: ${n} từ mới mỗi ngày` }
+        return { data: { ok: true, ...(await planNote(d)) }, done: n === undefined ? `${path}: từ mới mỗi ngày theo cài đặt chung` : `${path}: ${n} từ mới mỗi ngày` }
+      }
+      case 'roadmap_on':
+      case 'roadmap_off':
+        await setRoadmapOptions(d, deck.id, { off: action === 'roadmap_off' })
+        return { data: { ok: true }, done: `${action === 'roadmap_off' ? 'Tắt' : 'Bật'} lộ trình của ${path}` }
+      case 'set_roadmap_batch': {
+        const n = int(args, 'newPerDay', BATCH_MIN, BATCH_MAX) ?? fail(`Cần newPerDay từ ${BATCH_MIN} đến ${BATCH_MAX}.`)
+        await setRoadmapOptions(d, deck.id, { batch: n })
+        return { data: { ok: true, note: 'Applies from the next study day.' }, done: `Lộ trình của ${path}: ${n} từ mới mỗi buổi, từ buổi sau` }
       }
       case 'archive':
       case 'unarchive':
@@ -579,22 +759,24 @@ const updateSettings: ToolDef = {
     if (bad.length) fail(`Giá trị không hợp lệ: ${bad.join(', ')}.`)
     if (ok.selectedDeckIds) for (const id of ok.selectedDeckIds) await deckById(d, id)
     await saveSettings(d, ok)
-    return { data: { changed: ok }, done: `Đổi cài đặt: ${keys.join(', ')}` }
+    return { data: { changed: ok, ...(ok.newPerDay !== undefined ? await planNote(d) : {}) }, done: `Đổi cài đặt: ${keys.join(', ')}` }
   },
 }
 
 const STUDY_ACTIONS = ['more_new', 'undo_last_grade', 'add_sample_n5'] as const
 
 const studyAction: ToolDef = {
-  spec: tool('study_action', 'more_new: 10 more new words today; undo_last_grade; add_sample_n5: add the 15-card N5 sample.', {
+  spec: tool('study_action', 'more_new: more new words today (count 1-50, default 10); undo_last_grade; add_sample_n5: add the 15-card N5 sample.', {
     action: { type: 'string', enum: [...STUDY_ACTIONS] },
+    count: I,
   }, ['action']),
   kind: () => 'write',
   async run(args, d) {
     const action = oneOf(args, 'action', STUDY_ACTIONS)
     if (action === 'more_new') {
-      await addExtraNew(d, 10)
-      return { data: { ok: true }, done: 'Thêm 10 từ mới cho hôm nay' }
+      const n = int(args, 'count', 1, 50) ?? 10
+      await addExtraNew(d, n)
+      return { data: { ok: true }, done: `Thêm ${n} từ mới cho hôm nay` }
     }
     if (action === 'undo_last_grade') {
       const ok = await undo(d)
@@ -651,15 +833,18 @@ const dataAction: ToolDef = {
 }
 
 const SCREENS = [
-  'study', 'decks', 'deck', 'card', 'flashcards', 'import', 'stats', 'settings', 'practice_roleplay', 'practice_sentence', 'about',
+  'study', 'decks', 'deck', 'card', 'flashcards', 'import', 'lookup', 'stats', 'weekly_report', 'roadmap', 'settings', 'practice_roleplay',
+  'practice_sentence', 'about',
 ] as const
 
 const openScreen: ToolDef = {
   spec: tool(
     'open_screen',
-    'Open a screen: study, decks, deck (deckId), card (id, edit form), flashcards (free flip, optional deckId), import (optional deckId), stats, ' +
-      'settings (also: account and sync status, restore a backup file, enable notifications), practice_roleplay, practice_sentence (ids: up to 3 target cards), about.',
-    { screen: { type: 'string', enum: [...SCREENS] }, deckId: S, id: S, ids: IDS },
+    'Open a screen: study, decks, deck (deckId), card (id, edit form), flashcards (free flip, optional deckId), import (optional deckId), lookup (Tra từ, optional text), stats, ' +
+      'weekly_report, roadmap (deckId), ' +
+      'settings (also: account and sync status, restore a backup file, enable push notifications and reminders, access key for the manager app), ' +
+      'practice_roleplay (ids: up to 5 target cards), practice_sentence (ids: up to 3), about.',
+    { screen: { type: 'string', enum: [...SCREENS] }, deckId: S, id: S, ids: IDS, text: S },
     ['screen'],
   ),
   kind: () => 'read',
@@ -680,9 +865,21 @@ const openScreen: ToolDef = {
       }
       case 'flashcards': path = deckId ? `/flashcards/${deckId}` : '/flashcards'; break
       case 'import': path = deckId ? `/import?deck=${deckId}` : '/import'; break
+      case 'lookup': {
+        const text = str(args, 'text', { max: 80 })
+        path = text ? `/tra-tu?q=${encodeURIComponent(text)}` : '/tra-tu'
+        break
+      }
       case 'stats': path = '/stats'; break
+      case 'weekly_report': path = '/bao-cao-tuan'; break
+      case 'roadmap': path = `/lo-trinh/${deckId ?? fail('Cần deckId.')}`; break
       case 'settings': path = '/settings'; break
-      case 'practice_roleplay': path = '/luyen'; break
+      case 'practice_roleplay': {
+        const ids = strings(args, 'ids', { max: 5 })
+        if (ids.length) await notesOf(d, ids)
+        path = ids.length ? `/luyen?mode=roleplay&words=${ids.join(',')}` : '/luyen'
+        break
+      }
       case 'practice_sentence': {
         const ids = strings(args, 'ids', { max: 3 })
         if (ids.length) await notesOf(d, ids)
@@ -696,7 +893,7 @@ const openScreen: ToolDef = {
 }
 
 export const TOOLS: readonly ToolDef[] = [
-  getOverview, searchCards, getStats, lookupKanjiTool, addCards, editCards, cardAction, deckAction, importText, updateSettings,
+  getOverview, getRoadmap, searchCards, getStats, getWeeklyReport, lookupWord, lookupKanjiTool, addCards, editCards, cardAction, deckAction, importText, updateSettings,
   studyAction, dataAction, openScreen,
 ]
 

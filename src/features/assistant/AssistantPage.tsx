@@ -17,6 +17,7 @@ import './assistant.css'
 
 /** What the empty chat offers to send. */
 const SUGGESTIONS = [
+  'Hôm nay mình cần học gì?',
   'Từ nào mình hay quên nhất?',
   'Thêm 5 từ N5 về đồ ăn vào tập mới tên "Đồ ăn"',
   'Phân biệt 用意 và 準備',
