@@ -28,7 +28,7 @@ export interface QueueInput {
   starred?: ReadonlySet<string>
   /**
    * Lộ trình học (one deck studied on its own, its plan on): the note ids today's plan gives as new words.
-   * These come up as new, all of them, past the new-word limits (none on a practice day); other new words
+   * These come up as new, all of them, past the new-word limits (none once the deck has no new word left); other new words
    * only through "Học thêm" (`extraNew`).
    */
   planNew?: ReadonlySet<string>

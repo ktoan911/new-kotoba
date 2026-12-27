@@ -13,7 +13,7 @@ import { grade } from './study'
 const NOW = new Date('2026-12-10T10:00:00+07:00').getTime()
 
 describe('buildPushPlan', () => {
-  it("counts today's cards, the days ahead, the Lộ trình left and this week, in the protocol's shape", async () => {
+  it("counts today's cards, the days ahead and this week, in the protocol's shape", async () => {
     const d = createDb(`t-${newId()}`)
     const deck = await createDeck(d, { name: 'Bài 1' }, NOW - 9 * 86_400_000)
     const notes = []
@@ -27,7 +27,7 @@ describe('buildPushPlan', () => {
     expect(first.week).toBeUndefined()
     expect(readPlan(JSON.parse(JSON.stringify(first)))).toEqual(first)
 
-    // Every word learnt yesterday, so today has Đặt câu left: not done, and the reminder says so.
+    // Every word learnt yesterday, so today only has optional practice left: done, and no reminder.
     await ensureTodayPlan(d, deck.id, NOW - 86_400_000, s)
     for (const n of notes) {
       const card = (await d.cards.where('noteId').equals(n.id).first())!
@@ -35,9 +35,8 @@ describe('buildPushPlan', () => {
     }
     await ensureTodayPlan(d, deck.id, NOW, s)
     const later = await buildPushPlan(d, NOW)
-    expect(later.roadmap?.day).toBe(dayKey(NOW, s.dayStartsAt))
-    expect(later.roadmap?.text).toMatch(/^đặt câu với 4 từ/)
-    expect(later.doneDay).toBeUndefined()
+    expect(later.roadmap).toBeUndefined()
+    expect(later.doneDay).toBe(dayKey(NOW, s.dayStartsAt))
     expect(later.week?.text).toMatch(/^1\/7 ngày học · 4 từ mới · 4 lượt ôn/)
     d.close()
   })

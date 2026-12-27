@@ -383,7 +383,7 @@ describe('buildQueue — Lộ trình học', () => {
     expect(r.counts).toMatchObject({ new: 12, review: 2 })
   })
 
-  it('a practice day (nothing planned) has no new words, but "Học thêm" can add some', () => {
+  it('a day with nothing planned has no new words, but "Học thêm" can add some', () => {
     const fresh = newNotes('n', 10)
     const r = buildQueue({ ...input(fresh), planNew: new Set() })
     expect(r.counts.new).toBe(0)

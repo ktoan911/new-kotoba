@@ -1,19 +1,17 @@
 /**
  * Lộ trình học: each deck, studied on its own, gets a plan for the day (pure; the data comes in).
  *
- * The plan follows what the research on vocabulary learning agrees on:
- * - a balance of deliberate study (the cards) and using the words (Nation's four strands: language-focused
- *   learning, meaning-focused output, fluency), not cards alone;
- * - spaced retrieval: reviews come first every day, and a word is used in a sentence only from the day after
- *   it was learnt, in a conversation two days later or more (spacing beats massing; expanding gaps help);
- * - productive use: writing a sentence with a word, then having to recall it in a conversation, makes it stick
- *   far better than meeting it again (Webb 2005; the involvement load hypothesis).
+ * New words come first: every day studied brings a full batch of them, for as long as the deck has any.
+ * - Spaced retrieval: the cards due are the first step every day.
+ * - Using the words (Đặt câu, Nhập vai) helps them stick (Webb 2005), so the plan offers it each day, but it is
+ *   optional: it never takes the place of new words and never holds a day up. A word is offered for a sentence
+ *   from the day after it was learnt, and for a conversation two days later or more.
  *
- * The plan goes by progress, not by the calendar: a day not studied moves nothing, what a day left unfinished
- * comes back the next day (the same new words, the words not yet used), and after a long break with many
- * cards due the day is a catch-up day with no new words.
+ * The plan goes by progress, not by the calendar: a day not studied moves nothing, and the new words a day left
+ * unlearnt come first the next day, topped up to a full batch.
  */
 
+/** `luyen`: no new word left, or none wanted. `on_bu` (catch-up) is only found in days planned by older versions. */
 export type PlanKind = 'hoc' | 'luyen' | 'on_bu'
 
 export interface PlanDay {
@@ -30,6 +28,8 @@ export interface PlanDay {
   done: boolean
   /** why the day is this kind, in Vietnamese, for the screen */
   reason: string
+  /** the rules the day was planned with (`PLAN_RULES`); absent on days planned by older versions */
+  rules?: number
 }
 
 export interface Roadmap {
@@ -58,8 +58,8 @@ export interface WordState {
 export const DAY_MS = 86_400_000
 /** Words given to Đặt câu or Nhập vai in one day (Nhập vai takes 5 at most). */
 export const PRACTICE_PER_DAY = 5
-/** After this many sessions of new words comes one practice day. */
-export const LEARN_SESSIONS_PER_CYCLE = 2
+/** Today's plan is made again when it was planned with older rules (2: new words every day). */
+export const PLAN_RULES = 2
 /** A word goes into a conversation once it was learnt at least this many days ago. */
 export const KAIWA_AFTER_DAYS = 2
 /** Days kept in `Roadmap.days`. */
@@ -77,25 +77,18 @@ export interface PlanInput {
   days: readonly PlanDay[]
   /** the deck's words (its subdecks included), oldest first */
   words: readonly WordState[]
-  /** cards of the deck due today (Review and Learning) */
-  dueReviews: number
   batch: number
-  /** start of the last study day with an answer in this deck before today; undefined if none */
-  lastStudyDayStart?: number
   /**
-   * Đặt câu and Nhập vai can be used (the AI is set up). Without them the plan is cards only: no practice
-   * steps and no practice days, so a day never waits on something that cannot be done. Default true.
+   * Đặt câu and Nhập vai can be used (the AI is set up). Without them the plan is cards only. Default true.
    */
   practice?: boolean
 }
 
 /** Plans today for one deck. */
 export function decidePlanDay(input: PlanInput): PlanDay {
-  const { today, todayStart, words, dueReviews } = input
+  const { today, todayStart, words } = input
   // 0 is allowed: no new words (the deck's limit is 0).
   const batch = Math.min(BATCH_MAX, Math.max(0, Math.round(input.batch) || 0))
-  const byId = new Map(words.map((w) => [w.id, w]))
-  const finished = input.days.filter((d) => d.done).length
   const last = input.days.at(-1)
   const newLeft = words.filter((w) => w.learnedAt === undefined)
   const learnt = words.filter((w) => w.learnedAt !== undefined && w.learnedAt < todayStart).sort(byLearnt)
@@ -107,40 +100,19 @@ export function decidePlanDay(input: PlanInput): PlanDay {
   const practice = input.practice !== false
   const sentenceIds = practice ? unused.slice(0, PRACTICE_PER_DAY).map((w) => w.id) : []
   const kaiwaIds = practice ? (ready.length > 0 ? ready : learnt.length >= 3 ? leastSpoken : []).slice(0, PRACTICE_PER_DAY).map((w) => w.id) : []
-  const day = (kind: PlanKind, reason: string, newIds: string[] = [], lists = { sentenceIds, kaiwaIds: [] as string[] }): PlanDay => ({
-    day: today,
-    kind,
-    newIds,
-    sentenceIds: lists.sentenceIds,
-    kaiwaIds: lists.kaiwaIds,
-    done: false,
-    reason,
-  })
 
-  // Back after days off with a pile of reviews: catch up first.
-  const gap = input.lastStudyDayStart === undefined ? 0 : Math.round((todayStart - input.lastStudyDayStart) / DAY_MS) - 1
-  if (gap >= 2 && dueReviews > 2 * batch) {
-    return day('on_bu', `Bạn nghỉ ${gap} ngày, có ${dueReviews} thẻ đến hạn: hôm nay ôn bù, chưa thêm từ mới.`, [], {
-      sentenceIds: sentenceIds.slice(0, 3),
-      kaiwaIds: [],
-    })
-  }
-  // The last plan day left new words unlearnt: those, and no more.
-  const unfinished = last && last.kind === 'hoc' && !last.done ? last.newIds.filter((id) => byId.get(id)?.learnedAt === undefined) : []
-  if (unfinished.length > 0) {
-    return day('hoc', `Buổi trước còn ${unfinished.length} từ mới chưa học: học nốt, chưa thêm từ khác.`, unfinished)
-  }
-  if (newLeft.length === 0) {
-    const reason = words.length === 0 ? 'Tập chưa có thẻ nào.' : practice ? 'Đã học hết thẻ của tập: từ giờ là ôn và luyện dùng từ.' : 'Đã học hết thẻ của tập: từ giờ là ôn thẻ đến hạn.'
-    return day('luyen', reason, [], { sentenceIds, kaiwaIds })
-  }
-  if (practice && batch > 0 && unused.length >= 2 * batch) {
-    return day('luyen', `Có ${unused.length} từ đã học mà chưa dùng lần nào: hôm nay luyện dùng, chưa thêm từ mới.`, [], { sentenceIds, kaiwaIds })
-  }
-  if (practice && finished % (LEARN_SESSIONS_PER_CYCLE + 1) === LEARN_SESSIONS_PER_CYCLE) {
-    return day('luyen', `Cứ sau ${LEARN_SESSIONS_PER_CYCLE} buổi học từ mới là một buổi luyện dùng từ đã học.`, [], { sentenceIds, kaiwaIds })
-  }
-  return day('hoc', sentenceIds.length > 0 ? 'Học từ mới, rồi đặt câu với từ đã học hôm trước.' : 'Học từ mới.', newLeft.slice(0, batch).map((w) => w.id))
+  // What the last plan left unlearnt comes first, then the deck's next words, up to a full batch.
+  const planned = new Set(last?.newIds)
+  const leftover = newLeft.filter((w) => planned.has(w.id))
+  const newIds = [...leftover, ...newLeft.filter((w) => !planned.has(w.id))].slice(0, batch).map((w) => w.id)
+
+  let reason: string
+  if (words.length === 0) reason = 'Tập chưa có thẻ nào.'
+  else if (newLeft.length === 0) reason = 'Đã học hết từ mới của tập: từ giờ là ôn thẻ đến hạn.'
+  else if (batch === 0) reason = 'Số từ mới mỗi ngày đang là 0: hôm nay chỉ ôn.'
+  else if (leftover.length > 0) reason = 'Từ mới buổi trước chưa học được xếp lên đầu.'
+  else reason = 'Học từ mới.'
+  return { day: today, kind: newIds.length > 0 ? 'hoc' : 'luyen', newIds, sentenceIds, kaiwaIds, done: false, reason, rules: PLAN_RULES }
 }
 
 export type StepKey = 'review' | 'new' | 'sentence' | 'kaiwa'
@@ -152,6 +124,8 @@ export interface PlanStep {
   /** how many of them are done */
   done: number
   finished: boolean
+  /** using the words: offered, never needed to finish the day */
+  optional: boolean
   /** the words still to do (empty for reviews) */
   left: string[]
 }
@@ -162,7 +136,7 @@ export interface PlanStep {
  */
 export function planSteps(plan: PlanDay, state: { dueReviews: number; words: ReadonlyMap<string, WordState>; since: number }): PlanStep[] {
   const steps: PlanStep[] = []
-  steps.push({ key: 'review', total: state.dueReviews, done: 0, finished: state.dueReviews === 0, left: [] })
+  steps.push({ key: 'review', total: state.dueReviews, done: 0, finished: state.dueReviews === 0, optional: false, left: [] })
   const add = (key: StepKey, ids: string[], hit: (w: WordState) => boolean) => {
     if (ids.length === 0) return
     const left = ids.filter((id) => {
@@ -171,7 +145,7 @@ export function planSteps(plan: PlanDay, state: { dueReviews: number; words: Rea
       return w !== undefined && !hit(w)
     })
     const done = ids.length - left.length
-    steps.push({ key, total: ids.length, done, finished: left.length === 0, left })
+    steps.push({ key, total: ids.length, done, finished: left.length === 0, optional: key === 'sentence' || key === 'kaiwa', left })
   }
   add('new', plan.newIds, (w) => w.learnedAt !== undefined)
   add('sentence', plan.sentenceIds, (w) => (w.sentenceAt ?? 0) >= state.since)
@@ -179,7 +153,8 @@ export function planSteps(plan: PlanDay, state: { dueReviews: number; words: Rea
   return steps
 }
 
-export const planFinished = (steps: PlanStep[]) => steps.every((s) => s.finished)
+/** The day is done: its cards are; the optional steps do not count. */
+export const planFinished = (steps: readonly PlanStep[]) => steps.every((s) => s.finished || s.optional)
 
 export type Rung = 'chua_hoc' | 'da_hoc' | 'da_dat_cau' | 'da_noi' | 'nho_lau'
 
@@ -200,9 +175,7 @@ export function rung(w: WordState): Rung {
   return 'da_hoc'
 }
 
-/** Sessions still needed to meet every new word: two learning days, then one practice day, per cycle. */
+/** Learning days still needed to meet every new word. */
 export function sessionsLeft(newLeft: number, batch: number): number {
-  if (newLeft <= 0) return 0
-  const learning = Math.ceil(newLeft / Math.max(BATCH_MIN, batch))
-  return learning + Math.floor((learning - 1) / LEARN_SESSIONS_PER_CYCLE)
+  return newLeft <= 0 ? 0 : Math.ceil(newLeft / Math.max(BATCH_MIN, batch))
 }

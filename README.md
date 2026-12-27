@@ -173,15 +173,14 @@ Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trướ
 Mỗi tập có lộ trình riêng, bật sẵn. Khi Học đang học một tập, lộ trình hôm nay **tự hiện ở trang chủ**, ngay dưới phần đầu trang Học: một dòng "Lộ trình hôm nay: …" khi đang có thẻ (bấm để mở các bước), mở sẵn khi đã học hết thẻ. Xem cả lộ trình, chỉnh số từ mỗi buổi hoặc tắt nó ở **Kho từ → ⋯ → Lộ trình học**. Mỗi ngày gồm:
 
 - **Ôn thẻ đến hạn** (luôn là bước đầu).
-- **Ngày học từ mới**: học đúng các từ mới của buổi (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định bằng số từ mới mỗi ngày Học vẫn cho), rồi đặt câu với từ học hôm trước. Học xong vẫn bấm "Học thêm" được.
-- **Ngày luyện dùng từ**: không thêm từ, mà **Đặt câu** với từ đã học chưa dùng và **Nhập vai** để tự nhớ ra từ khi nói (từ đã đặt câu và học từ hai ngày trước). Cứ hai buổi học là một buổi luyện; có quá nhiều từ đã học mà chưa dùng thì cũng chèn buổi luyện.
-- **Ngày ôn bù**: nghỉ từ hai ngày trở lên mà dồn nhiều thẻ đến hạn thì chỉ ôn, chưa thêm từ.
+- **Học từ mới**: ngày nào cũng đủ số từ mới của buổi cho đến khi hết từ trong tập (số từ mỗi buổi chỉnh ở trang Lộ trình; mặc định bằng số từ mới mỗi ngày Học vẫn cho). Học xong vẫn bấm "Học thêm" được.
+- **Luyện dùng từ (tùy chọn)**: **Đặt câu** với từ học hôm trước và **Nhập vai** để tự nhớ ra từ khi nói (từ đã đặt câu và học từ hai ngày trước). Bỏ qua thì buổi học vẫn tính là xong, và không làm giảm số từ mới.
 
-Lộ trình đi theo tiến độ, không theo lịch: ngày không học thì không có buổi nào bị tính; buổi chưa học hết thì hôm sau học nốt đúng các từ còn lại; buổi làm xong muộn vẫn được tính. Đặt câu và Nhập vai cần AI (đã đăng nhập); khi không có AI, lộ trình chỉ còn ôn và học thẻ.
+Lộ trình đi theo tiến độ, không theo lịch: ngày không học thì không có buổi nào bị tính; từ mới buổi trước chưa học thì hôm sau học trước, rồi thêm từ khác cho đủ số; buổi làm xong muộn vẫn được tính. Đặt câu và Nhập vai cần AI (đã đăng nhập); khi không có AI, lộ trình chỉ còn ôn và học thẻ.
 
 Lộ trình chỉ chạy khi Học học **một tập** (chọn đúng một tập, hoặc "Tất cả các tập" khi chỉ có một tập gốc; tập con tính chung). Chọn từ hai tập trở lên thì dùng giới hạn từ mới như thường, và trang chủ hiện nút chọn một tập để học theo lộ trình. Muốn học nhiều tập theo một lộ trình: **Kho từ → Gom nhiều tập**, chọn các tập và đặt tên tập mới, rồi chọn giữ chúng làm tập con của tập mới, hoặc gộp hẳn vào tập mới. "Chỉ học từ gắn sao" tạm dừng lộ trình trong thời gian đó.
 
-Cách làm dựa trên các nghiên cứu về học từ vựng: cân bằng học có chủ đích với dùng từ (bốn nhánh của Paul Nation), nhớ lại cách quãng thay vì học dồn, và tự viết, tự nói ra từ (Webb 2005, giả thuyết involvement load) giúp nhớ hơn nhìn lại thẻ.
+Cách làm dựa trên các nghiên cứu về học từ vựng: nhớ lại cách quãng thay vì học dồn, và tự viết, tự nói ra từ (Webb 2005, giả thuyết involvement load) giúp nhớ hơn nhìn lại thẻ.
 
 ## Tra từ
 
@@ -203,9 +202,9 @@ Báo cáo của một tuần có đủ từ **18:00 Chủ nhật**. Từ lúc đ
 
 ## Thông báo đẩy
 
-Nhắc học trên điện thoại cả khi app đang đóng: đến giờ nhắc (Cài đặt → Nhắc học), máy chủ gửi "Hôm nay: ôn N thẻ, học K từ mới. Lộ trình: …" (không gửi nếu hôm nay đã học xong). Lúc 18:00 Chủ nhật, máy chủ gửi báo cáo tuần. Bật trong **Cài đặt → Nhắc học → Thông báo đẩy** trên từng máy. Cần đăng nhập. Trên iPhone, app phải được thêm vào Màn hình chính (iOS 16.4 trở lên).
+Nhắc học trên điện thoại cả khi app đang đóng: đến giờ nhắc (Cài đặt → Nhắc học), máy chủ gửi "Hôm nay: ôn N thẻ, học K từ mới" (không gửi nếu hôm nay đã học xong). Lúc 18:00 Chủ nhật, máy chủ gửi báo cáo tuần. Bật trong **Cài đặt → Nhắc học → Thông báo đẩy** trên từng máy. Cần đăng nhập. Trên iPhone, app phải được thêm vào Màn hình chính (iOS 16.4 trở lên).
 
-Máy chủ chỉ giữ số liệu: số thẻ cần ôn mỗi ngày, việc còn lại của lộ trình (ví dụ "đặt câu với 3 từ") và dòng tóm tắt tuần, không giữ từ vựng. App gửi các số này khi mở và khi chuyển sang nền. Bản gửi đi được mã hóa theo chuẩn Web Push (RFC 8291) và ký VAPID (RFC 8292). App tự làm phần này bằng WebCrypto, không dùng thư viện ngoài (`api/_lib/webpush.ts`).
+Máy chủ chỉ giữ số liệu: số thẻ cần ôn, số từ mới mỗi ngày và dòng tóm tắt tuần, không giữ từ vựng. App gửi các số này khi mở và khi chuyển sang nền. Bản gửi đi được mã hóa theo chuẩn Web Push (RFC 8291) và ký VAPID (RFC 8292). App tự làm phần này bằng WebCrypto, không dùng thư viện ngoài (`api/_lib/webpush.ts`).
 
 ### Không cần cài gì thêm
 

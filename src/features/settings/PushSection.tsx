@@ -55,7 +55,7 @@ export default function PushSection({ reminderTime }: { reminderTime: string }) 
     <>
       <h3 className="settings-subheading">Thông báo đẩy (cả khi đóng app)</h3>
       <p className="field-hint">
-        Máy chủ nhắc học lúc {reminderTime} kèm số thẻ cần ôn và việc của lộ trình hôm nay (không nhắc nếu bạn đã học xong),
+        Máy chủ nhắc học lúc {reminderTime} kèm số thẻ cần ôn và số từ mới hôm nay (không nhắc nếu bạn đã học xong),
         và gửi báo cáo tuần lúc 18:00 Chủ nhật. Thông báo có thể đến trễ vài phút.
       </p>
       {!account ? (
