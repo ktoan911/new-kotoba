@@ -7,6 +7,7 @@ import {
   BATCH_MIN,
   decidePlanDay,
   PLAN_HISTORY,
+  PLAN_RULES,
   planFinished,
   planSteps,
   type PlanDay,
@@ -66,20 +67,16 @@ function keyStart(key: string, dayStartsAt: number): number {
 interface DeckState {
   words: WordState[]
   dueReviews: number
-  /** start of the last study day before today with an answer in the deck */
-  lastStudyDayStart?: number
 }
 
-/** The deck's words (subdecks included, suspended ones left out), cards due today, and the last study day. */
+/** The deck's words (subdecks included, suspended ones left out) and cards due today. */
 async function deckState(d: KotobaDB, deck: Deck, now: number, settings: Settings): Promise<DeckState> {
   const decks = await d.decks.toArray()
   const ids = [...deckTreeIds(decks, deck.id)]
   const notes = (await d.notes.where('deckId').anyOf(ids).toArray()).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
   const cards = await d.cards.where('noteId').anyOf(notes.map((n) => n.id)).toArray()
-  const todayStart = dayStart(now, settings.dayStartsAt)
   const dayEnd = nextDayStart(now, settings.dayStartsAt)
   const first = new Map<string, number>()
-  let lastBeforeToday: number | undefined
   await d.reviewLogs
     .where('cardId')
     .anyOf(cards.map((c) => c.id))
@@ -87,7 +84,6 @@ async function deckState(d: KotobaDB, deck: Deck, now: number, settings: Setting
       if (l.mode !== 'srs') return
       const f = first.get(l.cardId)
       if (f === undefined || l.reviewedAt < f) first.set(l.cardId, l.reviewedAt)
-      if (l.reviewedAt < todayStart && (lastBeforeToday === undefined || l.reviewedAt > lastBeforeToday)) lastBeforeToday = l.reviewedAt
     })
   const cardOf = new Map(cards.map((c) => [c.noteId, c]))
   const words: WordState[] = []
@@ -109,17 +105,14 @@ async function deckState(d: KotobaDB, deck: Deck, now: number, settings: Setting
       mature: c.fsrs.state === 2 && c.fsrs.scheduled_days >= 21,
     })
   }
-  return {
-    words,
-    dueReviews,
-    lastStudyDayStart: lastBeforeToday === undefined ? undefined : dayStart(lastBeforeToday, settings.dayStartsAt),
-  }
+  return { words, dueReviews }
 }
 
 /**
  * Today's plan for a deck studied on its own, planning it on the first call of the day: the last planned day
  * is first marked done if everything it asked was done since (late counts), then today is decided from where
- * the deck stands. Null when the deck is gone or its plan is off.
+ * the deck stands. A plan an older version made for today is made again with the current rules, the words
+ * already learnt from it counting towards today's batch. Null when the deck is gone or its plan is off.
  */
 export async function ensureTodayPlan(d: KotobaDB, deckId: string, now: number, settings: Settings, practice = true): Promise<RoadmapView | null> {
   return d.transaction('rw', [d.decks, d.notes, d.cards, d.reviewLogs], async () => {
@@ -133,14 +126,17 @@ export async function ensureTodayPlan(d: KotobaDB, deckId: string, now: number, 
     const days = [...(deck.roadmap?.days ?? [])]
     let changed = false
     let plan = days.at(-1)
-    if (plan?.day !== today) {
+    if (plan?.day !== today || plan.rules !== PLAN_RULES) {
+      const learntToday = plan?.day === today ? plan.newIds.filter((id) => byId.get(id)?.learnedAt !== undefined) : []
       const last = days.at(-1)
-      if (last && !last.done) {
+      if (last && last.day !== today && !last.done) {
         // Reviews of a past day cannot be told any more: the steps with words decide.
         const since = keyStart(last.day, settings.dayStartsAt)
         if (planFinished(planSteps(last, { dueReviews: 0, words: byId, since }))) days[days.length - 1] = { ...last, done: true }
       }
-      plan = decidePlanDay({ today, todayStart, days, words: state.words, dueReviews: state.dueReviews, batch, lastStudyDayStart: state.lastStudyDayStart, practice })
+      plan = decidePlanDay({ today, todayStart, days, words: state.words, batch: Math.max(0, batch - learntToday.length), practice })
+      if (learntToday.length > 0) plan = { ...plan, kind: 'hoc', newIds: [...learntToday, ...plan.newIds], reason: 'Học từ mới.' }
+      if (last?.day === today) days.pop()
       days.push(plan)
       changed = true
     }
@@ -217,7 +213,8 @@ export async function recordUse(d: KotobaDB, noteIds: readonly string[], kind: '
 export async function ensurePlanned(d: KotobaDB, deckId: string, now: number, settings: Settings, practice = true): Promise<void> {
   const deck = await d.decks.get(deckId)
   if (!roadmapActive(deck, now)) return
-  if (deck.roadmap?.days.at(-1)?.day === dayKey(now, settings.dayStartsAt)) return
+  const last = deck.roadmap?.days.at(-1)
+  if (last?.day === dayKey(now, settings.dayStartsAt) && last.rules === PLAN_RULES) return
   await ensureTodayPlan(d, deckId, now, settings, practice)
 }
 

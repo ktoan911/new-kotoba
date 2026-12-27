@@ -47,18 +47,18 @@ describe('Lộ trình học (db)', () => {
     d.close()
   })
 
-  it('a day left unfinished comes back the next study day, after days off, with the words not learnt', async () => {
+  it('the words a day left unlearnt come first the next study day, after days off, topped up to the batch', async () => {
     const d = fresh()
     const { deck, notes } = await seed(d)
     const settings = await getSettings(d)
     await ensureTodayPlan(d, deck.id, NOW, settings)
     await learn(d, notes[0].id, NOW + 1000)
 
-    // Three days later (two days not studied): only w1 and w2, the rest of that day.
+    // Three days later (two days not studied): w1 and w2, the rest of that day, then w3.
     const later = NOW + 3 * DAY
     const view = await ensureTodayPlan(d, deck.id, later, settings)
     expect(view!.plan.kind).toBe('hoc')
-    expect(view!.plan.newIds).toEqual([notes[1].id, notes[2].id])
+    expect(view!.plan.newIds).toEqual([notes[1].id, notes[2].id, notes[3].id])
     const stored = (await d.decks.get(deck.id))!.roadmap!.days
     expect(stored).toHaveLength(2)
     expect(stored[0].done).toBe(false)
@@ -77,6 +77,29 @@ describe('Lộ trình học (db)', () => {
     expect(next!.plan.newIds).toEqual(notes.slice(3, 6).map((n) => n.id))
     // Learnt yesterday, never used: Đặt câu today.
     expect(next!.plan.sentenceIds).toEqual(notes.slice(0, 3).map((n) => n.id))
+    d.close()
+  })
+
+  it("makes today's plan again when an older version planned it, keeping the words learnt from it", async () => {
+    const d = fresh()
+    const { deck, notes } = await seed(d)
+    const settings = await getSettings(d)
+    const today = (await ensureTodayPlan(d, deck.id, NOW, settings))!.plan.day
+    const old = { day: today, sentenceIds: [], kaiwaIds: [], done: false, reason: '' }
+    // A practice day without new words.
+    await d.decks.update(deck.id, { roadmap: { batch: 3, days: [{ ...old, kind: 'luyen', newIds: [] }] } })
+    await ensurePlanned(d, deck.id, NOW, settings)
+    let days = (await d.decks.get(deck.id))!.roadmap!.days
+    expect(days).toHaveLength(1)
+    expect(days[0]).toMatchObject({ kind: 'hoc', newIds: notes.slice(0, 3).map((n) => n.id) })
+    // A short day, already learnt: topped up to the batch, once.
+    await learn(d, notes[0].id, NOW + 1000)
+    await d.decks.update(deck.id, { roadmap: { batch: 3, days: [{ ...old, kind: 'hoc', newIds: [notes[0].id], done: true }] } })
+    await ensurePlanned(d, deck.id, NOW + 2000, settings)
+    await ensurePlanned(d, deck.id, NOW + 3000, settings)
+    days = (await d.decks.get(deck.id))!.roadmap!.days
+    expect(days).toHaveLength(1)
+    expect(days[0]).toMatchObject({ done: false, newIds: notes.slice(0, 3).map((n) => n.id) })
     d.close()
   })
 

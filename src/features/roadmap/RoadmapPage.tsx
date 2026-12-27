@@ -15,7 +15,7 @@ import './roadmap.css'
 
 const RUNGS: Rung[] = ['chua_hoc', 'da_hoc', 'da_dat_cau', 'da_noi', 'nho_lau']
 
-const SHORT_KIND = { hoc: 'Học', luyen: 'Luyện', on_bu: 'Ôn bù' } as const
+const SHORT_KIND = { hoc: 'Học', luyen: 'Ôn', on_bu: 'Ôn bù' } as const
 
 /** "2026-12-22" → "22/12". */
 const shortDay = (key: string) => {
@@ -142,7 +142,7 @@ export default function RoadmapPage() {
           </strong>
         </p>
         <p className="roadmap-reason">{data.plan.reason}</p>
-        <RoadmapSteps data={data} steps={data.steps} practice={practice} />
+        <RoadmapSteps steps={data.steps} practice={practice} />
         {data.plan.done && <p className="roadmap-done">Đã xong lộ trình hôm nay.</p>}
       </>
     )
@@ -244,18 +244,15 @@ export default function RoadmapPage() {
             là cách giữ từ lâu nhất.
           </li>
           <li>
-            <strong>Hai buổi học từ mới, một buổi luyện.</strong> Cân bằng giữa học có chủ đích và dùng từ (bốn
-            nhánh của Paul Nation): buổi học thêm {data.batch} từ mới, buổi luyện không thêm từ mà đặt câu và nhập vai
-            với từ đã học.
+            <strong>Ngày nào cũng có từ mới.</strong> Mỗi buổi học {data.batch} từ mới cho đến khi hết từ trong tập.
           </li>
           <li>
-            <strong>Dùng từ, không chỉ nhìn lại.</strong> Từ học hôm trước được đặt câu từ hôm sau; sau hai ngày trở
-            lên thì phải tự nhớ ra khi nhập vai. Tự viết và tự nói ra từ giúp nhớ hơn hẳn đọc lại.
+            <strong>Luyện dùng từ là tùy chọn.</strong> Đặt câu với từ học hôm trước và nhập vai để tự nhớ ra từ khi
+            nói giúp nhớ lâu hơn, nhưng bỏ qua cũng không sao: buổi học vẫn tính là xong.
           </li>
           <li>
-            <strong>Đi theo tiến độ, không theo lịch.</strong> Ngày nào không học thì lộ trình đứng yên; buổi chưa
-            học hết thì hôm sau học nốt đúng các từ đó; nghỉ lâu mà dồn nhiều thẻ thì có buổi ôn bù, chưa thêm từ.
-            Nếu có quá nhiều từ đã học mà chưa dùng, lộ trình chèn buổi luyện.
+            <strong>Đi theo tiến độ, không theo lịch.</strong> Ngày nào không học thì lộ trình đứng yên; từ mới buổi
+            trước chưa học thì hôm sau học trước, rồi thêm từ khác cho đủ số.
           </li>
           <li>
             <strong>Chỉ khi học một tập.</strong> Chọn từ hai tập trở lên thì không có lộ trình. Muốn học nhiều tập
