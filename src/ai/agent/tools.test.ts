@@ -8,6 +8,7 @@ import { newId } from '../../lib/ids'
 import type { KanjiEntry } from '../../lib/kanji/dict'
 import { fakeAccountServer } from '../../sync/fakeAccountServer'
 import { resetSyncForTest } from '../../sync/sync'
+import { grade } from '../../db/study'
 import { TOOL_BY_NAME, ToolInputError, type Args } from './tools'
 
 vi.mock('../../lib/download', () => ({ downloadText: vi.fn() }))
@@ -226,5 +227,76 @@ describe('Trợ lý tools', () => {
     await expect(run('open_screen', { screen: 'deck' })).rejects.toThrow('Cần deckId')
     const overview = (await run('get_overview', {})).data as { decks: { id: string; path: string; cards: number }[] }
     expect(overview.decks).toEqual([expect.objectContaining({ id: deck.id, path: 'N5', cards: 2 })])
+  })
+
+  it("get_roadmap gives today's plan of the one deck studied, and says why there is none otherwise", async () => {
+    const { deck, cat } = await n5()
+    const r = (await run('get_roadmap', {})).data as Record<string, unknown>
+    expect(r).toMatchObject({ deckId: deck.id, deck: 'N5', running: true, newPerSession: 10, learningDaysLeft: 1, stages: { new: 2 } })
+    expect(r.today).toMatchObject({ session: 1, done: false })
+    const steps = (r.today as { steps: { step: string; left?: { id: string; front: string }[] }[] }).steps
+    expect(steps.map((s) => s.step)).toEqual(['review', 'new'])
+    expect(steps[1].left).toContainEqual({ id: cat.id, front: '猫' })
+
+    const other = await createDeck(d, { name: 'Khác' })
+    expect((await run('get_roadmap', {})).data).toMatchObject({ running: false })
+    expect((await run('get_roadmap', { deckId: other.id })).data).toMatchObject({ running: false, why: 'Not the only deck studied now.' })
+  })
+
+  it('deck_action turns the Lộ trình off and on and sets its words; a new limit says which number wins', async () => {
+    const { deck } = await n5()
+    await run('get_roadmap', {})
+    const note = async () => ((await run('update_settings', { changes: { newPerDay: 15 } })).data as { roadmap?: { newPerSession: number; note: string } }).roadmap
+    expect(await note()).toMatchObject({ newPerSession: 15, note: expect.stringContaining('next study day') })
+    const r = await run('deck_action', { action: 'set_roadmap_batch', deckId: deck.id, newPerDay: 20 })
+    expect(r.done).toBe('Lộ trình của N5: 20 từ mới mỗi buổi, từ buổi sau')
+    expect(await note()).toMatchObject({ newPerSession: 20, note: expect.stringContaining('set_roadmap_batch') })
+    await expect(run('deck_action', { action: 'set_roadmap_batch', deckId: deck.id, newPerDay: 99 })).rejects.toThrow(ToolInputError)
+    await expect(run('deck_action', { action: 'set_roadmap_batch', deckId: deck.id })).rejects.toThrow('Cần newPerDay')
+    await run('deck_action', { action: 'roadmap_off', deckId: deck.id })
+    expect(await note()).toBeUndefined()
+    expect((await run('get_roadmap', {})).data).toMatchObject({ running: false, why: 'Turned off for this deck.' })
+    await run('deck_action', { action: 'roadmap_on', deckId: deck.id })
+    expect((await run('get_roadmap', {})).data).toMatchObject({ running: true })
+  })
+
+  it('deck_action gather keeps the decks as subdecks; merging them for good is danger', async () => {
+    const a = await createDeck(d, { name: 'Bài 1' })
+    const b = await createDeck(d, { name: 'Bài 2' })
+    const args = { action: 'gather', deckIds: [a.id, b.id], name: 'N4' }
+    expect(kind('deck_action', args)).toBe('write')
+    expect(kind('deck_action', { ...args, mode: 'merge' })).toBe('danger')
+    expect(await confirm('deck_action', { ...args, mode: 'merge' })).toContain('Gộp hẳn "Bài 1", "Bài 2" vào tập mới "N4"')
+    const r = await run('deck_action', args)
+    expect(r.done).toBe('Gom 2 tập vào tập mới N4')
+    expect((await d.decks.get(a.id))?.parentId).toBe((r.data as { deckId: string }).deckId)
+    await expect(run('deck_action', { ...args, deckIds: [a.id] })).rejects.toThrow('ít nhất hai')
+  })
+
+  it('get_weekly_report sums up a week', async () => {
+    const { cat } = await n5()
+    await grade(d, (await d.cards.where('noteId').equals(cat.id).first())!.id, 3, { durationMs: 1000 })
+    expect((await run('get_weekly_report', {})).data).toMatchObject({ daysStudied: 1, reviews: 1, newWords: 1, accuracy: 1, newWordList: ['猫'] })
+    expect((await run('get_weekly_report', { weeksAgo: 1 })).data).toMatchObject({ reviews: 0, accuracy: null })
+  })
+
+  it('lookup_word searches the offline dictionary and says which deck has the word', async () => {
+    const deck = await createDeck(d, { name: 'N5' })
+    expect((await run('lookup_word', { text: 'がっこう' })).data).toEqual({
+      words: [{ word: '学校', reading: 'がっこう', hanViet: 'HỌC HIỆU', back: 'がっこう · trường học' }],
+    })
+    await addNote(d, deck.id, { front: '学校', back: 'がっこう · trường học' })
+    expect((await run('lookup_word', { text: 'trường học' })).data).toMatchObject({ words: [{ word: '学校', inDeck: 'N5' }] })
+    expect((await run('lookup_word', { text: '電車' })).data).toEqual({ words: [] })
+  })
+
+  it('open_screen reaches Tra từ, Báo cáo tuần, Lộ trình and Nhập vai with words', async () => {
+    const { deck, cat } = await n5()
+    const nav = async (args: Args) => (await run('open_screen', args)).navigate
+    expect(await nav({ screen: 'lookup', text: '学校' })).toBe(`/tra-tu?q=${encodeURIComponent('学校')}`)
+    expect(await nav({ screen: 'weekly_report' })).toBe('/bao-cao-tuan')
+    expect(await nav({ screen: 'roadmap', deckId: deck.id })).toBe(`/lo-trinh/${deck.id}`)
+    expect(await nav({ screen: 'practice_roleplay', ids: [cat.id] })).toBe(`/luyen?mode=roleplay&words=${cat.id}`)
+    expect((await run('study_action', { action: 'more_new', count: 25 })).done).toBe('Thêm 25 từ mới cho hôm nay')
   })
 })
