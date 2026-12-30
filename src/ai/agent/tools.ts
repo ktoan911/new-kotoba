@@ -834,7 +834,7 @@ const dataAction: ToolDef = {
 
 const SCREENS = [
   'study', 'decks', 'deck', 'card', 'flashcards', 'import', 'lookup', 'stats', 'weekly_report', 'roadmap', 'settings', 'practice_roleplay',
-  'practice_sentence', 'about',
+  'practice_sentence', 'quiz', 'about',
 ] as const
 
 const openScreen: ToolDef = {
@@ -843,7 +843,7 @@ const openScreen: ToolDef = {
     'Open a screen: study, decks, deck (deckId), card (id, edit form), flashcards (free flip, optional deckId), import (optional deckId), lookup (Tra từ, optional text), stats, ' +
       'weekly_report, roadmap (deckId), ' +
       'settings (also: account and sync status, restore a backup file, enable push notifications and reminders, access key for the manager app), ' +
-      'practice_roleplay (ids: up to 5 target cards), practice_sentence (ids: up to 3), about.',
+      'practice_roleplay (ids: up to 5 target cards), practice_sentence (ids: up to 3), quiz (Quiz on learnt words), about.',
     { screen: { type: 'string', enum: [...SCREENS] }, deckId: S, id: S, ids: IDS, text: S },
     ['screen'],
   ),
@@ -871,6 +871,7 @@ const openScreen: ToolDef = {
         break
       }
       case 'stats': path = '/stats'; break
+      case 'quiz': path = '/quiz'; break
       case 'weekly_report': path = '/bao-cao-tuan'; break
       case 'roadmap': path = `/lo-trinh/${deckId ?? fail('Cần deckId.')}`; break
       case 'settings': path = '/settings'; break

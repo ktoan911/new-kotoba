@@ -13,6 +13,7 @@ const StatsPage = lazy(() => import('./features/stats/StatsPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const AboutPage = lazy(() => import('./features/about/AboutPage'))
 const PracticePage = lazy(() => import('./features/practice/PracticePage'))
+const QuizPage = lazy(() => import('./features/quiz/QuizPage'))
 const AssistantPage = lazy(() => import('./features/assistant/AssistantPage'))
 const RoadmapPage = lazy(() => import('./features/roadmap/RoadmapPage'))
 const LookupPage = lazy(() => import('./features/lookup/LookupPage'))
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="stats" element={<StatsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="quiz" element={<QuizPage />} />
           <Route path="luyen" element={<PracticePage />} />
           <Route path="tro-ly" element={<AssistantPage />} />
           <Route path="lo-trinh/:deckId" element={<RoadmapPage />} />

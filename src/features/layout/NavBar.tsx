@@ -13,7 +13,7 @@ interface NavItem {
 
 const ITEMS: NavItem[] = [
   // Thống kê and Báo cáo tuần open from Học (the streak line) and from Cài đặt.
-  { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen', '/stats', '/bao-cao-tuan'] },
+  { to: '/', label: 'Học', icon: 'study', match: ['/', '/luyen', '/quiz', '/stats', '/bao-cao-tuan'] },
   { to: '/decks', label: 'Kho từ', icon: 'decks', match: ['/decks', '/notes'] },
   { to: '/tra-tu', label: 'Tra từ', icon: 'search', match: ['/tra-tu'] },
   { to: '/settings', label: 'Cài đặt', icon: 'settings', match: ['/settings', '/import', '/about'] },

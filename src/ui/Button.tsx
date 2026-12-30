@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'known' | 'unknown'
@@ -9,6 +9,7 @@ function buttonClass(variant: ButtonVariant, extra?: string): string {
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
+  ref?: Ref<HTMLButtonElement>
 }
 
 export default function Button({ variant = 'secondary', className, type = 'button', ...rest }: ButtonProps) {

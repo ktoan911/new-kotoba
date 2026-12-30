@@ -72,6 +72,9 @@ export default function DoneScreen({ streak, reviewsToday, nextLearningDue, unse
             Đặt câu với từ vừa học
           </LinkButton>
         )}
+        <LinkButton to="/quiz" className="btn-lg">
+          Quiz từ đã học
+        </LinkButton>
         <LinkButton to="/flashcards" className="btn-lg">
           Lật thẻ tự do
         </LinkButton>

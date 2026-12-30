@@ -40,6 +40,8 @@ export interface Note {
   starredAt?: number
   /** Times the learner used the word themselves: in a sentence (Đặt câu), in a conversation (Nhập vai). */
   usage?: NoteUsage
+  /** How the word did in Quiz (first answers only). */
+  quiz?: NoteQuiz
   /** Who added the note: 'agent' for the app hub's assistant (api/_lib/agent.ts); absent when the learner did. */
   source?: 'agent'
   createdAt: number
@@ -51,6 +53,15 @@ export interface NoteUsage {
   kaiwa: number
   sentenceAt?: number
   kaiwaAt?: number
+}
+
+export interface NoteQuiz {
+  right: number
+  wrong: number
+  /** right answers on different days since the last miss: 0 after a miss */
+  streak: number
+  /** when it was last asked */
+  at: number
 }
 
 export interface Card {
