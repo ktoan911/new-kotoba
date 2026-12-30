@@ -212,6 +212,18 @@ Máy chủ chỉ giữ số liệu: số thẻ cần ôn, số từ mới mỗi 
 - **Lịch gửi**: workflow `.github/workflows/push-tick.yml` gọi `POST /api/push` (`op: tick`) vào phút 7, 22, 37, 52 mỗi giờ. Nó chứng minh với máy chủ bằng token OIDC GitHub cấp cho mỗi lần chạy (`audience: kotoba-push`); máy chủ kiểm tra chữ ký theo khóa công khai của GitHub và chỉ nhận đúng workflow này của repo (`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG`, mặc định `ktoan911/new-kotoba`) trên nhánh `main`. `CRON_SECRET` trên Vercel (gửi dạng `Authorization: Bearer …`) vẫn dùng được nếu muốn gọi từ nơi khác. Biến repo `APP_URL` khi app không ở `new-kotoba.vercel.app`.
 - GitHub có thể chạy lịch trễ (khi đông, có lúc trễ cả tiếng), nên thông báo có thể đến muộn hơn giờ nhắc; nhắc vẫn được gửi đến 23:00. GitHub tạm dừng lịch chạy khi repo không có hoạt động gì trong 60 ngày (bật lại ở tab Actions). Chạy tay: Actions → push-tick → Run workflow.
 
+## Quiz
+
+Nút **Quiz** ở đầu Học (hoặc "Quiz từ đã học" khi xong bài), `#/quiz`. Là phần **tùy chọn**: chỉ hỏi từ đã học, không bớt từ mới, không chặn Lộ trình, chạy cả khi không có mạng.
+
+- **Ba nấc khó dần** cho từng từ: chọn nghĩa hoặc cách đọc → chọn từ tiếng Nhật hoặc nghe rồi chọn nghĩa → tự gõ (kana, kanji hoặc romaji). Mỗi ngày học một từ lên tối đa một nấc; sai thì về nấc đầu. Từ có lịch ôn từ 21 ngày bắt đầu cao hơn một nấc.
+- **Ba lựa chọn**, đáp án nhiễu lấy từ chính các từ của bạn: cùng loại từ, chung kanji, độ dài gần nhau, không trùng nghĩa.
+- **Báo đúng/sai ngay** kèm đáp án. Từ sai quay lại sau vài câu, tối đa 3 lần; điểm chỉ tính lần trả lời đầu.
+- **Chọn từ**: tối đa nửa bài là từ hay quên hoặc sai lần trước, còn lại là từ chưa hỏi rồi từ lâu chưa hỏi nhất. Hoặc chỉ hỏi từ mới học 7 ngày, chỉ từ hay quên.
+- **Lịch ôn không đổi**. Cuối bài có nút **Ôn lại từ sai trong Học**: chấm Chưa thuộc các từ sai để Học đưa chúng ra lại hôm nay.
+- Kết quả từng từ (`notes.quiz`) và lựa chọn (`meta.quizOptions`) theo tài khoản.
+- Cơ sở: [Dunlosky 2013](https://www.aft.org/ae/fall2013/dunlosky) (tự kiểm tra, học giãn cách), [successive relearning](https://www.retrievalpractice.org/archive/2018/successive-relearning), [Little & Bjork](https://bjorklab.psych.ucla.edu/wp-content/uploads/sites/13/2017/01/LittleBjorkMC2014.pdf) (đáp án nhiễu hợp lý), [Edutopia](https://www.edutopia.org/article/5-tips-designing-multiple-choice-quizzes) (3 lựa chọn, đúng khoảng 70–80%), [Nakata & Webb 2016](https://core.ac.uk/download/215386255.pdf) (chiều Việt → Nhật).
+
 ## Từ cần ôn (Thống kê)
 
 - Tính ngay trên máy, không cần mạng hay AI. Lấy các lượt chấm ở **Học hôm nay** trong 30 ngày học gần đây (tính cả hôm nay, theo "Giờ sang ngày mới"); từ nào có ít nhất một lần **Chưa thuộc** thì vào danh sách.

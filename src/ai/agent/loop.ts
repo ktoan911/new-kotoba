@@ -109,6 +109,8 @@ const BASE = [
   '- Lộ trình: when exactly ONE deck is studied, it gives each day the due reviews and a full batch of new words; words left unlearnt come first',
   '  the next day. Đặt câu and Nhập vai (Luyện giao tiếp) are optional and never hold a day up. It does not run with several decks: to study',
   '  several on one plan, gather them into one deck.',
+  '- Quiz (icon at the top of Học, or open_screen quiz): optional self-test on learnt words only: choose the meaning, then choose the word, then',
+  '  write it; a missed word comes back in the same quiz. It does not change the review schedule unless the learner asks for that at the end.',
   '- New words are the main thing; suggest practice as an extra. For more new words today use study_action more_new. For more every day, change',
   '  the number of the deck\'s Lộ trình (set_roadmap_batch) when one runs, else the newPerDay setting; both count from the next study day for a plan.',
   '- For "what do I study today" call get_roadmap; for a week\'s summary get_weekly_report; for a word\'s meaning lookup_word first.',

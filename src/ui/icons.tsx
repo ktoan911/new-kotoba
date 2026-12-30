@@ -39,11 +39,20 @@ export const ICON_NAMES = [
   'assistant',
   'chat',
   'image',
+  'quiz',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
 
 const SHAPES: Record<IconName, ReactNode> = {
+  // A sheet with a ticked and an open answer.
+  quiz: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="m7.5 8.5 1.3 1.3 2.4-2.6M14 8.5h2.5M14 15.5h2.5" />
+      <circle cx="9.3" cy="15.5" r="1.6" />
+    </>
+  ),
   // An open book.
   study: (
     <>

@@ -566,3 +566,11 @@
     animation: none;
   }
 }
+
+/* Five tools beside the title: it stays on one line on the narrowest phones. */
+@media (max-width: 389px) {
+  .study-title {
+    font-size: var(--fs-md);
+    white-space: nowrap;
+  }
+}

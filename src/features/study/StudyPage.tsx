@@ -228,6 +228,11 @@ export default function StudyPage() {
             {settings && noteCount !== undefined && (
               <StudyNotifications dayStartsAt={settings.dayStartsAt} hasData={noteCount > 0} />
             )}
+            {noteCount !== undefined && noteCount > 0 && (
+              <Link className="icon-btn" to="/quiz" aria-label="Quiz" title="Quiz: tự kiểm tra từ đã học">
+                <Icon name="quiz" />
+              </Link>
+            )}
             {practice && (
               <Link className="icon-btn" to="/luyen" aria-label="Luyện giao tiếp" title="Luyện giao tiếp">
                 <Icon name="chat" />

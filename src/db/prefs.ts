@@ -4,10 +4,10 @@ import { getMeta, setMeta } from './settings'
 
 /**
  * The learner's own data kept in `meta` that travels with the account like the cards (the sync's `prefs`):
- * the settings, the Tra từ history and deck, the Luyện giao tiếp level, the last weekly report opened.
+ * the settings, the Tra từ history and deck, the Luyện giao tiếp level, the Quiz options, the last weekly report opened.
  * Everything else in `meta` belongs to the device (backups, reminders shown, today's "Học thêm").
  */
-export const SYNCED_META_KEYS: readonly string[] = ['settings', 'lookupHistory', 'lookupDeck', 'kaiwaLevel', WEEKLY_SEEN_KEY]
+export const SYNCED_META_KEYS: readonly string[] = ['settings', 'lookupHistory', 'lookupDeck', 'kaiwaLevel', 'quizOptions', WEEKLY_SEEN_KEY]
 
 /** Where they were kept on the device before they went online (localStorage key → meta key). */
 const FROM_LOCAL: Record<string, string> = {
