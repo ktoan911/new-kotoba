@@ -12,6 +12,7 @@ import Icon from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import StarButton from '../study/StarButton'
 import { scrollRoot } from '../layout/shell'
+import SameWordWarning from './SameWordWarning'
 import './deck.css'
 
 /**
@@ -166,6 +167,7 @@ const CardRow = memo(function CardRow({ deckId, index, note, onSaved, onFocusInd
           <span className="card-row-caption">Mặt sau</span>
         </label>
       </div>
+      {(draft ? normalizeFace(front) !== '' : normalizeFace(front) !== note.front) && <SameWordWarning front={front} exceptId={note?.id} />}
       {error && (
         <p id={errorId} className="card-row-error" role="alert">
           {error}

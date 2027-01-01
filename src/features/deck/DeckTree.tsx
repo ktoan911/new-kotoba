@@ -42,7 +42,7 @@ const initial = (name: string) => [...name.trim()][0]?.toLocaleUpperCase('vi') ?
 
 /**
  * The deck column of Kho từ (spec §5.6): one card per deck, subdecks nested under their parent, with the
- * deck's colour, its word and due counts, "Học", "Lật thẻ" and the deck menu; a "Tạo tập mới" tile last.
+ * deck's colour, its word, learnt and due counts, "Học", "Lật thẻ" and the deck menu; a "Tạo tập mới" tile last.
  */
 export default function DeckTree({ decks, selectedId, query = '', onStudy, onAction, onCreate }: DeckTreeProps) {
   const children = childrenMap(decks)
@@ -70,6 +70,8 @@ export default function DeckTree({ decks, selectedId, query = '', onStudy, onAct
             <span className="deck-counts">
               <span className="chip">{numberFormat.format(deck.noteCount)} từ</span>
               <span className="visually-hidden"> · </span>
+              <span className="chip">đã học {numberFormat.format(deck.learntCount)}</span>
+              <span className="visually-hidden"> · </span>
               <span className={deck.dueCount > 0 ? 'chip chip-primary' : 'chip'}>
                 {numberFormat.format(deck.dueCount)} đến hạn
               </span>
@@ -80,6 +82,11 @@ export default function DeckTree({ decks, selectedId, query = '', onStudy, onAct
                 </>
               )}
             </span>
+            {deck.noteCount > 0 && (
+              <span className="deck-learnt" aria-hidden="true">
+                <span style={{ width: `${(deck.learntCount / deck.noteCount) * 100}%` }} />
+              </span>
+            )}
           </Link>
           <DeckMenu label={deck.path} archived={deck.archived} onAction={(a) => onAction(deck, a)} />
         </div>

@@ -17,8 +17,8 @@ export interface DeckInput {
   newPerDay?: number
 }
 
-/** `starredCount`: notes with a star (☆), subdecks included. */
-export type DeckWithCounts = Deck & { path: string; noteCount: number; dueCount: number; starredCount: number }
+/** Counts include subdecks. `learntCount`: notes answered at least once in Học (not New). `starredCount`: notes with a star (☆). */
+export type DeckWithCounts = Deck & { path: string; noteCount: number; learntCount: number; dueCount: number; starredCount: number }
 
 /** Trimmed deck name; `›` separates deck paths ("N3 › Bài 5"), so a name cannot contain it. */
 function checkName(name: string): string {
@@ -201,11 +201,14 @@ export function countDecks(
   const deckOfNote = new Map<string, string>()
   const noteCounts = new Map<string, number>()
   const starredCounts = new Map<string, number>()
+  const learntNotes = new Set(cards.filter((c) => c.fsrs.state !== 0).map((c) => c.noteId))
+  const learntCounts = new Map<string, number>()
   for (const n of notes) {
     if (n.starredAt !== undefined) starredCounts.set(n.deckId, (starredCounts.get(n.deckId) ?? 0) + 1)
     if (!starredOnly.has(n.deckId) || n.starredAt !== undefined) deckOfNote.set(n.id, n.deckId)
     if (starredOnly.has(n.deckId) && n.starredAt !== undefined) starredMode.add(n.id)
     noteCounts.set(n.deckId, (noteCounts.get(n.deckId) ?? 0) + 1)
+    if (learntNotes.has(n.id)) learntCounts.set(n.deckId, (learntCounts.get(n.deckId) ?? 0) + 1)
   }
   const due = new Map<string, number>()
   for (const c of cards) {
@@ -229,6 +232,13 @@ export function countDecks(
   const archived = (deck: Deck) => deck.archived || ancestorIds(decks, deck.id).some((a) => byId.get(a)!.archived)
   return decks.map((deck) => {
     const tree = subtreeIds(decks, [deck.id], { includeArchived: archived(deck) })
-    return { ...deck, path: deckPath(decks, deck.id), noteCount: sum(noteCounts, tree), dueCount: sum(due, tree), starredCount: sum(starredCounts, tree) }
+    return {
+      ...deck,
+      path: deckPath(decks, deck.id),
+      noteCount: sum(noteCounts, tree),
+      learntCount: sum(learntCounts, tree),
+      dueCount: sum(due, tree),
+      starredCount: sum(starredCounts, tree),
+    }
   })
 }

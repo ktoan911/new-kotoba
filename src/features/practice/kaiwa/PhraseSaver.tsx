@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import type { Phrase } from '../../../ai/kaiwa'
 import { getDb } from '../../../db/db'
 import { createDeck } from '../../../db/decks'
 import { addNote } from '../../../db/notes'
 import type { Deck } from '../../../db/types'
 import Button from '../../../ui/Button'
+import SameWordWarning from '../../deck/SameWordWarning'
 
 /** The deck "Lưu thành thẻ" offers to create when the learner has none for conversation phrases. */
 export const PHRASE_DECK_NAME = 'Hội thoại'
@@ -92,14 +93,17 @@ export default function PhraseSaver({ phrases }: { phrases: Phrase[] }) {
       <fieldset className="kaiwa-saver-list">
         <legend className="field-label">Chọn cụm để lưu thành thẻ</legend>
         {phrases.map((p, i) => (
-          <label key={i} className="choice">
-            <input
-              type="checkbox"
-              checked={picked[i]}
-              onChange={(e) => setPicked((cur) => cur.map((v, j) => (j === i ? e.target.checked : v)))}
-            />
-            <span lang="ja">{p.ja}</span>
-          </label>
+          <Fragment key={i}>
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={picked[i]}
+                onChange={(e) => setPicked((cur) => cur.map((v, j) => (j === i ? e.target.checked : v)))}
+              />
+              <span lang="ja">{p.ja}</span>
+            </label>
+            <SameWordWarning front={p.ja} />
+          </Fragment>
         ))}
       </fieldset>
       <div className="field">

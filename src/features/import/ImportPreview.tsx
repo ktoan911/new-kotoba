@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { deckNames, wordKey, type SameWord } from '../../db/sameWord'
 import type { PlanRow, PlanStatus } from '../../lib/flashImport/plan'
 
 export const STATUS_LABELS: Record<PlanStatus, string> = {
@@ -29,7 +30,14 @@ export function countByStatus(rows: PlanRow[]): Record<PlanStatus, number> {
   return counts
 }
 
-function PreviewRow({ row }: { row: PlanRow }) {
+type Owners = ReadonlyMap<string, SameWord[]>
+
+/** The cards of Kho từ that already hold the word of a row about to be added. */
+export const ownersOf = (row: PlanRow, owners: Owners | undefined): SameWord[] =>
+  row.status === 'new' ? (owners?.get(wordKey(row.front)) ?? []) : []
+
+function PreviewRow({ row, owners }: { row: PlanRow; owners?: Owners }) {
+  const same = ownersOf(row, owners)
   return (
     <>
       <span className={`chip import-status ${TONE[row.status]}`}>{STATUS_LABELS[row.status]}</span>
@@ -42,7 +50,10 @@ function PreviewRow({ row }: { row: PlanRow }) {
           <span className="import-front" lang="ja">
             {row.front}
           </span>
-          <span className="import-back">{row.back}</span>
+          <span className="import-back">
+            {same.length > 0 && <strong className="import-owned">Đã có ở {deckNames(same, 2)} · </strong>}
+            {row.back}
+          </span>
         </>
       )}
     </>
@@ -50,7 +61,7 @@ function PreviewRow({ row }: { row: PlanRow }) {
 }
 
 /** Large previews: a fixed-height scroll box with only the rows in view in the DOM. */
-function VirtualList({ rows }: { rows: PlanRow[] }) {
+function VirtualList({ rows, owners }: { rows: PlanRow[]; owners?: Owners }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual, as in Kho từ
   const virtualizer = useVirtualizer({
@@ -69,7 +80,7 @@ function VirtualList({ rows }: { rows: PlanRow[] }) {
             data-status={rows[item.index].status}
             style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)` }}
           >
-            <PreviewRow row={rows[item.index]} />
+            <PreviewRow row={rows[item.index]} owners={owners} />
           </li>
         ))}
       </ol>
@@ -83,10 +94,12 @@ interface ImportPreviewProps {
   loading?: boolean
   /** Line of a card an unclosed quote ran on (unclosedQuoteLine). */
   quoteLine?: number
+  /** Every word of Kho từ and the cards holding it: new rows whose word is there are marked. */
+  owners?: Owners
 }
 
 /** Count chips per status, then every card with its status (Mới / Cập nhật / Trùng / Thiếu mặt). */
-export default function ImportPreview({ rows, loading = false, quoteLine }: ImportPreviewProps) {
+export default function ImportPreview({ rows, loading = false, quoteLine, owners }: ImportPreviewProps) {
   const counts = countByStatus(rows)
   return (
     <div className="import-preview">
@@ -110,12 +123,12 @@ export default function ImportPreview({ rows, loading = false, quoteLine }: Impo
       ) : rows.length === 0 ? (
         <p className="import-empty">Chưa có thẻ nào. Dán văn bản hoặc chọn tệp ở bước 1.</p>
       ) : rows.length > VIRTUAL_FROM ? (
-        <VirtualList rows={rows} />
+        <VirtualList rows={rows} owners={owners} />
       ) : (
         <ol className="import-rows">
           {rows.map((r, i) => (
             <li key={i} className="import-row" data-status={r.status}>
-              <PreviewRow row={r} />
+              <PreviewRow row={r} owners={owners} />
             </li>
           ))}
         </ol>

@@ -119,9 +119,9 @@ export default function DecksPage() {
   const deckParam = current ? `?deck=${current.id}` : ''
   const ids = new Set(decks.map((x) => x.id))
   // Counts include subdecks, so the roots add up to the whole store.
-  const totalNotes = decks
-    .filter((x) => x.parentId === undefined || !ids.has(x.parentId))
-    .reduce((sum, x) => sum + x.noteCount, 0)
+  const roots = decks.filter((x) => x.parentId === undefined || !ids.has(x.parentId))
+  const totalNotes = roots.reduce((sum, x) => sum + x.noteCount, 0)
+  const totalLearnt = roots.reduce((sum, x) => sum + x.learntCount, 0)
 
   return (
     <div className="page decks-page" data-view={id === undefined ? 'list' : 'table'}>
@@ -134,7 +134,7 @@ export default function DecksPage() {
           <h1 className="page-title">Kho từ</h1>
           {decks.length > 0 && (
             <p className="page-sub">
-              {numberFormat.format(decks.length)} tập · {numberFormat.format(totalNotes)} từ
+              {numberFormat.format(decks.length)} tập · {numberFormat.format(totalNotes)} từ · đã học {numberFormat.format(totalLearnt)}
             </p>
           )}
         </div>
@@ -201,6 +201,9 @@ export default function DecksPage() {
                   <div className="deck-head-text">
                     <h2 className="deck-title">{current.name}</h2>
                     {current.path !== current.name && <p className="deck-sub">{current.path}</p>}
+                    <p className="deck-sub">
+                      Đã học {numberFormat.format(current.learntCount)}/{numberFormat.format(current.noteCount)} từ
+                    </p>
                     {current.description && <p className="deck-sub">{current.description}</p>}
                     {current.starredOnlyUntil !== undefined && current.starredOnlyUntil > now && (
                       <p className="deck-sub deck-starred-only">

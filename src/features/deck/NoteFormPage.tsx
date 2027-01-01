@@ -11,6 +11,7 @@ import EmptyState from '../../ui/EmptyState'
 import { toast } from '../../ui/toast-store'
 import { FaceText, Labels } from '../study/CardFront'
 import { parseTags } from './BulkBar'
+import SameWordWarning from './SameWordWarning'
 import { deckOptions, type DeckOption } from './deckActions'
 import { formatDateTime, formatDecimal } from '../../lib/format'
 import '../study/study.css'
@@ -206,6 +207,7 @@ function NoteForm({ note, decks, initialDeckId }: NoteFormProps) {
             {...errorProps('front')}
           />
           {fieldError('front')}
+          {(!note || normalizeFace(form.front) !== note.front) && <SameWordWarning front={form.front} exceptId={note?.id} />}
         </div>
         <div className="field">
           <label className="field-label" htmlFor={fieldId('back')}>

@@ -67,6 +67,15 @@ describe('Trợ lý tools', () => {
     expect(await d.cards.count()).toBe(2)
   })
 
+  it('add_cards và import_text báo từ đã có ở tập nào', async () => {
+    await n5()
+    const r = await run('add_cards', { deckName: 'N4', cards: [{ front: '猫', back: 'ねこ' }, { front: '魚', back: 'さかな' }] })
+    expect(r.done).toBe('Tạo tập N4 · Thêm 2 thẻ vào N4: 猫, 魚 · Lưu ý, đã có sẵn: 猫 ở N5')
+    expect(r.data).toMatchObject({ alreadyIn: [{ front: '猫', decks: 'N5' }] })
+    const i = await run('import_text', { deckName: 'N3', text: '猫\tねこ\n馬\tうま' })
+    expect(i.done).toContain('Lưu ý, đã có sẵn: 猫 ở N4, N5')
+  })
+
   it('add_cards into an existing deck by id; a card without a back is refused and nothing is written', async () => {
     const { deck } = await n5()
     await expect(run('add_cards', { deckId: deck.id, cards: [{ front: '鳥', back: 'とり' }, { front: '魚' }] })).rejects.toThrow(ToolInputError)

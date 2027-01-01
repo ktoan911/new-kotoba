@@ -66,6 +66,19 @@ describe('DecksPage', () => {
     expect(screen.getByText('Chọn một tập để xem các từ.')).toBeInTheDocument()
   })
 
+  it('mỗi tập ghi số từ đã học, tính cả tập con', async () => {
+    await addNote(d, 'a1', { front: '火', back: 'lửa' })
+    const note = (await d.notes.toArray()).find((n) => n.front === '水')!
+    await d.cards.where('noteId').equals(note.id).modify((c) => {
+      c.fsrs.state = 2
+    })
+    renderAt('/decks')
+    for (const name of [/^N3/, /^Bài 5/]) {
+      expect(within(await deckList()).getByRole('link', { name })).toHaveTextContent('2 từ · đã học 1 · ')
+    }
+    expect(screen.getByText('3 tập · 2 từ · đã học 1')).toBeInTheDocument()
+  })
+
   it('"Học" studies only that deck and opens Học hôm nay', async () => {
     const user = userEvent.setup()
     renderAt('/decks')

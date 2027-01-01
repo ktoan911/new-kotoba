@@ -2,6 +2,7 @@ import { useDeferredValue, useId, useMemo, useRef, useState, type ChangeEvent, t
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getDb } from '../../db/db'
 import { applyImport, importIntoNewDeck, loadDeckNotes, loadSampleN5Text } from '../../db/importService'
+import { loadWordOwners } from '../../db/sameWord'
 import { saveSettings } from '../../db/settings'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { decodeText } from '../../lib/flashImport/decode'
@@ -11,7 +12,7 @@ import Button, { LinkButton } from '../../ui/Button'
 import Icon, { type IconName } from '../../ui/icons'
 import { toast } from '../../ui/toast-store'
 import { deckOptions } from '../deck/deckActions'
-import ImportPreview, { countByStatus } from './ImportPreview'
+import ImportPreview, { countByStatus, ownersOf } from './ImportPreview'
 import './import.css'
 
 /** Nhập thẻ (spec §5.4): source, separators, live preview, target deck, import. `?deck=<id>` preselects it. */
@@ -75,6 +76,8 @@ export default function ImportPage() {
   const [dragging, setDragging] = useState(false)
   // The bundled sample text, while the box still holds it unedited: then only missing words are added.
   const [sampleText, setSampleText] = useState<string>()
+  // New words another card already holds: left out when the learner says so.
+  const [skipOwned, setSkipOwned] = useState(false)
   const persistAsked = useRef(false)
 
   const source = useDeferredValue(text)
@@ -101,7 +104,8 @@ export default function ImportPage() {
     const cardSep: CardSep = cardChoice === 'custom' ? { custom: cardCustom } : cardChoice
     return splitCards(source, { face: faceSep, card: cardSep, swap })
   }, [source, face, faceCustom, cardChoice, cardCustom, swap])
-  const rows = useMemo(
+  const owners = useLiveQuery(() => loadWordOwners(getDb()), [])
+  const planned = useMemo(
     () => {
       if (existing === undefined) return []
       const planned = planImport(cards, existing, targetDeckId ?? '')
@@ -111,10 +115,16 @@ export default function ImportPage() {
     },
     [cards, existing, targetDeckId, sampleText, text],
   )
+  const owned = useMemo(() => planned.filter((r) => ownersOf(r, owners).length > 0).length, [planned, owners])
+  const rows = useMemo(
+    () =>
+      skipOwned ? planned.map((r): PlanRow => (ownersOf(r, owners).length > 0 ? { ...r, status: 'duplicate' } : r)) : planned,
+    [planned, owners, skipOwned],
+  )
   const quoteLine = unclosedQuoteLine(cards, face === 'custom' ? { custom: faceCustom } : face)
   const counts = countByStatus(rows)
   const toWrite = counts.new + counts.update
-  const ready = toWrite > 0 && !busy && existing !== undefined && (target === 'existing' ? targetDeckId !== undefined : newName.trim() !== '')
+  const ready = toWrite > 0 && !busy && existing !== undefined && owners !== undefined && (target === 'existing' ? targetDeckId !== undefined : newName.trim() !== '')
 
   const readFile = async (file: File) => {
     try {
@@ -368,7 +378,16 @@ export default function ImportPage() {
 
         <div className="import-side">
           <Step id={`${uid}-preview`} n={4} icon="check" title="Xem trước">
-            <ImportPreview rows={rows} loading={existing === undefined && cards.length > 0} quoteLine={quoteLine} />
+            {owned > 0 && (
+              <div className="import-warning">
+                <p role="status">{owned} từ mới đã có sẵn trong Kho từ. Tên tập ghi ở từng dòng bên dưới.</p>
+                <label className="switch-row">
+                  <span className="switch-label">Bỏ qua {owned} từ này</span>
+                  <input type="checkbox" role="switch" className="switch" checked={skipOwned} onChange={(e) => setSkipOwned(e.target.checked)} />
+                </label>
+              </div>
+            )}
+            <ImportPreview owners={owners} rows={rows} loading={existing === undefined && cards.length > 0} quoteLine={quoteLine} />
           </Step>
 
           <div className="import-submit">
