@@ -73,7 +73,7 @@ describe('Trợ lý tools', () => {
     expect(r.done).toBe('Tạo tập N4 · Thêm 2 thẻ vào N4: 猫, 魚 · Lưu ý, đã có sẵn: 猫 ở N5')
     expect(r.data).toMatchObject({ alreadyIn: [{ front: '猫', decks: 'N5' }] })
     const i = await run('import_text', { deckName: 'N3', text: '猫\tねこ\n馬\tうま' })
-    expect(i.done).toContain('Lưu ý, đã có sẵn: 猫 ở N5, N4')
+    expect(i.done).toContain('Lưu ý, đã có sẵn: 猫 ở N4, N5')
   })
 
   it('add_cards into an existing deck by id; a card without a back is refused and nothing is written', async () => {

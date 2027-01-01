@@ -30,6 +30,8 @@ export function loadWordOwners(d: KotobaDB): Promise<Map<string, SameWord[]>> {
       if (list) list.push(one)
       else owners.set(key, [one])
     }
+    // By deck name: the table's own order follows random ids.
+    for (const list of owners.values()) if (list.length > 1) list.sort((a, b) => a.path.localeCompare(b.path, 'vi', { numeric: true }))
     return owners
   })
 }
