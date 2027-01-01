@@ -7,7 +7,7 @@
 - **Thông báo**. Bấm chuông cạnh “Học hôm nay” để xem lời nhắc sao lưu và gợi ý giảm số từ mới khi sắp dồn thẻ ôn. Số trên chuông cho biết có bao nhiêu lời nhắc. Bấm từng lời nhắc để mở đúng mục trong Cài đặt. Chuông hoạt động cả khi chưa cấp quyền thông báo cho trình duyệt.
 - **Lật thẻ tự do** (`#/flashcards`): duyệt cả tập như bộ thẻ Quizlet, trước/sau, trộn; không ghi lịch ôn.
 - **Tra Hán tự ngoại tuyến**. Bôi đen chữ trên thẻ rồi bấm “Tra Hán tự”, hoặc bấm 漢 để tra cả mặt thẻ. Bảng tra có 6.359 chữ với số nét, nghĩa và các âm đọc có sẵn. Chữ từ Mazii có thêm cấp JLPT và các mục **Cấu tạo**, **Ví dụ**, **Bình luận** khi có dữ liệu.
-- **Kho từ** nhiều tập (tập con "N3 › Bài 5"), bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
+- **Kho từ** nhiều tập (tập con "N3 › Bài 5"), mỗi tập ghi số từ, số từ đã học (đã trả lời ít nhất một lần trong Học) và số từ đến hạn, tính cả tập con, bảng thẻ lọc/sắp xếp/thao tác hàng loạt, form sửa thẻ, nhãn, xuất tập ra `.tsv`.
 - **Thống kê** (mở từ dòng "Hôm nay … · chuỗi … ngày" ở Học, hoặc ở đầu Cài đặt): chuỗi ngày (kèm hôm nay còn thiếu mấy lượt để giữ chuỗi), **Từ cần ôn** (từ bị chấm Chưa thuộc trong 30 ngày học gần đây, kèm lý do, gắn sao để ôn riêng), dự báo, lịch học. Sao lưu/khôi phục, file nhắc học `.ics`, thông báo cục bộ, giao diện sáng/tối.
 - PWA: cài lên màn hình chính điện thoại, học được khi không có mạng.
 

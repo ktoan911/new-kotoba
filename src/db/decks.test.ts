@@ -254,6 +254,8 @@ describe('listDecksWithCounts', () => {
     expect(byId.get(bai6.id)!.dueCount).toBe(0)
     expect(byId.get(n4.id)!.dueCount).toBe(1)
     expect(byId.get(n3.id)!.dueCount).toBe(2)
+    // Learnt = no longer New, suspended and buried ones too; a parent adds up its subdecks.
+    expect([bai5, bai6, n3, n4].map((x) => byId.get(x.id)!.learntCount)).toEqual([2, 2, 4, 2])
     d.close()
   })
 

@@ -225,6 +225,23 @@
   gap: var(--space-1);
 }
 
+/* Share of the deck's words already learnt. */
+.deck-learnt {
+  display: block;
+  height: 4px;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
+}
+
+.deck-learnt > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-known);
+}
+
 .deck-card[data-archived] {
   background-image: none;
   box-shadow: none;

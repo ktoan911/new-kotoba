@@ -170,7 +170,7 @@ async function planNote(d: KotobaDB): Promise<{ roadmap?: { deckId: string; newP
 // ---- the tools ----
 
 const getOverview: ToolDef = {
-  spec: tool('get_overview', 'Decks (id, path, cards, due, starred), today’s reviews/goal/streak, main settings, roadmapDeckId (the deck whose Lộ trình runs, if any).', {}),
+  spec: tool('get_overview', 'Decks (id, path, and with subdecks: cards, learnt, due, starred), today’s reviews/goal/streak, main settings, roadmapDeckId (the deck whose Lộ trình runs, if any).', {}),
   kind: () => 'read',
   async run(_args, d) {
     const [decks, stats, settings] = await Promise.all([listDecksWithCounts(d), loadStats(d), getSettings(d)])
@@ -180,6 +180,7 @@ const getOverview: ToolDef = {
           id: x.id,
           path: x.path,
           cards: x.noteCount,
+          learnt: x.learntCount,
           due: x.dueCount,
           starred: x.starredCount,
           ...(x.archived ? { archived: true } : {}),
