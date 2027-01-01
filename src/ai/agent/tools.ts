@@ -1,6 +1,7 @@
 import type { KotobaDB } from '../../db/db'
 import { exportBackup, backupFileName, wipeAll } from '../../db/backup'
 import { createDeck, deleteDeck, gatherDecks, listDecksWithCounts, mergeDecks, updateDeck } from '../../db/decks'
+import { deckNames, loadWordOwners, wordKey } from '../../db/sameWord'
 import { applyImport, importSampleN5, loadDeckNotes } from '../../db/importService'
 import { addNote, addTags, deleteNotes, moveNotes, removeTags, resetProgress, setSuspended, updateNote } from '../../db/notes'
 import { ICS_NAME, reminderIcs } from '../../db/reminder'
@@ -433,10 +434,21 @@ const CARD_SCHEMA: JsonSchema = {
   },
 }
 
+/** Which of `fronts` Kho từ already holds and where; read before adding, told to the learner after it. */
+async function alreadyIn(d: KotobaDB, fronts: string[]): Promise<{ list: { front: string; decks: string }[]; note: string }> {
+  const owners = await loadWordOwners(d)
+  const list = [...new Set(fronts)].flatMap((f) => {
+    const same = owners.get(wordKey(f))
+    return same ? [{ front: face(f), decks: deckNames(same) }] : []
+  })
+  const shown = list.slice(0, 5).map((x) => `${x.front} ở ${x.decks}`).join('; ')
+  return { list: list.slice(0, 20), note: list.length ? ` · Lưu ý, đã có sẵn: ${shown}${list.length > 5 ? ` và ${list.length - 5} từ khác` : ''}` : '' }
+}
+
 const addCards: ToolDef = {
   spec: tool(
     'add_cards',
-    'Add cards (max 100) to deckId, or to deckName (name or path "N3 › Bài 5"; created if missing).',
+    'Add cards (max 100) to deckId, or to deckName (name or path "N3 › Bài 5"; created if missing). alreadyIn in the result: words some deck already had; tell the user which deck.',
     { deckId: S, deckName: S, cards: CARD_SCHEMA },
     ['cards'],
   ),
@@ -452,12 +464,13 @@ const addCards: ToolDef = {
     })
     return d.transaction('rw', [d.decks, d.notes, d.cards, d.meta], async () => {
       const { deck, created } = await deckRef(d, args, true)
+      const dup = await alreadyIn(d, cards.map((c) => c.front))
       const added: Note[] = []
       for (const c of cards) added.push(await addNote(d, deck.id, c))
       const path = await pathOf(d, deck.id)
       return {
-        data: { deckId: deck.id, deck: path, createdDeck: created, added: added.map((n) => ({ id: n.id, front: face(n.front) })) },
-        done: `${created ? `Tạo tập ${path} · ` : ''}Thêm ${added.length} thẻ vào ${path}: ${words(added)}`,
+        data: { deckId: deck.id, deck: path, createdDeck: created, added: added.map((n) => ({ id: n.id, front: face(n.front) })), ...(dup.list.length ? { alreadyIn: dup.list } : {}) },
+        done: `${created ? `Tạo tập ${path} · ` : ''}Thêm ${added.length} thẻ vào ${path}: ${words(added)}${dup.note}`,
       }
     })
   },
@@ -721,12 +734,13 @@ const importText: ToolDef = {
     return d.transaction('rw', [d.decks, d.notes, d.cards, d.meta], async () => {
       const { deck, created } = await deckRef(d, args, true)
       const plan = planImport(rows, await loadDeckNotes(d, deck.id), deck.id)
+      const dup = await alreadyIn(d, plan.filter((r) => r.status === 'new').map((r) => r.front))
       const { added, updated } = await applyImport(d, deck.id, plan)
       const count = (s: string) => plan.filter((r) => r.status === s).length
       const path = await pathOf(d, deck.id)
       return {
-        data: { deckId: deck.id, deck: path, added, updated, duplicate: count('duplicate'), missingFace: count('missing') },
-        done: `${created ? `Tạo tập ${path} · ` : ''}Nhập vào ${path}: ${added} mới, ${updated} cập nhật, ${count('duplicate')} trùng, ${count('missing')} thiếu mặt`,
+        data: { deckId: deck.id, deck: path, added, updated, duplicate: count('duplicate'), missingFace: count('missing'), ...(dup.list.length ? { alreadyIn: dup.list } : {}) },
+        done: `${created ? `Tạo tập ${path} · ` : ''}Nhập vào ${path}: ${added} mới, ${updated} cập nhật, ${count('duplicate')} trùng, ${count('missing')} thiếu mặt${dup.note}`,
       }
     })
   },

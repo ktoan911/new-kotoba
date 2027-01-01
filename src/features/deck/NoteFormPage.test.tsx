@@ -70,6 +70,23 @@ describe('NoteFormPage — thêm thẻ', () => {
     expect(screen.getByText('Đã thêm thẻ 食べる')).toBeInTheDocument()
   })
 
+  it('báo từ đã có, ghi rõ tập và nghĩa, nhưng vẫn thêm được', async () => {
+    const user = userEvent.setup()
+    await d.decks.add({ id: 'c', name: 'Động vật', parentId: 'a', archived: false, createdAt: 0 })
+    await addNote(d, 'c', { front: '猫', back: 'ねこ · con mèo' })
+    renderAt('/notes/new?deck=b')
+    const front = await screen.findByLabelText('Mặt trước')
+    await user.type(front, '犬')
+    expect(screen.queryByText('Từ này đã có trong Kho từ:')).not.toBeInTheDocument()
+    await user.clear(front)
+    await user.type(front, '猫 ')
+    expect(await screen.findByText('Từ này đã có trong Kho từ:')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('Tập Bài 1 › Động vật: ねこ · con mèo')
+    await user.type(screen.getByLabelText('Mặt sau'), 'con mèo')
+    await user.click(save())
+    await waitFor(async () => expect(await d.notes.count()).toBe(2))
+  })
+
   it('has no fields of the old word model', async () => {
     renderAt('/notes/new')
     await screen.findByLabelText('Tập')

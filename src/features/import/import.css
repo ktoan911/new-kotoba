@@ -216,6 +216,15 @@
   font-size: var(--fs-sm);
 }
 
+/* "Đã có ở N5 › Bài 2" before the back of a new row. */
+.import-owned {
+  color: var(--color-accent-strong);
+}
+
+.import-warning > p {
+  margin: 0;
+}
+
 .import-source {
   grid-area: front / front / back / back;
   color: var(--color-text-muted);

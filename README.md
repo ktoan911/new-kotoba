@@ -143,6 +143,8 @@ Giữa các thẻ có thể là chấm phẩy thay cho xuống dòng, ví dụ v
 
 Xem trước ghi rõ từng thẻ: **Mới**, **Cập nhật** (cùng mặt trước, mặt sau khác, và trong tập chỉ có đúng một thẻ như vậy: thay mặt sau, giữ tiến độ học), **Trùng** (giống hệt, bỏ qua) và **Thiếu mặt** (bỏ qua, có số dòng). So sánh sau khi chuẩn hóa (NFC, bỏ khoảng trắng hai đầu, CRLF thành LF). Từ đồng tự khác nghĩa (như 辛い) cùng mặt trước mà khác mặt sau, khi tập đã có nhiều thẻ như thế, được tính là **Mới**. Nhập vào tập có sẵn (`?deck=<id>` chọn sẵn tập đó) hoặc tập mới; mọi thẻ ghi trong một giao dịch, lỗi giữa chừng thì không ghi gì.
 
+**Từ đã có**: khi thêm từ ở Thêm thẻ, Sửa thẻ, Tra từ, Nhập thẻ, cụm hội thoại hoặc qua Trợ lý, app báo nếu từ đó (dòng đầu mặt trước) đã có trong Kho từ, ghi rõ tập và nghĩa. Đó chỉ là cảnh báo: vẫn thêm được. Nhập thẻ có công tắc **Bỏ qua N từ này**.
+
 Xuất tập: Kho từ → menu của tập → **Xuất (.tsv)**: mặt trước, Tab, mặt sau, ngoặc kép khi cần, có BOM để Excel mở đúng tiếng Nhật/Việt; nhập lại được y nguyên. **Xuất từ đã học (.txt)** (cùng menu) tải danh sách các từ của tập (cả tập con) đã gặp trong Học hoặc Thẻ ghi nhớ, kèm nghĩa, mỗi từ một dòng theo thứ tự học lần đầu. Tệp sao lưu (`.json`) khôi phục ở Cài đặt → Khôi phục, không ở trang nhập.
 
 

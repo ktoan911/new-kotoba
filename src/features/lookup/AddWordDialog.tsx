@@ -9,6 +9,7 @@ import { deckPath } from '../../lib/decks'
 import Button from '../../ui/Button'
 import Dialog from '../../ui/Dialog'
 import { toast } from '../../ui/toast-store'
+import SameWordWarning from '../deck/SameWordWarning'
 
 export interface NewWord {
   front: string
@@ -102,6 +103,7 @@ export default function AddWordDialog({ word, onClose }: { word: NewWord; onClos
           <span className="field-label">Mặt trước</span>
           <input className="input" lang="ja" value={front} maxLength={200} onChange={(e) => setFront(e.target.value)} />
         </label>
+        <SameWordWarning front={front} />
         <label className="field">
           <span className="field-label">Mặt sau</span>
           <textarea className="input" rows={3} value={back} maxLength={1000} onChange={(e) => setBack(e.target.value)} />

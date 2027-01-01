@@ -61,6 +61,26 @@ afterEach(() => {
 })
 
 describe('ImportPage — vào tập có sẵn', () => {
+  it('từ mới đã có ở tập khác: ghi rõ tập, bỏ qua được bằng công tắc', async () => {
+    await d.decks.bulkAdd([
+      { id: 'a', name: 'Bài 1', archived: false, createdAt: 0 },
+      { id: 'b', name: 'Bài 2', archived: false, createdAt: 0 },
+    ])
+    await addNote(d, 'b', { front: '水', back: 'nước' })
+    const user = userEvent.setup()
+    renderAt('/import?deck=a')
+    await screen.findByRole('option', { name: 'Bài 1' })
+    await paste(user, '水\tnước\n木\tcây')
+    expect(await screen.findByText(/^1 từ mới đã có sẵn trong Kho từ/)).toBeInTheDocument()
+    expect(previewRows()[0]).toHaveTextContent('Đã có ở Bài 2 · nước')
+    expect(previewRows()[1]).not.toHaveTextContent('Đã có')
+    expect(screen.getByRole('button', { name: 'Nhập 2 thẻ' })).toBeEnabled()
+    await user.click(screen.getByRole('switch', { name: 'Bỏ qua 1 từ này' }))
+    await user.click(screen.getByRole('button', { name: 'Nhập 1 thẻ' }))
+    expect(await screen.findByText('Đã thêm 1 thẻ, cập nhật 0 thẻ.')).toBeInTheDocument()
+    expect(await d.notes.where('deckId').equals('a').count()).toBe(1)
+  })
+
   it('shows each status in the preview, then imports the new and updated cards and keeps progress', async () => {
     await d.decks.add({ id: 'a', name: 'Bài 1', archived: false, createdAt: 0 })
     const water = await addNote(d, 'a', { front: '水', back: 'nước' })

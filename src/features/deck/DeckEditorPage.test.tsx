@@ -121,6 +121,16 @@ describe('DeckEditorPage', () => {
     await waitFor(() => expect(front('Thẻ mới')).toHaveFocus())
   })
 
+  it('dòng thẻ mới báo từ đã có ở tập khác; thẻ cũ không tự báo', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await screen.findByRole('heading', { name: 'Sửa thẻ' })
+    expect(screen.queryByText('Từ này đã có trong Kho từ:')).not.toBeInTheDocument()
+    await user.type(front('Thẻ mới'), '猫')
+    expect(await within(row('Thẻ mới')).findByText('Từ này đã có trong Kho từ:')).toBeInTheDocument()
+    expect(row('Thẻ mới')).toHaveTextContent('Tập Khác: ねこ')
+  })
+
   it('says so when the deck does not exist', async () => {
     renderAt('/decks/zzz/edit')
     expect(await screen.findByText('Không tìm thấy tập')).toBeInTheDocument()
